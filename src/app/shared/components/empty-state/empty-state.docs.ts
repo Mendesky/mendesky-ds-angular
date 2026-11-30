@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const emptyStateDoc: ComponentApi = {
   id: 'empty-state',
   selector: 'app-empty-state',
-  summary: 'variant（empty／error）· message · title · description · retryText · retrying · (retry) · ng-content default slot（投影 CTA 按鈕或自訂內容）',
+  summary: 'variant（empty／error）· message · [illustration]（false＝只有文字）· title · description · retryText · retrying · (retry) · ng-content default slot（投影 CTA 按鈕或自訂內容）',
   props: [
     {
       name: 'variant',
@@ -21,7 +21,7 @@ export const emptyStateDoc: ComponentApi = {
       name: 'illustration',
       type: 'boolean',
       default: 'true',
-      desc: 'empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message，文字改用 --text/body 讓白底對比達到 4.5:1。error 版本不受影響',
+      desc: 'empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message，文字改用 --text/body 讓白底對比達到 4.5:1。error 版本不受影響。靜態寫 illustration="false" 也算 false',
     },
     {
       name: 'title',

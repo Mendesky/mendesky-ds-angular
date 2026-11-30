@@ -82,12 +82,46 @@ describe('EmptyStateComponent', () => {
       expect(fixture.nativeElement.classList).not.toContain('es-host--text');
     });
 
+    it('執行中 true→false→true 切換 → 插圖跟著消失又出現，host class 跟著拿掉', () => {
+      fixture.componentRef.setInput('message', '沒有符合的項目');
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('.es-scene'))).toBeTruthy();
+      fixture.componentRef.setInput('illustration', false);
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('.es-scene'))).toBeNull();
+      expect(fixture.nativeElement.classList).toContain('es-host--text');
+      fixture.componentRef.setInput('illustration', true);
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('.es-scene'))).toBeTruthy();
+      expect(fixture.nativeElement.classList).not.toContain('es-host--text');
+    });
+
     it('illustration=false 且 message 為空字串 → 什麼都不渲染（沒有空白的文字段落）', () => {
       fixture.componentRef.setInput('illustration', false);
       fixture.componentRef.setInput('message', '');
       fixture.detectChanges();
       expect(fixture.debugElement.query(By.css('.es-scene'))).toBeNull();
       expect(fixture.debugElement.query(By.css('.es-message'))).toBeNull();
+    });
+  });
+
+  describe('illustration 靜態屬性與投影內容', () => {
+    @Component({
+      standalone: true,
+      imports: [EmptyStateComponent],
+      template: `<app-empty-state illustration="false" message="沒有符合的項目"><button class="projected-btn">重新整理</button></app-empty-state>`,
+    })
+    class StaticFalseHost {}
+
+    it('靜態寫 illustration="false" → 當成 false：不畫插圖、套只有文字的樣式；投影內容照常顯示', async () => {
+      await TestBed.configureTestingModule({ imports: [StaticFalseHost] }).compileComponents();
+      const f = TestBed.createComponent(StaticFalseHost);
+      f.detectChanges();
+      const host: HTMLElement = f.nativeElement.querySelector('app-empty-state');
+      expect(host.querySelector('.es-scene')).toBeNull();
+      expect(host.classList).toContain('es-host--text');
+      expect(host.querySelector('.es-message')?.textContent?.trim()).toBe('沒有符合的項目');
+      expect(host.querySelector('.projected-btn')).toBeTruthy();
     });
   });
 

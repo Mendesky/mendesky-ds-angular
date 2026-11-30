@@ -1,5 +1,5 @@
 import {
-  Component, Input, Output, EventEmitter, ChangeDetectionStrategy,
+  Component, Input, Output, EventEmitter, ChangeDetectionStrategy, booleanAttribute,
   AfterViewChecked, ElementRef, OnChanges, SimpleChanges, ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -29,8 +29,9 @@ export class EmptyStateComponent implements OnChanges, AfterViewChecked {
   @Input() variant: EmptyStateVariant = 'empty';
   /** 插圖下方的說明文字；空字串時不顯示。只有 empty 版本顯示 */
   @Input() message = '目前無資料';
-  /** empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message。error 版本不受影響 */
-  @Input() illustration = true;
+  /** empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message。error 版本不受影響。
+   *  靜態寫 illustration="false" 也會當成 false（booleanAttribute） */
+  @Input({ transform: booleanAttribute }) illustration = true;
   /** error 版本的標題：寫哪一塊沒載入 */
   @Input() title = '載入失敗';
   /** error 版本的說明：寫下一步；空字串時不顯示 */
