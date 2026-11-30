@@ -18,6 +18,12 @@ export const emptyStateDoc: ComponentApi = {
       desc: '插圖下方文字；空字串時不顯示。只有 empty 版本顯示',
     },
     {
+      name: 'illustration',
+      type: 'boolean',
+      default: 'true',
+      desc: 'empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message，文字改用 --text/body 讓白底對比達到 4.5:1。error 版本不受影響',
+    },
+    {
       name: 'title',
       type: 'string',
       default: "'載入失敗'",

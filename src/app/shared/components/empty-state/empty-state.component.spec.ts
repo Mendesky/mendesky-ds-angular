@@ -42,6 +42,55 @@ describe('EmptyStateComponent', () => {
     });
   });
 
+  describe('illustration input（只有文字）', () => {
+    let fixture: ComponentFixture<EmptyStateComponent>;
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [EmptyStateComponent],
+      }).compileComponents();
+      fixture = TestBed.createComponent(EmptyStateComponent);
+    });
+
+    const color = (el: Element) => getComputedStyle(el).color;
+
+    it('illustration=false → 不渲染插圖，只留 message，文字用 --text/body（#686868）', () => {
+      fixture.componentRef.setInput('illustration', false);
+      fixture.componentRef.setInput('message', '沒有符合的項目');
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('.es-scene'))).toBeNull();
+      const p = fixture.debugElement.query(By.css('.es-message'));
+      expect(p.nativeElement.textContent.trim()).toBe('沒有符合的項目');
+      expect(color(p.nativeElement)).toBe('rgb(104, 104, 104)');
+      expect(fixture.nativeElement.classList).toContain('es-host--text');
+    });
+
+    it('預設（不帶 illustration）→ 有插圖，文字顏色不變（#939393）', () => {
+      fixture.componentRef.setInput('message', '目前無資料');
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('.es-scene'))).toBeTruthy();
+      expect(color(fixture.debugElement.query(By.css('.es-message')).nativeElement)).toBe('rgb(147, 147, 147)');
+      expect(fixture.nativeElement.classList).not.toContain('es-host--text');
+    });
+
+    it('illustration=false 但 variant=error → 照常顯示錯誤版本，不套只有文字的樣式', () => {
+      fixture.componentRef.setInput('illustration', false);
+      fixture.componentRef.setInput('variant', 'error');
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('.es-error-icon'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('.es-title'))).toBeTruthy();
+      expect(fixture.nativeElement.classList).not.toContain('es-host--text');
+    });
+
+    it('illustration=false 且 message 為空字串 → 什麼都不渲染（沒有空白的文字段落）', () => {
+      fixture.componentRef.setInput('illustration', false);
+      fixture.componentRef.setInput('message', '');
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('.es-scene'))).toBeNull();
+      expect(fixture.debugElement.query(By.css('.es-message'))).toBeNull();
+    });
+  });
+
   describe('ng-content default slot', () => {
     @Component({
       standalone: true,
