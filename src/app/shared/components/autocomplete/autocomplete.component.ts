@@ -8,6 +8,7 @@ import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
 import { AutocompletePanelComponent } from './autocomplete-panel.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
+import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
 
 export type AutocompleteSize = 'S' | 'M' | 'L';
 
@@ -60,6 +61,8 @@ export class AutocompleteComponent implements OnDestroy {
   private readonly positioning = inject(PortalPositioningService);
 
   private panelRef: ComponentRef<AutocompletePanelComponent> | null = null;
+  /** 關閉時要不要播縮回動畫（見 services/overlay-leave.ts） */
+  private readonly _animateLeave = overlayLeaveEnabled();
   private _overlayRef: PortalOverlayRef | null = null;
 
   ngOnDestroy(): void {
@@ -258,8 +261,13 @@ export class AutocompleteComponent implements OnDestroy {
           this.activeIndex.set(-1);
           this.focused.set(false);
         },
+        originAtAnchor: true,
       },
     );
+    // 服務下一幀才定位；先把面板內容畫出來、同步算一次，進場動畫第一幀就在對的位置、
+    // 原點就在觸發點那一側（面板高度要先有，往上翻的判斷才對）
+    this.panelRef!.changeDetectorRef.detectChanges();
+    this._overlayRef.reposition();
   }
 
   private closePanel(): void {
@@ -267,9 +275,11 @@ export class AutocompleteComponent implements OnDestroy {
     this._overlayRef = null;
     ref?.detach();
     if (!this.panelRef) return;
+    const panelEl = this.panelRef.location.nativeElement as HTMLElement;
     this.appRef.detachView(this.panelRef.hostView);
     this.panelRef.destroy();
     this.panelRef = null;
+    if (this._animateLeave) playOverlayLeave(panelEl);
   }
 
   private syncPanel(): void {

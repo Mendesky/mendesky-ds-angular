@@ -12,6 +12,7 @@ import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive'
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
+import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
 
 export interface SelectOption {
   value: any;
@@ -124,6 +125,8 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
   /* ── Portal 相關 ── */
   private panelRef: ComponentRef<SelectPanelComponent> | null = null;
   private _overlayRef: PortalOverlayRef | null = null;
+  /** 關閉時要不要播縮回動畫（見 services/overlay-leave.ts） */
+  private readonly _animateLeave = overlayLeaveEnabled();
 
   constructor(
     private appRef:      ApplicationRef,
@@ -314,8 +317,13 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
           if (reason === 'manual') return;
           this.close();
         },
+        originAtAnchor: true,
       },
     );
+    // 服務下一幀才定位；先把面板內容畫出來、同步算一次，進場動畫第一幀就在對的位置、
+    // 原點就在觸發點那一側（面板高度要先有，往上翻的判斷才對）
+    this.panelRef!.changeDetectorRef.detectChanges();
+    this._overlayRef.reposition();
   }
 
   close(): void {
@@ -323,9 +331,11 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
     const ref = this._overlayRef;
     this._overlayRef = null;
     ref?.detach();
+    const panelEl = this.panelRef.location.nativeElement as HTMLElement;
     this.appRef.detachView(this.panelRef.hostView);
     this.panelRef.destroy();
     this.panelRef = null;
+    if (this._animateLeave) playOverlayLeave(panelEl);
     this.inputText.set('');
     this.activeIndex.set(-1);
     this.isOpen.set(false);

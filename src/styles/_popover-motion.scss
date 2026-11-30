@@ -1,0 +1,56 @@
+// 彈出面板（動作選單、下拉選單、搜尋下拉、日期選擇器、變數插入面板）的進出場動畫。
+// 規範：本體 site/guide/motion.md「彈出元件」。
+// - 打開：從觸發點那一側展開，150ms，淡入＋0.9 倍放大到原尺寸
+// - 關閉：縮回觸發點，100ms，淡出＋縮到 0.9 倍
+// - 減少動態：只淡入淡出，不縮放
+// 原點（transform-origin）由定位服務的 originAtAnchor 依實際開的方向設定；
+// 關閉時由 services/overlay-leave.ts 加上 .ds-overlay-leaving 並延後移除。
+//
+// 用法（元件樣式）：
+//   @use '../../../../styles/popover-motion' as pm;
+//   :host { @include pm.popover-enter; }
+//   :host(.ds-overlay-leaving) { @include pm.popover-leave; }
+//   @include pm.popover-keyframes;
+
+$enter-duration: 150ms;
+$leave-duration: 100ms;
+$from-scale: 0.9;
+
+@mixin popover-enter {
+  animation: ds-popover-in $enter-duration var(--ease-enter);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: ds-popover-fade-in;
+  }
+}
+
+@mixin popover-leave {
+  // forwards：播完停在透明，移除前不會閃回原樣
+  animation: ds-popover-out $leave-duration var(--ease-exit) forwards;
+  pointer-events: none;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: ds-popover-fade-out;
+  }
+}
+
+// 用 scale 屬性、不用 transform：不會蓋掉元素原有的 transform，
+// 播完也不留下縮放值（沒有 fill-mode），不會讓 fixed 定位的子元素改以面板為基準
+@mixin popover-keyframes {
+  @keyframes ds-popover-in {
+    from { opacity: 0; scale: $from-scale; }
+    to   { opacity: 1; scale: 1; }
+  }
+  @keyframes ds-popover-out {
+    from { opacity: 1; scale: 1; }
+    to   { opacity: 0; scale: $from-scale; }
+  }
+  @keyframes ds-popover-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes ds-popover-fade-out {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+}

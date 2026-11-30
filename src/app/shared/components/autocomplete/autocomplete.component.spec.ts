@@ -2,6 +2,7 @@ import { ApplicationRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AutocompleteComponent, AutocompleteOption } from './autocomplete.component';
 import { SelectComponent } from '../select/select.component';
+import { finishAnimations } from '../../testing/animations';
 
 /**
  * 面板寬度必須等於輸入框寬度。
@@ -69,6 +70,7 @@ describe('AutocompleteComponent — 下拉面板寬度對齊輸入框', () => {
     expect(panel).withContext('面板應已開啟').toBeTruthy();
     expect(panel!.querySelectorAll('.autocomplete-option').length)
       .withContext('面板應已渲染選項').toBeGreaterThan(0);
+    finishAnimations(); // 量的是打開後的寬度，不是進場縮放中的
     return {
       trigger: box.getBoundingClientRect().width,
       panel: panel!.getBoundingClientRect().width,

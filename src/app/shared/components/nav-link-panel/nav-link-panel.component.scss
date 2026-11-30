@@ -23,7 +23,7 @@
   animation: navLinkPanelIn 150ms var(--ease-enter);
 }
 
-// 側欄子選單從母項目長出來，縮放幅度大一點才看得出方向；麵包屑選單照 action-menu 的 0.97
+// 側欄子選單從母項目長出來，縮放幅度大一點才看得出方向；麵包屑選單用 0.97（action-menu 原本的值；彈出元件後來改成 0.9，麵包屑這支沒跟著改）
 :host(.nav-link-panel--right) {
   --nav-link-panel-from: 0.6;
 }

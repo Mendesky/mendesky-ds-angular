@@ -150,6 +150,10 @@ export const datePickerDoc: ComponentApi = {
   usageNotes: [
     {
       type: 'info',
+      content: '打開時面板從觸發鈕那一側放大淡入（150ms），關閉時縮回觸發鈕再消失（100ms）；使用者設了減少動態時只淡入淡出，不縮放。關閉動畫要使用端在 app.config 的 providers 加 { provide: REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false }（從 @angular/platform-browser 匯入）：Angular 17 預設在元件銷毀時拿掉它的樣式，沒設的話關閉就直接消失，不播動畫。縮回中的面板點不到、報讀軟體讀不到，裡面的 id 也拿掉了，不會跟重新打開的面板重複。',
+    },
+    {
+      type: 'info',
       content: 'app-date-picker 實作 ControlValueAccessor，支援 ngModel。',
     },
     {

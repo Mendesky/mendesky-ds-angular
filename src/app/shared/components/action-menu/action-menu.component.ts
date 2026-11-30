@@ -5,6 +5,7 @@ import {
  ChangeDetectionStrategy, } from '@angular/core';
 import { PortalTeleportDirective } from '../../directives/portal-teleport.directive';
 import { CloseReason, Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
+import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
 import {
   MENU_CONTEXT, MenuContext, MenuItemDetails, WIDGET_ROLES, expandedMenuTrigger, initialMenuItem, isFormFieldTarget, isInteractiveTarget,
   menuItemsIn,
@@ -73,6 +74,8 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   @Output() closeMenu = new EventEmitter<void>();
 
   private _overlayRef: PortalOverlayRef | null = null;
+  /** 關閉時要不要播縮回動畫（見 services/overlay-leave.ts） */
+  private readonly _animateLeave = overlayLeaveEnabled();
   /** 記住開啟 menu 前的 focused 元素，Escape 時還原 focus */
   private _triggerEl: HTMLElement | null = null;
   /** focus-when-ready：等非同步內容（skeleton→內容）出現才種初始焦點用。 */
@@ -197,7 +200,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   }
 
   /**
-   * 選單打開時有 150ms 的縮放動畫（actionMenuIn），動畫期間量到的列位置是縮放中的。
+   * 選單打開時有 150ms 的縮放動畫（styles/_popover-motion.scss 的 popover-enter），動畫期間量到的列位置是縮放中的。
    * 鍵盤打開時第一項的說明在動畫中就出現，滑得快的也會在動畫中滑過；動畫結束再對齊一次，面板才貼齊那一列
    */
   @HostListener('animationend', ['$event'])
@@ -248,8 +251,11 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
         closeOnEscape: false,
         companionEls: this._detailsCompanions,
         onClose: (reason) => this._onOverlayClose(reason),
+        originAtAnchor: true,
       },
     );
+    // 服務下一幀才定位；先同步算一次，進場動畫第一幀就在對的位置、原點就在觸發點那一側
+    this._overlayRef.reposition();
     if (this.autoFocusFirst) requestAnimationFrame(() => this._focusFirstWhenReady());
   }
 
@@ -285,7 +291,10 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     const pressedOwnTrigger = !this._closedByOutsideClick && !!pressed && !!trigger?.contains(pressed);
     const restoreFocus = this._wasMenu && !leaveFocus
       && (this._focusLostWith(host) || (pressedOwnTrigger && this._focusParkedAfterPress(pressed)));
-    if (host.parentNode === document.body) {
+    if (this._animateLeave) {
+      // 播完縮回動畫才移除（使用端有設 REMOVE_STYLES_ON_COMPONENT_DESTROY = false 時）
+      playOverlayLeave(host);
+    } else if (host.parentNode === document.body) {
       document.body.removeChild(host);
     }
     // 點外面關掉的不捲動頁面：觸發鈕可能已經捲出畫面，使用者是用滑鼠點別處，不該被捲回觸發鈕那裡。
@@ -766,7 +775,9 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
       ancestorAnchorEl: this.ancestorAnchorEl ?? undefined,
       companionEls: this._detailsCompanions,
       onClose: (reason) => this._onOverlayClose(reason),
+      originAtAnchor: true,
     });
+    this._overlayRef.reposition();
     if (this.autoFocusFirst) requestAnimationFrame(() => this._focusFirstWhenReady());
   }
 }

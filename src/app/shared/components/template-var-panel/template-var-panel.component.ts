@@ -10,6 +10,7 @@ import { TooltipsComponent } from '../tooltips/tooltips.component';
 import { SelectComponent, SelectOption } from '../select/select.component';
 import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
 import { TEMPLATE_VAR_GROUPS, TEMPLATE_VAR_CONTEXT_TEXT } from './template-var-panel.tokens';
+import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
 
 type CloseReason = 'outside' | 'chipClick' | 'esc' | 'anchorGone' | 'destroy' | 'toggle';
 
@@ -102,6 +103,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
   private elRef = inject(ElementRef);
   private cdr   = inject(ChangeDetectorRef);
+  /** 元件銷毀時也能播關閉動畫嗎（見 services/overlay-leave.ts）；一般關閉元件還在，樣式不會被拿掉，一律播 */
+  private readonly _animateLeaveOnDestroy = overlayLeaveEnabled();
 
   showPanel = false;
   searchQuery = '';
@@ -344,6 +347,11 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
     // Move panel back to :host so Angular can cleanly destroy it via @if.
     if (this._panelEl && this._panelEl.parentNode === document.body) {
+      // 關閉動畫：面板由 @if 管，這一輪變更偵測才拿掉；先複製一份，等本尊拿掉後放在原位播縮回。
+      // 元件銷毀時樣式可能已被拿掉，只在使用端保留樣式時才播
+      if (reason !== 'destroy' || this._animateLeaveOnDestroy) {
+        playOverlayLeave(this._panelEl.cloneNode(true) as HTMLElement);
+      }
       this.elRef.nativeElement.appendChild(this._panelEl);
     }
 
@@ -393,6 +401,11 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
     this._panelEl.style.top    = top  + 'px';
     this._panelEl.style.left   = left + 'px';
+    // 縮放原點放在觸發點那一側：往下開在面板上緣外，翻到上方在面板下緣外；水平取觸發點中線
+    const ox = Math.round(Math.max(0, Math.min(panelW, anchorRect.left + anchorRect.width / 2 - left)));
+    this._panelEl.style.transformOrigin = top >= anchorRect.bottom
+      ? `${ox}px ${Math.round(anchorRect.bottom - top)}px`
+      : `${ox}px calc(100% + ${Math.round(anchorRect.top - (top + panelH))}px)`;
     this._panelEl.style.bottom = 'auto';
     this._panelEl.style.right  = 'auto';
   }

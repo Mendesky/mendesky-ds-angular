@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActionMenuComponent } from '../action-menu/action-menu.component';
 import { LabelComponent } from '../label/label.component';
 import { MenuItemComponent } from './menu-item.component';
+import { finishAnimations } from '../../testing/animations';
 
 /**
  * app-menu-item 契約（2026-10-29，DS 第四批；2026-11-01 第五批補停用原因與右箭頭）：
@@ -275,6 +276,7 @@ describe('MenuItemComponent', () => {
     });
 
     it('選單裡的項目佔滿一整列、文字靠左', () => {
+      finishAnimations(); // 量的是打開後的尺寸，不是進場縮放中的
       const menu = document.querySelector('app-action-menu') as HTMLElement;
       const inner = menu.getBoundingClientRect().width - 2 * 5 - 2 * 1; // 外框 padding 5px、border 1px
       expect(btn('oldest').getBoundingClientRect().width).toBeCloseTo(inner, 0);
@@ -348,6 +350,7 @@ describe('MenuItemComponent', () => {
       });
 
       it('右箭頭是按鈕的最後一個子元素，在自訂內容之後、貼齊右邊內距 10px，不算進名稱', () => {
+        finishAnimations(); // 量的是打開後的尺寸，不是進場縮放中的
         const b = btn('panel');
         const arrow = b.lastElementChild as HTMLElement;
         expect(arrow.classList).toContain('mi__arrow');
@@ -513,6 +516,7 @@ describe('MenuItemComponent', () => {
     afterEach(() => fixture.destroy());
 
     it('說明一行最寬 16em（14px 字＝224px），超過就換行；有圖示時選單外框約 280px', () => {
+      finishAnimations(); // 量的是打開後的尺寸，不是進場縮放中的
       const desc = menuOf('desc-menu').querySelector('.mi__desc') as HTMLElement;
       const rect = desc.getBoundingClientRect();
       const lineHeight = parseFloat(getComputedStyle(desc).lineHeight) || 20;

@@ -1,3 +1,11 @@
+@use '../../../../styles/popover-motion' as pm;
+
+// 進出場：從觸發點展開、關閉縮回觸發點（styles/_popover-motion.scss）。
+// 面板外框（這個 host）由定位服務設成 position: fixed，會變成區塊，scale 才有作用
+:host { @include pm.popover-enter; }
+:host(.ds-overlay-leaving) { @include pm.popover-leave; }
+@include pm.popover-keyframes;
+
 :host {
   display: block;
 }
