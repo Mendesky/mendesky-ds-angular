@@ -18,6 +18,11 @@ const meta: Meta<EmptyStateComponent> = {
       description: '插圖下方說明文字；空字串時不顯示文字。只有 empty 版本顯示',
       table: { defaultValue: { summary: '目前無資料' } },
     },
+    illustration: {
+      control: 'boolean',
+      description: 'empty 版本是否顯示插圖。放不下插圖的小區塊設 false，只留一行 message。error 版本不受影響',
+      table: { defaultValue: { summary: 'true' } },
+    },
     title: {
       control: 'text',
       description: 'error 版本的標題：寫哪一塊沒載入',
@@ -62,6 +67,14 @@ export const NoMessage: Story = {
 export const CustomMessage: Story = {
   args: {
     message: '尚無聯絡窗口資料！請至少建立 1 位聯絡窗口',
+  },
+};
+
+// ── 只有文字（放不下插圖的小區塊）────────────────────
+export const TextOnly: Story = {
+  args: {
+    illustration: false,
+    message: '沒有符合的項目',
   },
 };
 

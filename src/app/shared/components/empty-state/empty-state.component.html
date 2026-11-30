@@ -15,7 +15,7 @@
   </ng-container>
 
   <ng-template #emptyScene>
-  <div class="es-scene">
+  <div *ngIf="illustration" class="es-scene">
 
     <!-- 靜態：人物身體（右，在文件後面） -->
     <svg class="es-layer es-person-body" preserveAspectRatio="none" width="100%" height="100%" overflow="visible" viewBox="0 0 110.032 111.282" fill="none" xmlns="http://www.w3.org/2000/svg">
