@@ -3,6 +3,7 @@ import { ElementRef, ErrorHandler, NgZone, signal } from '@angular/core';
 import {
   AttachOptions,
   CloseReason,
+  Placement,
   PortalOverlayRef,
   PortalPositioningService,
 } from './portal-positioning.service';
@@ -206,6 +207,43 @@ describe('PortalPositioningService', () => {
       document.removeEventListener('keydown', capturedKeydown);
       capturedKeydown = null;
     }
+  });
+
+  // ── originAtAnchor：縮放原點放在觸發點那一側 ─────────────────────────────────
+
+  describe('originAtAnchor', () => {
+    // 觸發點 (150,150)–(190,170)，面板 100×50，間距 6
+    function originFor(placement: Placement | undefined, originAtAnchor = true): string {
+      const panel = track(makePanelEl());
+      panel.style.cssText = 'position: fixed; width: 100px; height: 50px;';
+      const ref = service.attach(
+        tRef({ top: 150, left: 150, right: 190, bottom: 170, width: 40, height: 20 }),
+        new ElementRef(panel),
+        { placement, gap: 6, originAtAnchor },
+      );
+      ref.reposition();
+      return panel.style.transformOrigin;
+    }
+
+    it('往下開：原點在面板上緣外、觸發點中線', () => {
+      expect(originFor('bottom-start')).toBe('20px -6px');
+    });
+
+    it('往上開：原點在面板下緣外', () => {
+      expect(originFor('top-start')).toBe('20px calc(100% + 6px)');
+    });
+
+    it('往左開：原點在面板右緣外、觸發點中線', () => {
+      expect(originFor('left')).toBe('calc(100% + 6px) 25px');
+    });
+
+    it('往右開：原點在面板左緣外', () => {
+      expect(originFor('right')).toBe('-6px 25px');
+    });
+
+    it('沒開這個選項：不設原點', () => {
+      expect(originFor('bottom-start', false)).toBe('');
+    });
   });
 
   // ── API surface ──────────────────────────────────────────────────────────────

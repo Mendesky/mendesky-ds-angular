@@ -92,6 +92,10 @@ export const richTextEditorDoc: ComponentApi = {
     },
   ],
   usageNotes: [
+    {
+      type: 'info',
+      content: 'template-var-panel 打開時面板從觸發鈕那一側放大淡入（150ms），關閉時縮回觸發鈕再消失（100ms）；使用者設了減少動態時只淡入淡出，不縮放。關閉動畫要使用端在 app.config 的 providers 加 { provide: REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false }（從 @angular/platform-browser 匯入），沒設就直接消失：面板裡的下拉選單關閉時跟著銷毀，Angular 預設會拿掉它的樣式。這是整個應用程式的設定：設成 false 後，每種元件的樣式第一次用到就一直留在頁面上（數量以元件種類為上限）。縮回的 100ms 裡面板還在頁面上，點不到、報讀軟體讀不到，id 與 data-testid 已經拿掉；e2e 用 class 或標籤找面板時，要排除 .ds-overlay-leaving。',
+    },
     '自訂內容用 ng-content 投影，共三個位置：<ng-content select="[extraToolbar]">（toolbar 左側末尾）、<ng-content select="[toolbarRight]">（toolbar 右側）、不帶 select 的預設 ng-content（body 底部，如 template-var-panel）。在要投影的元素加上 extraToolbar 或 toolbarRight 屬性即可，例如 <ng-container extraToolbar>。',
     'wrapper 用 @ViewChild(RichTextEditorComponent) 取得 app-rich-text-editor 的實例，再呼叫 getEditor() 取得 Tiptap Editor instance，或用 runSuppressed(fn) 執行不觸發 valueChange 的操作。',
     '色票常數 TEXT_COLORS 與貼上顏色吸附的 snapPasteColor 都在 rich-text-editor.helpers.ts；component 只把 TEXT_COLORS 轉出給 template。',

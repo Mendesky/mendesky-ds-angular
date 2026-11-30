@@ -1,3 +1,5 @@
+@use '../../../../styles/popover-motion' as pm;
+
 :host {
   display: block;
   position: fixed;
@@ -10,7 +12,12 @@
   box-shadow: 0 4px 40px -10px rgba(0, 0, 0, 0.28);
   min-width: 200px;
   padding: 5px;
-  animation: actionMenuIn 150ms var(--ease-enter);
+  @include pm.popover-enter;
+}
+
+// 關閉：縮回觸發點（播完才移除，見 services/overlay-leave.ts）
+:host(.ds-overlay-leaving) {
+  @include pm.popover-leave;
 }
 
 // 選單模式（放了 app-menu-item）外框是 tabindex="-1"：點到分隔線或空白處時焦點留在外框上，不畫焦點框
@@ -18,10 +25,7 @@
   outline: none;
 }
 
-@keyframes actionMenuIn {
-  from { opacity: 0; scale: 0.97; }
-  to   { opacity: 1; scale: 1; }
-}
+@include pm.popover-keyframes;
 
 // 強制全寬：button 與 check-chip 在 action-menu 內部一律佔滿容器寬度
 :host ::ng-deep {

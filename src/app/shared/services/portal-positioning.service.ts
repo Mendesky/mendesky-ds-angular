@@ -66,6 +66,31 @@ export interface AttachOptions {
    * 手機打字情境：鍵盤在下方時強制向下開，避免翻上去後面板高度隨結果筆數變動而近輸入框那側位移。
    */
   disableFlip?: boolean;
+  /**
+   * 縮放動畫的原點放在觸發點那一側（opt-in）。每次定位都依實際開的方向（翻轉後）重設
+   * panel 的 transform-origin：往下開放在面板上緣外、觸發點中線；翻到上方放在面板下緣外；
+   * 左右開同理。彈出元件「從觸發點展開、關閉縮回觸發點」靠它（styles/_popover-motion.scss）。
+   */
+  originAtAnchor?: boolean;
+}
+
+/**
+ * 縮放原點：觸發點相對於面板的位置（originAtAnchor 用）。
+ * 上下開的時候，垂直方向用「面板邊緣到觸發點的距離」：往上開寫成 calc(100% + 距離)，
+ * 面板高度之後變了（內容載入、篩選）原點仍貼著觸發點那一側；水平方向取觸發點中線，夾在面板寬度內。
+ */
+function anchorOrigin(
+  placement: Placement,
+  anchor: { top: number; left: number; right: number; bottom: number; width: number; height: number },
+  top: number, left: number, panelW: number, panelH: number,
+): string {
+  const clamp = (v: number, max: number) => Math.round(Math.max(0, Math.min(max, v)));
+  const x = clamp(anchor.left + anchor.width / 2 - left, panelW);
+  const y = clamp(anchor.top + anchor.height / 2 - top, panelH);
+  if (placement.startsWith('top')) return `${x}px calc(100% + ${Math.round(anchor.top - (top + panelH))}px)`;
+  if (placement.startsWith('bottom')) return `${x}px ${Math.round(anchor.bottom - top)}px`;
+  if (placement === 'left') return `calc(100% + ${Math.round(anchor.left - (left + panelW))}px) ${y}px`;
+  return `${Math.round(anchor.right - left)}px ${y}px`;
 }
 
 export interface PortalOverlayRef {
@@ -113,7 +138,7 @@ class InternalOverlayRef implements PortalOverlayRef {
     private readonly panelEl: HTMLElement,
     private placement: Placement,
     private readonly options: Required<Pick<AttachOptions,
-      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean },
+      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean; originAtAnchor?: boolean },
     private readonly modalStackSize: number,
     private readonly zIndex: number,
     private readonly removeFromService: (ref: InternalOverlayRef) => void,
@@ -288,6 +313,10 @@ class InternalOverlayRef implements PortalOverlayRef {
     // 夾在 viewport 邊界內（visual viewport 座標，可視區間 = [0, vh]）
     left = Math.max(4, Math.min(left, vw - panelW - 4));
     top = Math.max(4, Math.min(top, vh - panelH - 4));
+
+    if (this.options.originAtAnchor) {
+      this.panelEl.style.transformOrigin = anchorOrigin(placement, anchorRect, top, left, panelW, panelH);
+    }
 
     // ── visual → fixed 座標換算（iOS 鍵盤，錯一次代價高）────────────────────────
     // getBoundingClientRect() 回傳 **visual viewport** 座標；position:fixed 的 top/left
@@ -507,7 +536,7 @@ export class PortalPositioningService {
   private create(anchor: Anchor, panelEl: HTMLElement, options?: AttachOptions): PortalOverlayRef {
     this.ensureDocumentListeners();
     const merged: Required<Pick<AttachOptions,
-      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean } = {
+      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean; originAtAnchor?: boolean } = {
       trackScroll: options?.trackScroll ?? true,
       closeOnModalOpen: options?.closeOnModalOpen ?? false,
       closeOnClickOutside: options?.closeOnClickOutside ?? false,
@@ -525,6 +554,7 @@ export class PortalPositioningService {
       stableFlipHeight: options?.stableFlipHeight,
       boundMaxHeight: options?.boundMaxHeight,
       disableFlip: options?.disableFlip,
+      originAtAnchor: options?.originAtAnchor,
     };
     const placement: Placement = options?.placement ?? 'bottom';
 

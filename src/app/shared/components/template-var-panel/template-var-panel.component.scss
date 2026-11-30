@@ -1,3 +1,5 @@
+@use '../../../../styles/popover-motion' as pm;
+
 /* Trigger button anchored to its container (te-wrap is position:relative) */
 :host {
   position: absolute;
@@ -54,13 +56,15 @@
   border-radius: var(--radious\/md, 8px);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.14);
   overflow: hidden;
-  animation: tvpPanelIn 150ms ease both;
+  // 進出場：從觸發點展開、關閉縮回觸發點（styles/_popover-motion.scss；原點由元件的 _updatePosition 設定）
+  @include pm.popover-enter;
 }
 
-@keyframes tvpPanelIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+.tvp-panel.ds-overlay-leaving {
+  @include pm.popover-leave;
 }
+
+@include pm.popover-keyframes;
 
 .tvp-panel__header {
   display: flex;
@@ -174,6 +178,3 @@
   word-break: break-all;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tvp-panel { animation: none; }
-}
