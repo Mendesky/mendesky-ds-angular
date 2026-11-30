@@ -1,6 +1,7 @@
 import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { SelectComponent, SelectOption } from './select.component';
+import { finishAnimations } from '../../testing/animations';
 
 describe('SelectComponent — options equality（防 CD loop 回歸）', () => {
   let fixture: ComponentFixture<SelectComponent>;
@@ -133,6 +134,7 @@ describe('SelectComponent — 下拉面板寬度對齊 trigger', () => {
     (fixture.componentInstance as any).open();
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();   // 面板是動態元件，CD 走 ApplicationRef
+    finishAnimations();                      // 進場縮放 0.9 → 1 播完再量，不然量到的是縮小的寬度
 
     const panel = document.querySelector('app-select-panel') as HTMLElement | null;
     expect(panel).withContext('面板應已開啟').toBeTruthy();

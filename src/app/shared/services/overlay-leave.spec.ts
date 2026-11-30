@@ -1,6 +1,7 @@
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { REMOVE_STYLES_ON_COMPONENT_DESTROY } from '@angular/platform-browser';
-import { OVERLAY_LEAVE_FALLBACK_MS, OVERLAY_LEAVING_CLASS, overlayLeaveEnabled, playOverlayLeave } from './overlay-leave';
+import { OVERLAY_LEAVE_FALLBACK_MS, OVERLAY_LEAVING_CLASS, injectOverlayLeave, playOverlayLeave } from './overlay-leave';
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
@@ -8,19 +9,29 @@ const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 describe('overlay-leave', () => {
   afterEach(() => document.querySelectorAll('.t-panel').forEach((e) => e.remove()));
 
-  it('overlayLeaveEnabled：只有使用端把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 才是 true', () => {
-    expect(TestBed.runInInjectionContext(overlayLeaveEnabled)).toBeFalse();
+  it('injectOverlayLeave：只有使用端把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 才拿得到；播放在 Angular zone 外', async () => {
+    expect(TestBed.runInInjectionContext(injectOverlayLeave)).toBeNull();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [{ provide: REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false }] });
-    expect(TestBed.runInInjectionContext(overlayLeaveEnabled)).toBeTrue();
+    const play = TestBed.runInInjectionContext(injectOverlayLeave);
+    expect(play).not.toBeNull();
+    const el = document.createElement('div');
+    el.className = 't-panel';
+    let inZone: boolean | null = null;
+    TestBed.inject(NgZone).run(() => play!(el, () => { inZone = NgZone.isInAngularZone(); }));
+    await flush();
+    expect(inZone).withContext('監聽與計時不觸發整頁變更偵測').toBeFalse();
   });
 
-  it('已經被拿掉的面板：放回 body 播縮回；沒有動畫（樣式不見）時最晚 300ms 移除', async () => {
+  it('已經被拿掉的面板：放回 body 播縮回，拿掉 id 與 data-testid；沒有動畫（樣式不見）時最晚 300ms 移除', async () => {
+    jasmine.clock().install();
     const el = document.createElement('div');
     el.className = 't-panel';
     el.id = 'p';
-    el.innerHTML = '<span id="inner">內容</span>';
-    playOverlayLeave(el);
+    el.setAttribute('data-testid', 'p');
+    el.innerHTML = '<span id="inner" data-testid="inner">內容</span>';
+    const prepared: boolean[] = [];
+    playOverlayLeave(el, (e) => prepared.push(e.isConnected && e.classList.contains(OVERLAY_LEAVING_CLASS)));
     expect(el.isConnected).toBeFalse();
     await flush();
     expect(el.parentNode).toBe(document.body);
@@ -29,10 +40,14 @@ describe('overlay-leave', () => {
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.id).toBe('');
     expect(el.querySelector('#inner')).toBeNull();
-    await wait(OVERLAY_LEAVE_FALLBACK_MS - 100);
+    expect(el.hasAttribute('data-testid')).toBeFalse();
+    expect(el.querySelectorAll('[data-testid]').length).toBe(0);
+    expect(prepared).withContext('放回頁面、加上 class 之後才呼叫補狀態的函式').toEqual([true]);
+    jasmine.clock().tick(OVERLAY_LEAVE_FALLBACK_MS - 1);
     expect(el.isConnected).withContext('還沒到期限').toBeTrue();
-    await wait(150);
+    jasmine.clock().tick(1);
     expect(el.isConnected).withContext('過了期限').toBeFalse();
+    jasmine.clock().uninstall();
   });
 
   it('動畫播完（animationend）就移除，不等期限；子元素的 animationend 不算', async () => {
@@ -60,6 +75,7 @@ describe('overlay-leave', () => {
     expect(el.classList).not.toContain(OVERLAY_LEAVING_CLASS);
     await wait(OVERLAY_LEAVE_FALLBACK_MS + 50);
     expect(el.parentNode).toBe(parent);
+    parent.remove();
   });
 
   it('還在 body 上（Angular 還沒拿掉）：原地播，不重複插入', async () => {

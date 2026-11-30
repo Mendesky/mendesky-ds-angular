@@ -5,7 +5,7 @@ import {
  ChangeDetectionStrategy, } from '@angular/core';
 import { PortalTeleportDirective } from '../../directives/portal-teleport.directive';
 import { CloseReason, Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
-import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
+import { injectOverlayLeave } from '../../services/overlay-leave';
 import {
   MENU_CONTEXT, MenuContext, MenuItemDetails, WIDGET_ROLES, expandedMenuTrigger, initialMenuItem, isFormFieldTarget, isInteractiveTarget,
   menuItemsIn,
@@ -74,8 +74,8 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   @Output() closeMenu = new EventEmitter<void>();
 
   private _overlayRef: PortalOverlayRef | null = null;
-  /** 關閉時要不要播縮回動畫（見 services/overlay-leave.ts） */
-  private readonly _animateLeave = overlayLeaveEnabled();
+  /** 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
+  private readonly _playLeave = injectOverlayLeave();
   /** 記住開啟 menu 前的 focused 元素，Escape 時還原 focus */
   private _triggerEl: HTMLElement | null = null;
   /** focus-when-ready：等非同步內容（skeleton→內容）出現才種初始焦點用。 */
@@ -291,9 +291,9 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     const pressedOwnTrigger = !this._closedByOutsideClick && !!pressed && !!trigger?.contains(pressed);
     const restoreFocus = this._wasMenu && !leaveFocus
       && (this._focusLostWith(host) || (pressedOwnTrigger && this._focusParkedAfterPress(pressed)));
-    if (this._animateLeave) {
+    if (this._playLeave) {
       // 播完縮回動畫才移除（使用端有設 REMOVE_STYLES_ON_COMPONENT_DESTROY = false 時）
-      playOverlayLeave(host);
+      this._playLeave(host);
     } else if (host.parentNode === document.body) {
       document.body.removeChild(host);
     }

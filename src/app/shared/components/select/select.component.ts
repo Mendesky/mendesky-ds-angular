@@ -12,7 +12,7 @@ import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive'
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
-import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
+import { injectOverlayLeave } from '../../services/overlay-leave';
 
 export interface SelectOption {
   value: any;
@@ -125,8 +125,8 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
   /* ── Portal 相關 ── */
   private panelRef: ComponentRef<SelectPanelComponent> | null = null;
   private _overlayRef: PortalOverlayRef | null = null;
-  /** 關閉時要不要播縮回動畫（見 services/overlay-leave.ts） */
-  private readonly _animateLeave = overlayLeaveEnabled();
+  /** 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
+  private readonly _playLeave = injectOverlayLeave();
 
   constructor(
     private appRef:      ApplicationRef,
@@ -335,7 +335,7 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
     this.appRef.detachView(this.panelRef.hostView);
     this.panelRef.destroy();
     this.panelRef = null;
-    if (this._animateLeave) playOverlayLeave(panelEl);
+    this._playLeave?.(panelEl);
     this.inputText.set('');
     this.activeIndex.set(-1);
     this.isOpen.set(false);

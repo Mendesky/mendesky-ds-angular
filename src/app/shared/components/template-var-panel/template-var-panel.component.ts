@@ -10,7 +10,7 @@ import { TooltipsComponent } from '../tooltips/tooltips.component';
 import { SelectComponent, SelectOption } from '../select/select.component';
 import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
 import { TEMPLATE_VAR_GROUPS, TEMPLATE_VAR_CONTEXT_TEXT } from './template-var-panel.tokens';
-import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
+import { injectOverlayLeave } from '../../services/overlay-leave';
 
 type CloseReason = 'outside' | 'chipClick' | 'esc' | 'anchorGone' | 'destroy' | 'toggle';
 
@@ -103,8 +103,12 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
   private elRef = inject(ElementRef);
   private cdr   = inject(ChangeDetectorRef);
-  /** 元件銷毀時也能播關閉動畫嗎（見 services/overlay-leave.ts）；一般關閉元件還在，樣式不會被拿掉，一律播 */
-  private readonly _animateLeaveOnDestroy = overlayLeaveEnabled();
+  /**
+   * 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接收起（見 services/overlay-leave.ts）。
+   * 一般關閉時這個元件還在，但面板裡的下拉選單會跟著 @if 銷毀，編輯器也可能在 100ms 內被整個拿掉，樣式一樣會不見，
+   * 所以跟其他四個彈出元件一樣看設定
+   */
+  private readonly _playLeave = injectOverlayLeave();
 
   showPanel = false;
   searchQuery = '';
@@ -347,11 +351,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
     // Move panel back to :host so Angular can cleanly destroy it via @if.
     if (this._panelEl && this._panelEl.parentNode === document.body) {
-      // 關閉動畫：面板由 @if 管，這一輪變更偵測才拿掉；先複製一份，等本尊拿掉後放在原位播縮回。
-      // 元件銷毀時樣式可能已被拿掉，只在使用端保留樣式時才播
-      if (reason !== 'destroy' || this._animateLeaveOnDestroy) {
-        playOverlayLeave(this._panelEl.cloneNode(true) as HTMLElement);
-      }
+      // 關閉動畫：面板由 @if 管，這一輪變更偵測才拿掉；先複製一份，等本尊拿掉後放在原位播縮回
+      if (this._playLeave) this._playLeave(...this._leaveCopy(this._panelEl));
       this.elRef.nativeElement.appendChild(this._panelEl);
     }
 
@@ -365,6 +366,20 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
     this.showPanel = false;
     this.cdr.markForCheck();
+  }
+
+  /**
+   * 縮回用的複本。搜尋框打的字 cloneNode 會帶過去（input 的複製規則），清單捲動位置不會，放回頁面後另外補；
+   * 滑過變數時的說明泡泡是暫時的，不帶進複本（它是 position: fixed，在縮放中的面板裡會跳位）
+   */
+  private _leaveCopy(panel: HTMLElement): [HTMLElement, (el: HTMLElement) => void] {
+    const copy = panel.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('.tvp-tooltip').forEach((n) => n.remove());
+    const scrollTop = panel.querySelector('.tvp-panel__list')?.scrollTop ?? 0;
+    return [copy, (el) => {
+      const list = el.querySelector('.tvp-panel__list');
+      if (list) list.scrollTop = scrollTop;
+    }];
   }
 
   // ── Positioning ──
@@ -390,7 +405,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
     // Vertical: prefer below trigger; flip above if no room.
     let top = anchorRect.bottom + GAP;
-    if (top + panelH > vh - MARGIN) {
+    const above = top + panelH > vh - MARGIN;
+    if (above) {
       top = anchorRect.top - GAP - panelH;
     }
     top = Math.max(MARGIN, Math.min(top, vh - panelH - MARGIN));
@@ -401,9 +417,10 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
     this._panelEl.style.top    = top  + 'px';
     this._panelEl.style.left   = left + 'px';
-    // 縮放原點放在觸發點那一側：往下開在面板上緣外，翻到上方在面板下緣外；水平取觸發點中線
+    // 縮放原點放在觸發點那一側：往下開在面板上緣外，翻到上方在面板下緣外；水平取觸發點中線。
+    // 看「有沒有翻」，不看夾進視窗後的位置：面板比上下空間都高時被夾住、蓋到觸發點，仍照原本方向
     const ox = Math.round(Math.max(0, Math.min(panelW, anchorRect.left + anchorRect.width / 2 - left)));
-    this._panelEl.style.transformOrigin = top >= anchorRect.bottom
+    this._panelEl.style.transformOrigin = !above
       ? `${ox}px ${Math.round(anchorRect.bottom - top)}px`
       : `${ox}px calc(100% + ${Math.round(anchorRect.top - (top + panelH))}px)`;
     this._panelEl.style.bottom = 'auto';

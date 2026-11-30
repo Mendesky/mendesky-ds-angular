@@ -1197,3 +1197,27 @@ describe('DatePickerComponent — 點外面關面板不捲動頁面', () => {
     expect(window.scrollY).toBeLessThan(scrolled);
   });
 });
+
+// ── 打開時按鈕已經不在畫面上（2026-11-30）──────────────────────────
+// 打開後同一刻就定位一次（進場動畫第一幀要在對的位置）。按鈕尺寸是 0 時，定位服務當場關閉面板；
+// Esc 監聽要在定位之前掛上，關閉時才拿得掉，不會留一個沒有面板的 Esc 監聽在 document 上。
+describe('DatePickerComponent — 按鈕不在畫面上時打開', () => {
+  it('面板當場關閉，Esc 監聽也一起拿掉', () => {
+    TestBed.configureTestingModule({ imports: [DatePickerComponent] });
+    const f = TestBed.createComponent(DatePickerComponent);
+    const host = f.nativeElement as HTMLElement;
+    host.style.display = 'none';
+    document.body.appendChild(host);
+    f.detectChanges();
+    const add = spyOn(document, 'addEventListener').and.callThrough();
+    const remove = spyOn(document, 'removeEventListener').and.callThrough();
+    (f.componentInstance as unknown as { openPanel(): void }).openPanel();
+    const escAdds = add.calls.allArgs().filter((a) => a[0] === 'keydown' && a[2] === true).map((a) => a[1]);
+    const escRemoves = remove.calls.allArgs().filter((a) => a[0] === 'keydown' && a[2] === true).map((a) => a[1]);
+    expect(f.componentInstance.isOpen()).withContext('面板當場關閉').toBeFalse();
+    expect(escAdds.length).withContext('前提：打開時掛過 Esc 監聽').toBeGreaterThan(0);
+    escAdds.forEach((fn) => expect(escRemoves).withContext('掛上的 Esc 監聽都拿掉了').toContain(fn));
+    f.destroy();
+    host.remove();
+  });
+});

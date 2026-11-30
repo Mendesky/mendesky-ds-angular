@@ -8,7 +8,7 @@ import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
 import { AutocompletePanelComponent } from './autocomplete-panel.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
-import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
+import { injectOverlayLeave } from '../../services/overlay-leave';
 
 export type AutocompleteSize = 'S' | 'M' | 'L';
 
@@ -61,8 +61,8 @@ export class AutocompleteComponent implements OnDestroy {
   private readonly positioning = inject(PortalPositioningService);
 
   private panelRef: ComponentRef<AutocompletePanelComponent> | null = null;
-  /** 關閉時要不要播縮回動畫（見 services/overlay-leave.ts） */
-  private readonly _animateLeave = overlayLeaveEnabled();
+  /** 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
+  private readonly _playLeave = injectOverlayLeave();
   private _overlayRef: PortalOverlayRef | null = null;
 
   ngOnDestroy(): void {
@@ -279,7 +279,7 @@ export class AutocompleteComponent implements OnDestroy {
     this.appRef.detachView(this.panelRef.hostView);
     this.panelRef.destroy();
     this.panelRef = null;
-    if (this._animateLeave) playOverlayLeave(panelEl);
+    this._playLeave?.(panelEl);
   }
 
   private syncPanel(): void {

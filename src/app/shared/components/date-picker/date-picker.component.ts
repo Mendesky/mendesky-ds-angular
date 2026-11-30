@@ -9,7 +9,7 @@ import { DatePanelComponent } from './date-panel.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
 import { FieldComponent } from '../field/field.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
-import { overlayLeaveEnabled, playOverlayLeave } from '../../services/overlay-leave';
+import { injectOverlayLeave } from '../../services/overlay-leave';
 
 @Component({
   selector: 'app-date-picker',
@@ -63,8 +63,8 @@ export class DatePickerComponent implements ControlValueAccessor, OnDestroy {
   isOpen = signal(false);
 
   private panelRef: ComponentRef<DatePanelComponent> | null = null;
-  /** 關閉時要不要播縮回動畫（見 services/overlay-leave.ts） */
-  private readonly _animateLeave = overlayLeaveEnabled();
+  /** 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
+  private readonly _playLeave = injectOverlayLeave();
   private _overlayRef: PortalOverlayRef | null = null;
   /** 正在擋 Esc 連發時，呼叫它停止（見 swallowEscapeRepeats） */
   private stopSwallowingEscape: (() => void) | null = null;
@@ -297,11 +297,12 @@ export class DatePickerComponent implements ControlValueAccessor, OnDestroy {
         originAtAnchor: true,
       }
     );
+    // Esc 監聽先掛：下面同步定位時，按鈕已經不在畫面上（尺寸 0）會當場關閉面板，關閉時才拿得掉它
+    document.addEventListener('keydown', this.onEscape, true);
     // 服務下一幀才定位；先把面板內容畫出來、同步算一次，進場動畫第一幀就在對的位置、
     // 原點就在觸發點那一側（面板高度要先有，往上翻的判斷才對）
     ref.changeDetectorRef.detectChanges();
     this._overlayRef.reposition();
-    document.addEventListener('keydown', this.onEscape, true);
   }
 
   /**
@@ -370,7 +371,7 @@ export class DatePickerComponent implements ControlValueAccessor, OnDestroy {
       this.appRef.detachView(this.panelRef.hostView);
       this.panelRef.destroy();
       this.panelRef = null;
-      if (this._animateLeave) playOverlayLeave(panelEl);
+      this._playLeave?.(panelEl);
     }
     this.isOpen.set(false);
   }
