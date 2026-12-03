@@ -399,6 +399,19 @@ describe('IconBtnComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(tip.bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top);
   });
 
+  it('提示：只設 shortcutHint 也會出現，只顯示它；兩個都沒設就沒有提示', async () => {
+    const only = render({ shortcutHint: '⌘N', ariaLabel: '新增' });
+    only.wrap.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(400);
+    expect(portals().length).toBe(1);
+    expect(portals()[0].textContent!.trim()).toBe('⌘N');
+    portals().forEach((p) => p.remove());
+    const none = render({ ariaLabel: '新增' });
+    none.wrap.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(400);
+    expect(portals().length).toBe(0);
+  });
+
   it('啟用：Normal、CardBtnPdSmall、Icon+Text 變綠底白圖示；其他外觀設了也不變色', () => {
     for (const propClass of ['Normal', 'CardBtnPdSmall', 'Icon+Text'] as const) {
       const s = getComputedStyle(render({ propClass, active: true }).button);
@@ -426,6 +439,9 @@ describe('IconBtnComponent — 規格寫明的部位、狀態與報讀', () => {
     const { wrap, button } = render({ tooltip: '新增', ariaLabel: '新增' });
     button.focus();
     expect(document.activeElement).toBe(button);
+    // CI 視窗沒焦點時瀏覽器不發 focus 事件，手動補發，測試才不會因此假綠
+    button.dispatchEvent(new FocusEvent('focus'));
+    button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     await wait(400);
     expect(portals().length).toBe(0);
     wrap.dispatchEvent(new MouseEvent('mouseenter'));
