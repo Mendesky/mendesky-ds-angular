@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { IconBtnComponent } from './icon-btn.component';
+import { IconComponent } from '../icon/icon.component';
 
 /**
  * app-icon-btn 當選單觸發鈕（例：More）：ariaHaspopup／ariaExpanded 要落在內層 button.icon-btn。
@@ -280,5 +281,192 @@ describe('IconBtnComponent — loading（DS-12）', () => {
     const rect = statusEl()!.getBoundingClientRect();
     expect(rect.width).toBeLessThanOrEqual(1);
     expect(rect.height).toBeLessThanOrEqual(1);
+  });
+});
+
+/**
+ * 本體規格 icon-btn.ts 的「部位」「狀態」「無障礙」「可以這樣做」「不要這樣做」寫明的畫面與報讀。
+ */
+@Component({
+  standalone: true,
+  imports: [IconBtnComponent, IconComponent],
+  template: `
+    <div class="ib-spec-host" style="padding: 60px">
+      <app-icon-btn [size]="size" [propClass]="propClass" [active]="active" [toggle]="toggle" [disabled]="disabled"
+        [label]="label" [tooltip]="tooltip" [shortcutHint]="shortcutHint" [ariaLabel]="ariaLabel"
+        (btnClick)="clicks = clicks + 1">
+        <app-icon name="Close" [size]="iconSize"></app-icon>
+      </app-icon-btn>
+    </div>
+  `,
+})
+class SpecHostComponent {
+  size: '12' | '16-' | '16' | '24' | '32' | '36' | '48' = '24';
+  iconSize: '12' | '16' | '24' | '32' | '36' | '48' = '24';
+  propClass: 'Normal' | 'Warning' | 'CardBtn' | 'CardBtnPdSmall' | 'Block' | 'Block-Transparent' | 'Icon+Text' | 'PrimaryFilled' = 'Normal';
+  active = false;
+  toggle = false;
+  disabled = false;
+  label = '';
+  tooltip = '';
+  shortcutHint = '';
+  ariaLabel = '';
+  clicks = 0;
+}
+
+describe('IconBtnComponent — 規格寫明的部位、狀態與報讀', () => {
+  let fixture: ComponentFixture<SpecHostComponent>;
+
+  /** 每次都重新建一個，傳進來的設定在第一次畫之前就生效 */
+  function render(patch: Partial<SpecHostComponent> = {}) {
+    fixture?.nativeElement.remove();
+    fixture?.destroy();
+    fixture = TestBed.createComponent(SpecHostComponent);
+    Object.assign(fixture.componentInstance, patch);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      wrap: el.querySelector('.icon-btn-wrap') as HTMLElement,
+      button: el.querySelector('button.icon-btn') as HTMLButtonElement,
+    };
+  }
+
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const portals = () => Array.from(document.body.querySelectorAll('app-tooltip-portal')) as HTMLElement[];
+  const box = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return [r.width, r.height];
+  };
+
+  afterEach(() => {
+    fixture?.nativeElement.remove();
+    fixture?.destroy();
+    portals().forEach((p) => p.remove());
+  });
+
+  it('外框：大小跟著 size（12→24、16-→20、16→32、24→44、32→60、36→68、48→88），CardBtn 的 16 是 28；圓形', () => {
+    const cases: [SpecHostComponent['size'], number][] = [['12', 24], ['16-', 20], ['16', 32], ['24', 44], ['32', 60], ['36', 68], ['48', 88]];
+    for (const [size, px] of cases) {
+      const { button } = render({ size });
+      expect(box(button)).withContext(`size ${size}`).toEqual([px, px]);
+      expect(getComputedStyle(button).borderTopLeftRadius).withContext(`size ${size}`).toBe('99px');
+    }
+    expect(box(render({ size: '16', iconSize: '16', propClass: 'CardBtn' }).button)).toEqual([28, 28]);
+  });
+
+  it('外框：Block、Block-Transparent、PrimaryFilled 是 4px 圓角；Block 兩種貼著圖示，不固定大小', () => {
+    for (const propClass of ['Block', 'Block-Transparent', 'PrimaryFilled'] as const) {
+      expect(getComputedStyle(render({ propClass }).button).borderTopLeftRadius).withContext(propClass).toBe('4px');
+    }
+    for (const propClass of ['Block', 'Block-Transparent'] as const) {
+      const [w, h] = box(render({ propClass, size: '24', iconSize: '24' }).button);
+      expect(w).withContext(propClass).toBe(24 + 12);
+      expect(h).withContext(propClass).toBe(24 + 2);
+    }
+  });
+
+  it('圖示：圖示區是 size 的 px 見方', () => {
+    for (const [size, px] of [['12', 12], ['16', 16], ['24', 24], ['48', 48]] as const) {
+      const wrapEl = render({ size }).button.querySelector('.icon-btn__icon-wrap')!;
+      expect(box(wrapEl)).withContext(`size ${size}`).toEqual([px, px]);
+    }
+  });
+
+  it('圖示：畫出來的顏色等於按鈕的文字色（Normal、Warning、PrimaryFilled）', () => {
+    for (const propClass of ['Normal', 'Warning', 'PrimaryFilled'] as const) {
+      const { button } = render({ propClass });
+      const shapes = Array.from(button.querySelectorAll('app-icon svg *')) as SVGElement[];
+      const painted = shapes.flatMap((el) => {
+        const s = getComputedStyle(el);
+        return [s.stroke, s.fill].filter((c) => c && c !== 'none');
+      });
+      expect(painted.length).withContext(propClass).toBeGreaterThan(0);
+      expect(new Set(painted)).withContext(propClass).toEqual(new Set([getComputedStyle(button).color]));
+    }
+  });
+
+  it('提示：滑鼠停 0.3 秒後才出現，在按鈕上方；shortcutHint 接在括號裡', async () => {
+    const { wrap, button } = render({ tooltip: '新增', shortcutHint: '⌘N', ariaLabel: '新增' });
+    wrap.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(200);
+    expect(portals().length).withContext('0.2 秒時還沒出現').toBe(0);
+    await wait(200);
+    expect(portals().length).toBe(1);
+    expect(portals()[0].textContent!.trim()).toBe('新增（⌘N）');
+    await wait(50);
+    const tip = portals()[0].firstElementChild!.getBoundingClientRect();
+    expect(tip.bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top);
+  });
+
+  it('提示：只設 shortcutHint 也會出現，只顯示它；兩個都沒設就沒有提示', async () => {
+    const only = render({ shortcutHint: '⌘N', ariaLabel: '新增' });
+    only.wrap.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(400);
+    expect(portals().length).toBe(1);
+    expect(portals()[0].textContent!.trim()).toBe('⌘N');
+    portals().forEach((p) => p.remove());
+    const none = render({ ariaLabel: '新增' });
+    none.wrap.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(400);
+    expect(portals().length).toBe(0);
+  });
+
+  it('啟用：Normal、CardBtnPdSmall、Icon+Text 變綠底白圖示；其他外觀設了也不變色', () => {
+    for (const propClass of ['Normal', 'CardBtnPdSmall', 'Icon+Text'] as const) {
+      const s = getComputedStyle(render({ propClass, active: true }).button);
+      expect(s.backgroundColor).withContext(propClass).toBe('rgb(143, 208, 83)');
+      expect(s.color).withContext(propClass).toBe('rgb(255, 255, 255)');
+    }
+    for (const propClass of ['Warning', 'CardBtn', 'Block'] as const) {
+      const off = getComputedStyle(render({ propClass }).button);
+      const [bg, color] = [off.backgroundColor, off.color];
+      const on = getComputedStyle(render({ propClass, active: true }).button);
+      expect([on.backgroundColor, on.color]).withContext(propClass).toEqual([bg, color]);
+    }
+  });
+
+  it('停用：淡成一半、禁止游標，點了不送出', () => {
+    const { button } = render({ disabled: true });
+    const s = getComputedStyle(button);
+    expect(s.opacity).toBe('0.5');
+    expect(s.cursor).toBe('not-allowed');
+    button.click();
+    expect(fixture.componentInstance.clicks).toBe(0);
+  });
+
+  it('用鍵盤移到按鈕上，提示不會出現；滑鼠停在上面才會', async () => {
+    const { wrap, button } = render({ tooltip: '新增', ariaLabel: '新增' });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    // CI 視窗沒焦點時瀏覽器不發 focus 事件，手動補發，測試才不會因此假綠
+    button.dispatchEvent(new FocusEvent('focus'));
+    button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await wait(400);
+    expect(portals().length).toBe(0);
+    wrap.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(400);
+    expect(portals().length).toBe(1);
+  });
+
+  it('只設 tooltip、沒設 ariaLabel：按鈕沒有名稱（沒有 aria-label，提示不在按鈕裡、也沒連到按鈕，圖示不念）', async () => {
+    const { wrap, button } = render({ tooltip: '新增' });
+    wrap.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(400);
+    expect(portals().length).toBe(1);
+    expect(button.contains(portals()[0])).toBeFalse();
+    for (const attr of ['aria-label', 'aria-labelledby', 'aria-describedby', 'title']) {
+      expect(button.hasAttribute(attr)).withContext(attr).toBeFalse();
+    }
+    const readable = Array.from(button.querySelectorAll('*')).filter((el) => !el.closest('[aria-hidden="true"]'));
+    const text = readable.flatMap((el) => Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent!.trim()));
+    expect(text.join('')).toBe('');
+    expect(button.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('toggle：aria-pressed 跟著 active；只設 active 不輸出 aria-pressed', () => {
+    expect(render({ active: true }).button.hasAttribute('aria-pressed')).toBeFalse();
+    expect(render({ toggle: true, active: true }).button.getAttribute('aria-pressed')).toBe('true');
+    expect(render({ toggle: true, active: false }).button.getAttribute('aria-pressed')).toBe('false');
   });
 });

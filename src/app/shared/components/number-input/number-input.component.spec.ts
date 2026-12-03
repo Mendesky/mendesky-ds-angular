@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NumberInputComponent } from './number-input.component';
+import { FieldComponent } from '../field/field.component';
 
 describe('NumberInputComponent — valueCommit debounce', () => {
   let component: NumberInputComponent;
@@ -696,4 +697,322 @@ describe('NumberInputComponent — 使用端把 valueChange 接回 initialValue 
     fixture.destroy();
     expect(host.commits).toEqual([6]);
   }));
+});
+
+/** 放在欄位裡、標題是「數量」、標了必填：驗它不會連到欄位標題 */
+@Component({
+  standalone: true,
+  imports: [FieldComponent, NumberInputComponent],
+  template: `<app-field label="數量" [required]="true"><app-number-input></app-number-input></app-field>`,
+})
+class InFieldHostComponent {}
+
+/**
+ * 本體規格 number-input.ts 的「部位」「狀態」「無障礙」「可以這樣做」「不要這樣做」寫明的畫面與報讀。
+ * valueCommit、allowEmpty 的行為已由上面的區塊鎖住（純打字、AC12／AC13、allowEmpty AC1／AC2）。
+ */
+describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [NumberInputComponent, InFieldHostComponent] }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.body.querySelectorAll('.ni-test-host, app-form-error-portal').forEach((el) => el.remove());
+  });
+
+  function render(inputs: Record<string, unknown> = {}) {
+    const f = TestBed.createComponent(NumberInputComponent);
+    for (const [key, value] of Object.entries(inputs)) f.componentRef.setInput(key, value);
+    const wrap = document.createElement('div');
+    wrap.className = 'ni-test-host';
+    wrap.style.cssText = 'position: fixed; left: 20px; top: 200px; width: 240px;';
+    wrap.appendChild(f.nativeElement);
+    document.body.appendChild(wrap);
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    return {
+      f,
+      host,
+      box: host.querySelector('.number-input-box') as HTMLElement,
+      field: host.querySelector('input.number-input-field') as HTMLInputElement,
+      up: host.querySelector('.stepper-btn--up') as HTMLButtonElement,
+      down: host.querySelector('.stepper-btn--down') as HTMLButtonElement,
+    };
+  }
+  type Rendered = ReturnType<typeof render>;
+
+  function typeText(r: Rendered, text: string) {
+    r.field.value = text;
+    r.field.dispatchEvent(new Event('input'));
+    r.f.detectChanges();
+  }
+  function focus(r: Rendered) {
+    r.field.dispatchEvent(new Event('focus'));
+    r.f.detectChanges();
+  }
+  function blur(r: Rendered) {
+    r.field.dispatchEvent(new Event('blur'));
+    r.f.detectChanges();
+  }
+  function key(r: Rendered, k: string, shiftKey = false) {
+    const e = new KeyboardEvent('keydown', { key: k, shiftKey, cancelable: true });
+    r.field.dispatchEvent(e);
+    r.f.detectChanges();
+    return e;
+  }
+  const value = (r: Rendered) => r.f.componentInstance.displayValue;
+  const css = (el: Element, pseudo?: string) => getComputedStyle(el, pseudo);
+  const sum = (rgb: string) => rgb.match(/\d+/g)!.slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
+  const RED = 'rgb(204, 82, 82)';
+  const nextFrame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+  it('外框：高度 L 40、M 36（預設）、S 32，圓角 8px', () => {
+    const { box } = render();
+    expect(box.getBoundingClientRect().height).toBe(36);
+    expect(css(box).borderTopLeftRadius).toBe('8px');
+    expect(render({ size: 'L' }).box.getBoundingClientRect().height).toBe(40);
+    expect(render({ size: 'S' }).box.getBoundingClientRect().height).toBe(32);
+  });
+
+  it('數字：靠右、每三位加逗號；沒有值顯示 placeholder，預設「0」', () => {
+    const r = render();
+    expect(r.field.placeholder).toBe('0');
+    expect(css(r.field).textAlign).toBe('right');
+    typeText(r, '1234567');
+    expect(value(r)).toBe('1,234,567');
+  });
+
+  it('數字：只收數字，負號、小數點、其他字元被濾掉；設了 decimalPlaces 也一樣', () => {
+    for (const inputs of [{}, { decimalPlaces: 2 }]) {
+      const r = render(inputs);
+      typeText(r, '-1.5a');
+      expect(value(r)).withContext(JSON.stringify(inputs)).toBe('15');
+      expect(r.f.componentInstance.numericValue).withContext(JSON.stringify(inputs)).toBe(15);
+    }
+  });
+
+  it('數字：打到超過 max 先照打的顯示，離開欄位才拉回範圍內', () => {
+    const r = render({ max: 100, min: 10 });
+    focus(r);
+    typeText(r, '500');
+    expect(value(r)).toBe('500');
+    blur(r);
+    expect(value(r)).toBe('100');
+    focus(r);
+    typeText(r, '3');
+    expect(value(r)).toBe('3');
+    blur(r);
+    expect(value(r)).toBe('10');
+  });
+
+  it('單位：設了 suffix 才有，在數字右邊，比數字淡的灰色', () => {
+    expect(render().host.querySelector('.number-input-unit')).toBeNull();
+    const r = render({ suffix: '件' });
+    const unit = r.host.querySelector('.number-input-unit') as HTMLElement;
+    expect(unit.textContent!.trim()).toBe('件');
+    expect(unit.getBoundingClientRect().left).toBeGreaterThanOrEqual(r.field.getBoundingClientRect().right - 1);
+    expect(sum(css(unit).color)).toBeGreaterThan(sum(css(r.field).color));
+  });
+
+  it('清除鈕：有焦點又有值才出現', () => {
+    const r = render({ initialValue: 5 });
+    expect(r.host.querySelector('.number-input-clear')).withContext('沒有焦點').toBeNull();
+    focus(r);
+    expect(r.host.querySelector('.number-input-clear')).not.toBeNull();
+    const empty = render();
+    focus(empty);
+    expect(empty.host.querySelector('.number-input-clear')).withContext('沒有值').toBeNull();
+  });
+
+  it('增減鈕：每按一次加減一個 step；到 max 增加鈕停用、到 min 減少鈕停用', () => {
+    const r = render({ initialValue: 8, step: 2, min: 6, max: 10 });
+    r.up.click();
+    r.f.detectChanges();
+    expect(value(r)).toBe('10');
+    expect(r.up.disabled).toBeTrue();
+    expect(r.down.disabled).toBeFalse();
+    r.down.click();
+    r.f.detectChanges();
+    r.down.click();
+    r.f.detectChanges();
+    expect(value(r)).toBe('6');
+    expect(r.down.disabled).toBeTrue();
+    expect(r.up.disabled).toBeFalse();
+  });
+
+  it('沒設 min：減少鈕和 ↓ 減到負數，之後再打字負號被濾掉', () => {
+    const r = render({ initialValue: 0 });
+    r.down.click();
+    r.f.detectChanges();
+    expect(r.f.componentInstance.numericValue).toBe(-1);
+    expect(value(r)).toBe('-1');
+    expect(r.down.disabled).withContext('沒設 min，減少鈕不停用').toBeFalse();
+    key(r, 'ArrowDown');
+    expect(r.f.componentInstance.numericValue).toBe(-2);
+    typeText(r, '-25');
+    expect(value(r)).toBe('25');
+    expect(r.f.componentInstance.numericValue).toBe(25);
+  });
+
+  it('step 設小數：增減鈕和方向鍵做出小數，畫面只顯示到 decimalPlaces 位（預設 0）', () => {
+    const r = render({ step: 0.5 });
+    key(r, 'ArrowUp');
+    expect(r.f.componentInstance.numericValue).toBe(0.5);
+    expect(value(r)).toBe('1');
+    r.up.click();
+    r.f.detectChanges();
+    expect(r.f.componentInstance.numericValue).toBe(1);
+    const two = render({ step: 0.25, decimalPlaces: 1 });
+    key(two, 'ArrowUp');
+    expect(two.f.componentInstance.numericValue).toBe(0.25);
+    expect(value(two)).not.toBe('0.25');
+  });
+
+  it('錯誤訊息：預設在輸入框下方，errorPosition 設 top 在上方', async () => {
+    const below = render({ errorMessage: '超過上限' });
+    await nextFrame();
+    const tip = document.body.querySelector('app-form-error-portal') as HTMLElement;
+    expect(tip).not.toBeNull();
+    expect(tip.getBoundingClientRect().top).toBeGreaterThanOrEqual(below.box.getBoundingClientRect().bottom);
+    below.f.destroy();
+
+    const above = render({ errorMessage: '超過上限', errorPosition: 'top' });
+    await nextFrame();
+    const tipTop = document.body.querySelector('app-form-error-portal') as HTMLElement;
+    expect(tipTop.getBoundingClientRect().bottom).toBeLessThanOrEqual(above.box.getBoundingClientRect().top);
+  });
+
+  it('預設：白底淺灰框', () => {
+    const { box } = render();
+    expect(css(box).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(css(box).borderTopStyle).toBe('solid');
+    const border = sum(css(box).borderTopColor);
+    expect(border).toBeLessThan(765);
+    expect(border).toBeGreaterThan(600);
+  });
+
+  it('滑過：框線變深；有焦點、錯誤、停用時不變', () => {
+    const { box } = render();
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => {
+      try { return Array.from(sheet.cssRules); } catch { return []; }
+    }) as CSSStyleRule[];
+    const hoverRules = rules.filter((r) => /\.number-input-box[^,\s]*:hover/.test(r.selectorText ?? ''));
+    expect(hoverRules.length).withContext('找不到輸入框的滑過樣式').toBeGreaterThan(0);
+    for (const rule of hoverRules) {
+      for (const state of ['number-input-wrap--focus', 'number-input-wrap--error', 'number-input-wrap--disabled']) {
+        expect(rule.selectorText).withContext(state).toContain(`:not(.${state})`);
+      }
+    }
+    const probe = document.createElement('div');
+    probe.className = 'ni-test-host';
+    document.body.appendChild(probe);
+    for (const rule of hoverRules) {
+      expect(rule.style.borderColor).withContext(rule.selectorText).not.toBe('');
+      probe.style.borderTop = `1px solid ${rule.style.borderColor}`;
+      expect(sum(css(probe).borderTopColor)).withContext(rule.selectorText).toBeLessThan(sum(css(box).borderTopColor));
+    }
+  });
+
+  it('有值、沒焦點：框線比預設深', () => {
+    const emptyBorder = css(render().box).borderTopColor;
+    const filledBorder = css(render({ initialValue: 3 }).box).borderTopColor;
+    expect(sum(filledBorder)).toBeLessThan(sum(emptyBorder));
+  });
+
+  it('焦點：2px 藍色焦點框', () => {
+    const r = render();
+    expect(css(r.box).outlineStyle).toBe('none');
+    focus(r);
+    expect(css(r.box).outlineStyle).toBe('solid');
+    expect(css(r.box).outlineWidth).toBe('2px');
+    expect(css(r.box).outlineColor).toBe('rgb(58, 156, 205)');
+  });
+
+  it('焦點加錯誤：有 errorMessage 時沒有焦點框，只有紅框', () => {
+    const r = render({ errorMessage: '超過上限' });
+    focus(r);
+    expect(r.f.componentInstance.focused).toBeTrue();
+    expect(css(r.box).outlineStyle).toBe('none');
+    expect(css(r.box).borderTopColor).toBe(RED);
+  });
+
+  it('錯誤：紅框，數字和提示文字變紅', () => {
+    const r = render({ errorMessage: '超過上限', initialValue: 3 });
+    expect(css(r.box).borderTopColor).toBe(RED);
+    expect(css(r.field).color).toBe(RED);
+    expect(css(r.field, '::placeholder').color).toBe(RED);
+  });
+
+  it('停用：灰底，數字跟提示文字同一個灰色，增減鈕都停用；有 errorMessage 也不顯示錯誤', async () => {
+    const plain = render();
+    const placeholderColor = css(plain.field, '::placeholder').color;
+    const plainBg = css(plain.box).backgroundColor;
+    const plainColor = css(plain.field).color;
+    expect(plainBg).toBe('rgb(255, 255, 255)');
+    // TestBed 建下一個元件時會移除上一個，所以量到的值要先存起來
+    const r = render({ disabled: true, errorMessage: '超過上限', initialValue: 3 });
+    await nextFrame();
+    const probe = document.createElement('div');
+    probe.className = 'ni-test-host';
+    probe.style.background = 'var(--input\\/disabled, #f7f7f7)';
+    document.body.appendChild(probe);
+    const grey = css(probe).backgroundColor;
+    expect(grey).not.toBe('rgba(0, 0, 0, 0)');
+    expect(grey).not.toBe(plainBg);
+    expect(css(r.box).backgroundColor).toBe(grey);
+    expect(css(r.field).color).toBe(placeholderColor);
+    expect(css(r.field).color).not.toBe(plainColor);
+    expect(r.up.disabled).toBeTrue();
+    expect(r.down.disabled).toBeTrue();
+    expect(css(r.box).borderTopColor).not.toBe(RED);
+    expect(document.body.querySelector('app-form-error-portal')).toBeNull();
+  });
+
+  it('鍵盤：↑↓ 加減一個 step，Shift 一次 10 個，不超出 min、max', () => {
+    const r = render({ initialValue: 50, step: 2, min: 0, max: 100 });
+    expect(key(r, 'ArrowUp').defaultPrevented).toBeTrue();
+    expect(value(r)).toBe('52');
+    key(r, 'ArrowDown', true);
+    expect(value(r)).toBe('32');
+    for (let i = 0; i < 5; i++) key(r, 'ArrowUp', true);
+    expect(value(r)).toBe('100');
+    for (let i = 0; i < 6; i++) key(r, 'ArrowDown', true);
+    expect(value(r)).toBe('0');
+  });
+
+  it('增減鈕和清除鈕不在 Tab 順序裡，分別標「增加」「減少」「清除」', () => {
+    const r = render({ initialValue: 5 });
+    focus(r);
+    const clear = r.host.querySelector('.number-input-clear') as HTMLButtonElement;
+    expect([r.up, r.down, clear].map((b) => b.getAttribute('aria-label'))).toEqual(['增加', '減少', '清除']);
+    expect([r.up, r.down, clear].map((b) => b.tabIndex)).toEqual([-1, -1, -1]);
+  });
+
+  it('輸入框是 type="text"、inputmode="numeric"', () => {
+    const { field } = render();
+    expect(field.type).toBe('text');
+    expect(field.getAttribute('inputmode')).toBe('numeric');
+  });
+
+  it('放進欄位也沒有名稱：沒有 aria-label、aria-labelledby，不在 label 裡，也沒有 label 指向它', () => {
+    const f = TestBed.createComponent(InFieldHostComponent);
+    f.nativeElement.classList.add('ni-test-host');
+    document.body.appendChild(f.nativeElement);
+    f.detectChanges();
+    const field = f.nativeElement.querySelector('input.number-input-field') as HTMLInputElement;
+    expect(f.nativeElement.textContent).toContain('數量');
+    expect(field.hasAttribute('aria-label')).toBeFalse();
+    expect(field.hasAttribute('aria-labelledby')).toBeFalse();
+    expect(field.closest('label')).toBeNull();
+    expect(field.labels?.length ?? 0).toBe(0);
+  });
+
+  it('錯誤訊息沒有連到輸入框：沒有 aria-describedby、aria-errormessage、aria-invalid', async () => {
+    const r = render({ errorMessage: '超過上限' });
+    await nextFrame();
+    expect(document.body.querySelector('app-form-error-portal')).not.toBeNull();
+    expect(r.field.hasAttribute('aria-describedby')).toBeFalse();
+    expect(r.field.hasAttribute('aria-errormessage')).toBeFalse();
+    expect(r.field.hasAttribute('aria-invalid')).toBeFalse();
+  });
 });

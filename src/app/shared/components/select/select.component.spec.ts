@@ -1,7 +1,8 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { SelectComponent, SelectOption } from './select.component';
 import { finishAnimations } from '../../testing/animations';
+import { FieldComponent } from '../field/field.component';
 
 describe('SelectComponent — options equality（防 CD loop 回歸）', () => {
   let fixture: ComponentFixture<SelectComponent>;
@@ -432,5 +433,497 @@ describe('SelectComponent — 狀態標記', () => {
     expect(phone.shadowFont).toBe('16px');
     // 手機寬度切掉的不能比桌機多
     expect(phone.cut).toBeLessThanOrEqual(desk.cut);
+  });
+});
+
+/** 放在欄位裡、標題是「類別」：驗它不會連到欄位標題 */
+@Component({
+  standalone: true,
+  imports: [FieldComponent, SelectComponent],
+  template: `<app-field label="類別"><app-select [options]="options"></app-select></app-field>`,
+})
+class SelectInFieldHostComponent {
+  options: SelectOption[] = [{ value: 'a', label: '甲' }];
+}
+
+/**
+ * 本體規格 select.ts 的「部位」「狀態」「無障礙」「可以這樣做」「不要這樣做」寫明的畫面與行為。
+ * 狀態標記與面板寬度由上面的區塊鎖住。
+ */
+describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
+  const OPTS: SelectOption[] = [
+    { value: 'a', label: 'Apple' },
+    { value: 'b', label: 'Banana' },
+    { value: 'c', label: 'Cherry', disabled: true },
+    { value: 'd', label: 'Durian' },
+  ];
+  const MANY: SelectOption[] = Array.from({ length: 10 }, (_, i) => ({ value: i, label: `選項 ${i + 1}` }));
+  const LONG: SelectOption = { value: 'long', label: '這是一個非常非常非常非常長的選項名稱，用來看放不下的時候' };
+  const RED = 'rgb(204, 82, 82)';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent, SelectInFieldHostComponent] }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.querySelectorAll('.sel-test-host, app-select-panel, app-form-error-portal').forEach((el) => el.remove());
+  });
+
+  function render(inputs: Record<string, unknown> = {}, value: unknown = null, top = 200) {
+    const f = TestBed.createComponent(SelectComponent);
+    f.componentRef.setInput('options', OPTS);
+    for (const [key, v] of Object.entries(inputs)) f.componentRef.setInput(key, v);
+    f.componentInstance.writeValue(value);
+    const wrap = document.createElement('div');
+    wrap.className = 'sel-test-host';
+    wrap.style.cssText = `position: fixed; left: 20px; top: ${top}px; width: 240px;`;
+    wrap.appendChild(f.nativeElement);
+    document.body.appendChild(wrap);
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    const trigger = () => (host.querySelector('.select-field--readonly') ?? host.querySelector('input.select-field')) as HTMLElement;
+    return {
+      f,
+      host,
+      box: host.querySelector('.select-box') as HTMLElement,
+      trigger,
+      wrapEl: host.querySelector('.select-wrap') as HTMLElement,
+    };
+  }
+  type Rendered = ReturnType<typeof render>;
+
+  const appTick = () => TestBed.inject(ApplicationRef).tick();
+  const panel = () => document.querySelector('app-select-panel') as HTMLElement | null;
+  const options = () => Array.from(document.querySelectorAll<HTMLButtonElement>('app-select-panel .panel-option'));
+  const activeLabel = () => document.querySelector('app-select-panel .panel-option--active')?.textContent?.trim();
+  const css = (el: Element, pseudo?: string) => getComputedStyle(el, pseudo);
+  const sum = (c: string) => {
+    const m = c.match(/\d+/g);
+    if (!m) throw new Error(`color "${c}"`);
+    return m.slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
+  };
+  const nextFrame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+  function click(r: Rendered) {
+    r.wrapEl.click();
+    r.f.detectChanges();
+    appTick();
+  }
+  function key(r: Rendered, k: string) {
+    const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+    r.trigger().dispatchEvent(e);
+    r.f.detectChanges();
+    appTick();
+    return e;
+  }
+
+  it('外框：高度 L 40、M 36（預設）、S 32，圓角 8px', () => {
+    const { box } = render();
+    expect(box.getBoundingClientRect().height).toBe(36);
+    expect(css(box).borderTopLeftRadius).toBe('8px');
+    expect(render({ size: 'L' }).box.getBoundingClientRect().height).toBe(40);
+    expect(render({ size: 'S' }).box.getBoundingClientRect().height).toBe(32);
+  });
+
+  it('選取框文字：沒選顯示「請選擇」灰色；選了顯示名稱；不可輸入模式名稱太長用刪節號', () => {
+    // TestBed 建下一個元件時會移除上一個，所以量到的值要先存起來
+    const empty = render();
+    expect(empty.trigger().textContent!.trim()).toBe('請選擇');
+    const placeholderColor = css(empty.trigger()).color;
+    const picked = render({}, 'b');
+    expect(picked.trigger().textContent!.trim()).toBe('Banana');
+    expect(sum(placeholderColor)).toBeGreaterThan(sum(css(picked.trigger()).color));
+
+    const long = render({ options: [LONG] }, 'long');
+    expect(css(long.trigger()).textOverflow).toBe('ellipsis');
+    expect(long.trigger().scrollWidth).toBeGreaterThan(long.trigger().clientWidth);
+  });
+
+  it('清除鈕：clearable、有值、沒停用才出現，按了清回沒選；不在 Tab 順序裡、標「清除」', () => {
+    expect(render({}, 'a').host.querySelector('.select-clear')).withContext('沒設 clearable').toBeNull();
+    expect(render({ clearable: true }).host.querySelector('.select-clear')).withContext('沒有值').toBeNull();
+    expect(render({ clearable: true, disabled: true }, 'a').host.querySelector('.select-clear')).withContext('停用').toBeNull();
+    const r = render({ clearable: true }, 'a');
+    const clear = r.host.querySelector('.select-clear') as HTMLButtonElement;
+    expect(clear.getAttribute('aria-label')).toBe('清除');
+    expect(clear.tabIndex).toBe(-1);
+    clear.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    r.f.detectChanges();
+    expect(r.f.componentInstance.value()).toBeNull();
+    expect(r.trigger().textContent!.trim()).toBe('請選擇');
+  });
+
+  it('箭頭：清單打開時轉成向上', () => {
+    const r = render();
+    const arrow = r.host.querySelector('.select-arrow') as HTMLElement;
+    expect(css(arrow).transform).toBe('none');
+    click(r);
+    finishAnimations();
+    expect(css(arrow).transform).toBe('matrix(-1, 0, 0, -1, 0, 0)');
+  });
+
+  it('下拉清單：在選取框下方 4px、跟選取框一樣寬，掛在 body；選項高 32', () => {
+    const r = render();
+    click(r);
+    finishAnimations();
+    expect(panel()!.parentElement).toBe(document.body);
+    const p = panel()!.getBoundingClientRect();
+    const b = r.box.getBoundingClientRect();
+    expect(Math.round(p.top - b.bottom)).toBe(4);
+    expect(Math.abs(p.width - b.width)).toBeLessThanOrEqual(1);
+    expect(options()[0].getBoundingClientRect().height).toBe(32);
+  });
+
+  it('下拉清單：下方空間不夠時改到上方', () => {
+    const r = render({}, null, window.innerHeight - 60);
+    click(r);
+    finishAnimations();
+    const p = panel()!.getBoundingClientRect();
+    expect(Math.round(r.box.getBoundingClientRect().top - p.bottom)).toBe(4);
+  });
+
+  it('下拉清單：清單最高 192px，大約露出 5 個半，再多就捲動', () => {
+    const r = render({ options: MANY });
+    click(r);
+    finishAnimations();
+    const scroll = panel()!.querySelector('.panel-scroll') as HTMLElement;
+    expect(scroll.clientHeight).toBe(192);
+    expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
+  });
+
+  it('下拉清單：移到的選項藍底白字；停用的選項變淡、點了不會選', () => {
+    const r = render();
+    key(r, 'ArrowDown');
+    finishAnimations();
+    const [first, , cherry] = options();
+    expect(css(first).backgroundColor).toBe('rgb(58, 156, 205)');
+    expect(css(first).color).toBe('rgb(241, 243, 245)');
+    expect(css(cherry).opacity).toBe('0.45');
+    cherry.click();
+    r.f.detectChanges();
+    expect(r.f.componentInstance.value()).toBeNull();
+    expect(panel()).not.toBeNull();
+  });
+
+  it('下拉清單：可輸入模式篩不到東西時顯示「無符合結果」', () => {
+    const r = render({ searchable: true });
+    const input = r.trigger() as HTMLInputElement;
+    input.value = 'zzz';
+    input.dispatchEvent(new Event('input'));
+    r.f.detectChanges();
+    appTick();
+    expect(options().length).toBe(0);
+    expect(panel()!.querySelector('.panel-empty')!.textContent!.trim()).toBe('無符合結果');
+  });
+
+  it('下拉清單：不可輸入模式根本沒有選項時，也顯示「無符合結果」', () => {
+    const r = render({ options: [] });
+    click(r);
+    expect(panel()).not.toBeNull();
+    expect(options().length).toBe(0);
+    expect(panel()!.querySelector('.panel-empty')!.textContent!.trim()).toBe('無符合結果');
+  });
+
+  it('錯誤訊息：預設在選取框下方，errorPosition 設 top 在上方', async () => {
+    const below = render({ errorMessage: '必填' });
+    await nextFrame();
+    const tip = document.body.querySelector('app-form-error-portal') as HTMLElement;
+    expect(tip).not.toBeNull();
+    expect(tip.getBoundingClientRect().top).toBeGreaterThanOrEqual(below.box.getBoundingClientRect().bottom);
+    below.f.destroy();
+
+    const above = render({ errorMessage: '必填', errorPosition: 'top' });
+    await nextFrame();
+    const tipTop = document.body.querySelector('app-form-error-portal') as HTMLElement;
+    expect(tipTop.getBoundingClientRect().bottom).toBeLessThanOrEqual(above.box.getBoundingClientRect().top);
+  });
+
+  it('預設：白底淺灰框；有值時框線比預設深', () => {
+    const empty = render().box;
+    expect(css(empty).backgroundColor).toBe('rgb(255, 255, 255)');
+    const emptyBorder = css(empty).borderTopColor;
+    const filled = render({}, 'a').box;
+    expect(sum(css(filled).borderTopColor)).toBeLessThan(sum(emptyBorder));
+  });
+
+  it('滑過：框線變深；清單打開、錯誤、停用時不變', () => {
+    const { box } = render();
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => {
+      try { return Array.from(sheet.cssRules); } catch { return []; }
+    }) as CSSStyleRule[];
+    const hoverRules = rules.filter((r) => /\.select-box[^,\s]*:hover/.test(r.selectorText ?? ''));
+    expect(hoverRules.length).withContext('找不到選取框的滑過樣式').toBeGreaterThan(0);
+    const probe = document.createElement('div');
+    probe.className = 'sel-test-host';
+    document.body.appendChild(probe);
+    for (const rule of hoverRules) {
+      for (const state of ['select-wrap--open', 'select-wrap--error', 'select-wrap--disabled']) {
+        expect(rule.selectorText).withContext(state).toContain(`:not(.${state})`);
+      }
+      expect(rule.style.borderColor).withContext(rule.selectorText).not.toBe('');
+      probe.style.borderTop = `1px solid ${rule.style.borderColor}`;
+      expect(sum(css(probe).borderTopColor)).withContext(rule.selectorText).toBeLessThan(sum(css(box).borderTopColor));
+    }
+  });
+
+  it('焦點：Tab 移到選取框上有 2px 藍色焦點框，清單不會自己打開', () => {
+    const r = render();
+    expect(css(r.box).outlineStyle).toBe('none');
+    r.trigger().focus();
+    // CI 視窗沒焦點時瀏覽器不發 focus 事件，手動補發
+    r.trigger().dispatchEvent(new FocusEvent('focus'));
+    r.f.detectChanges();
+    expect(css(r.box).outlineStyle).toBe('solid');
+    expect(css(r.box).outlineWidth).toBe('2px');
+    expect(css(r.box).outlineColor).toBe('rgb(58, 156, 205)');
+    expect(panel()).toBeNull();
+  });
+
+  it('打開：有藍色焦點框；點選取框以外的地方會關上', () => {
+    const r = render();
+    click(r);
+    expect(panel()).not.toBeNull();
+    expect(css(r.box).outlineWidth).toBe('2px');
+    expect(css(r.box).outlineColor).toBe('rgb(58, 156, 205)');
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    r.f.detectChanges();
+    appTick();
+    expect(panel()).toBeNull();
+  });
+
+  it('錯誤：紅框，文字和 placeholder 變紅', () => {
+    const empty = render({ errorMessage: '必填' });
+    expect(css(empty.box).borderTopColor).toBe(RED);
+    expect(css(empty.trigger()).color).toBe(RED);
+    const picked = render({ errorMessage: '必填' }, 'a');
+    expect(css(picked.trigger()).color).toBe(RED);
+    const searchable = render({ errorMessage: '必填', searchable: true });
+    expect(css(searchable.trigger(), '::placeholder').color).toBe(RED);
+  });
+
+  it('停用：灰底，文字跟 placeholder 同一個灰色，點了不會打開；有 errorMessage 也不顯示錯誤', async () => {
+    const plain = render();
+    const placeholderColor = css(plain.trigger()).color;
+    const plainBg = css(plain.box).backgroundColor;
+    expect(plainBg).toBe('rgb(255, 255, 255)');
+    const r = render({ disabled: true, errorMessage: '必填' }, 'a');
+    await nextFrame();
+    const probe = document.createElement('div');
+    probe.className = 'sel-test-host';
+    probe.style.background = 'var(--input\\/disabled, #f7f7f7)';
+    document.body.appendChild(probe);
+    const grey = css(probe).backgroundColor;
+    expect(grey).not.toBe('rgba(0, 0, 0, 0)');
+    expect(grey).not.toBe(plainBg);
+    expect(css(r.box).backgroundColor).toBe(grey);
+    expect(css(r.trigger()).color).toBe(placeholderColor);
+    expect(css(r.box).borderTopColor).not.toBe(RED);
+    expect(document.body.querySelector('app-form-error-portal')).toBeNull();
+    click(r);
+    expect(panel()).toBeNull();
+  });
+
+  it('鍵盤（關著）：↓、Enter、空白鍵打開並移到選的項目，沒選移到第一個；↑ 沒選時移到最後一個', () => {
+    for (const k of ['ArrowDown', 'Enter', ' ']) {
+      const r = render();
+      expect(key(r, k).defaultPrevented).withContext(k).toBeTrue();
+      expect(panel()).withContext(k).not.toBeNull();
+      expect(activeLabel()).withContext(k).toBe('Apple');
+      r.f.destroy();
+      const picked = render({}, 'b');
+      key(picked, k);
+      expect(activeLabel()).withContext(`${k} 已選`).toBe('Banana');
+      picked.f.destroy();
+    }
+    const up = render();
+    key(up, 'ArrowUp');
+    expect(activeLabel()).toBe('Durian');
+  });
+
+  it('鍵盤（開著）：↑↓ 移動、到頭繞回、跳過停用；Enter、空白鍵選定並關上', () => {
+    const r = render();
+    key(r, 'ArrowDown');
+    key(r, 'ArrowDown');
+    expect(activeLabel()).toBe('Banana');
+    key(r, 'ArrowDown');
+    expect(activeLabel()).withContext('跳過停用的 Cherry').toBe('Durian');
+    key(r, 'ArrowDown');
+    expect(activeLabel()).withContext('繞回第一個').toBe('Apple');
+    key(r, 'ArrowUp');
+    expect(activeLabel()).withContext('往上繞回最後一個').toBe('Durian');
+    key(r, 'Enter');
+    expect(r.f.componentInstance.value()).toBe('d');
+    expect(panel()).toBeNull();
+
+    const s = render();
+    key(s, 'ArrowDown');
+    key(s, 'ArrowDown');
+    key(s, ' ');
+    expect(s.f.componentInstance.value()).toBe('b');
+    expect(panel()).toBeNull();
+  });
+
+  it('鍵盤：清單開著按 Tab 會選定目前移到的選項', () => {
+    const r = render();
+    key(r, 'ArrowDown');
+    key(r, 'ArrowDown');
+    key(r, 'Tab');
+    expect(r.f.componentInstance.value()).toBe('b');
+    expect(panel()).toBeNull();
+  });
+
+  it('鍵盤：Esc 關上清單、不改選值，焦點離開選取框', () => {
+    const r = render({}, 'a');
+    r.trigger().focus();
+    key(r, 'ArrowDown');
+    key(r, 'ArrowDown');
+    expect(panel()).not.toBeNull();
+    key(r, 'Escape');
+    expect(panel()).toBeNull();
+    expect(r.f.componentInstance.value()).toBe('a');
+    expect(document.activeElement).not.toBe(r.trigger());
+  });
+
+  it('鍵盤（可輸入模式）：打字後移到的選項清掉；直接按 Enter 或空白鍵什麼都不選、關上清單、打的字清掉；先按 ↓ 再 Enter 才選定', () => {
+    for (const k of ['Enter', ' ']) {
+      const r = render({ searchable: true }, 'a');
+      const input = r.trigger() as HTMLInputElement;
+      const type = (text: string) => {
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+        r.f.detectChanges();
+        appTick();
+      };
+      type('an');
+      expect(panel()).withContext(k).not.toBeNull();
+      expect(activeLabel()).withContext(`${k}：打字後沒有移到的選項`).toBeUndefined();
+      key(r, 'ArrowDown');
+      expect(activeLabel()).withContext(k).toBe('Banana');
+      type('ana');
+      expect(activeLabel()).withContext(`${k}：移到選項後再打一個字，移到的選項清掉`).toBeUndefined();
+      expect(key(r, k).defaultPrevented).withContext(`${k}：打不出來`).toBeTrue();
+      expect(r.f.componentInstance.value()).withContext(k).toBe('a');
+      expect(panel()).withContext(k).toBeNull();
+      expect(input.value).withContext(`${k}：打的字清掉，退回原本的值`).toBe('Apple');
+
+      type('an');
+      key(r, 'ArrowDown');
+      expect(activeLabel()).withContext(k).toBe('Banana');
+      key(r, 'Enter');
+      expect(r.f.componentInstance.value()).withContext(k).toBe('b');
+      r.f.destroy();
+    }
+  });
+
+  it('鍵盤沒辦法清除選值：清除鈕不在 Tab 順序裡，Delete、Backspace 也清不掉', () => {
+    const r = render({ clearable: true }, 'a');
+    expect((r.host.querySelector('.select-clear') as HTMLButtonElement).tabIndex).toBe(-1);
+    key(r, 'Delete');
+    key(r, 'Backspace');
+    expect(r.f.componentInstance.value()).toBe('a');
+    r.f.destroy();
+
+    const s = render({ clearable: true, searchable: true }, 'a');
+    const input = s.trigger() as HTMLInputElement;
+    key(s, 'Backspace');
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    s.f.detectChanges();
+    appTick();
+    key(s, 'Delete');
+    key(s, 'Escape');
+    expect(s.f.componentInstance.value()).withContext('可輸入模式把字刪光再離開').toBe('a');
+    expect(input.value).toBe('Apple');
+  });
+
+  it('可輸入模式的輸入框沒有標籤，只有 placeholder（預設「請選擇」）', () => {
+    const input = render({ searchable: true }).trigger() as HTMLInputElement;
+    expect(input.placeholder).toBe('請選擇');
+    expect(input.hasAttribute('aria-label')).toBeFalse();
+    expect(input.hasAttribute('aria-labelledby')).toBeFalse();
+    expect(input.labels?.length ?? 0).toBe(0);
+  });
+
+  it('停用時 Tab 跳過它', () => {
+    expect(render({ disabled: true }).trigger().hasAttribute('tabindex')).toBeFalse();
+    expect((render({ disabled: true, searchable: true }).trigger() as HTMLInputElement).disabled).toBeTrue();
+    expect(render().trigger().getAttribute('tabindex')).toBe('0');
+  });
+
+  it('不可輸入模式：role="combobox"、aria-expanded 跟著開關、停用加 aria-disabled；沒有 aria-controls、aria-activedescendant', () => {
+    const r = render();
+    const t = r.trigger();
+    expect(t.getAttribute('role')).toBe('combobox');
+    expect(t.getAttribute('aria-expanded')).toBe('false');
+    key(r, 'ArrowDown');
+    expect(t.getAttribute('aria-expanded')).toBe('true');
+    expect(t.hasAttribute('aria-controls')).toBeFalse();
+    expect(t.hasAttribute('aria-activedescendant')).toBeFalse();
+    expect(t.hasAttribute('aria-disabled')).toBeFalse();
+    expect(render({ disabled: true }).trigger().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('清單裡的選項沒有連到選取框：選項是一般按鈕，沒有 role="option"、id', () => {
+    const r = render();
+    key(r, 'ArrowDown');
+    for (const opt of options()) {
+      expect(opt.hasAttribute('role')).toBeFalse();
+      expect(opt.id).toBe('');
+    }
+    expect(panel()!.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+  it('可輸入模式：一般文字輸入框，沒有 role="combobox"、aria-expanded', () => {
+    const t = render({ searchable: true }).trigger() as HTMLInputElement;
+    expect(t.tagName).toBe('INPUT');
+    expect(t.type).toBe('text');
+    expect(t.hasAttribute('role')).toBeFalse();
+    expect(t.hasAttribute('aria-expanded')).toBeFalse();
+  });
+
+  it('放進欄位也沒有名稱：沒有 aria-label、aria-labelledby，不在 label 裡', () => {
+    const f = TestBed.createComponent(SelectInFieldHostComponent);
+    f.nativeElement.classList.add('sel-test-host');
+    document.body.appendChild(f.nativeElement);
+    f.detectChanges();
+    const t = f.nativeElement.querySelector('.select-field--readonly') as HTMLElement;
+    expect(f.nativeElement.textContent).toContain('類別');
+    expect(t.hasAttribute('aria-label')).toBeFalse();
+    expect(t.hasAttribute('aria-labelledby')).toBeFalse();
+    expect(t.closest('label')).toBeNull();
+  });
+
+  it('錯誤訊息沒有連到選取框：沒有 aria-describedby、aria-errormessage、aria-invalid', async () => {
+    for (const searchable of [false, true]) {
+      const r = render({ errorMessage: '必填', searchable });
+      await nextFrame();
+      expect(document.body.querySelector('app-form-error-portal')).not.toBeNull();
+      const t = r.trigger();
+      expect(t.hasAttribute('aria-describedby')).withContext(`searchable=${searchable}`).toBeFalse();
+      expect(t.hasAttribute('aria-errormessage')).withContext(`searchable=${searchable}`).toBeFalse();
+      expect(t.hasAttribute('aria-invalid')).withContext(`searchable=${searchable}`).toBeFalse();
+      r.f.destroy();
+    }
+  });
+
+  it('可以這樣做：searchable 打字時打開清單，依名稱篩選，不分大小寫', () => {
+    const r = render({ searchable: true });
+    const input = r.trigger() as HTMLInputElement;
+    input.value = 'AN';
+    input.dispatchEvent(new Event('input'));
+    r.f.detectChanges();
+    appTick();
+    expect(panel()).not.toBeNull();
+    expect(options().map((o) => o.textContent!.trim())).toEqual(['Banana', 'Durian']);
+  });
+
+  it('不要這樣做：選項名稱太長，清單跟選取框一樣寬，用刪節號切掉', () => {
+    const r = render({ options: [LONG, ...OPTS] });
+    click(r);
+    finishAnimations();
+    const opt = options()[0];
+    expect(css(opt).textOverflow).toBe('ellipsis');
+    expect(opt.scrollWidth).toBeGreaterThan(opt.clientWidth);
+    expect(Math.abs(panel()!.getBoundingClientRect().width - r.box.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
   });
 });
