@@ -1,9 +1,10 @@
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, getDebugNode } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DialogComponent } from './dialog.component';
 import { DatePickerComponent } from '../date-picker/date-picker.component';
 import { IconComponent } from '../icon/icon.component';
 import { By } from '@angular/platform-browser';
+import { ICON_REGISTRY } from '@mendesky/ds';
 
 // ── 對話框關掉後，焦點回到打開前的地方（2026-11-09）──────────────────────────────
 // app-dialog 一畫出來就記下「關掉後焦點還給誰」。日期面板開著時，焦點在面板的格子上；
@@ -238,6 +239,7 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
   /**
    * 量標題圖示畫出來的形狀：最大的是外圈，其餘兩個裡高的是直線、矮的是點。
    * 點在直線下面 = 驚嘆號；點在直線上面 = i。
+   * 位置一律量外圈（畫出來的圖形），不量外層的 span：圖示本身被位移時，span 不會跟著動。
    */
   function headerGlyph() {
     const icon = d1().querySelector('.dialog-header-icon') as HTMLElement;
@@ -249,6 +251,8 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
       icon,
       count: shapes.length,
       ring: ring.r,
+      ringMid: { x: ring.r.left + ring.r.width / 2, y: mid(ring.r) },
+      appIcons: Array.from(icon.querySelectorAll('app-icon')) as HTMLElement[],
       dotBelowBar: mid(dot.r) > mid(bar.r),
       inkColors: new Set(shapes.map(({ el }) => (css(el).fill !== 'none' ? css(el).fill : css(el).stroke))),
       svgs: icon.querySelectorAll('svg').length,
@@ -265,6 +269,13 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(g.count).withContext('外圈、直線、點').toBe(3);
     expect(g.dotBelowBar).withContext('點在直線下面').toBeTrue();
     expect(g.inkColors).withContext('畫出來的顏色').toEqual(new Set([css(title).color]));
+    // 形狀對了還不夠：別的圖示也可能剛好是「圈 + 直線 + 點」。鎖住圖示名稱和畫出來的路徑。
+    expect(g.appIcons.length).withContext('用 app-icon 畫').toBe(1);
+    expect(getDebugNode(g.appIcons[0])!.injector.get(IconComponent).name).withContext('圖示名稱').toBe('Alert-Info');
+    const drawn = g.appIcons[0].querySelector('svg')!.innerHTML;
+    const paths = Array.from(ICON_REGISTRY['Alert-Info'].matchAll(/ d="([^"]+)"/g), (m) => m[1]);
+    expect(paths.length).toBe(3);
+    for (const d of paths) expect(drawn).withContext('畫出 Alert-Info 的路徑').toContain(d);
   });
 
   it('標題列：Normal 的圖示是圓圈 i（點在直線上面），顏色跟標題一樣', async () => {
@@ -276,6 +287,7 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(g.count).withContext('外圈、點、直線').toBe(3);
     expect(g.dotBelowBar).withContext('點在直線上面').toBeFalse();
     expect(g.inkColors).withContext('畫出來的顏色').toEqual(new Set([css(title).color]));
+    expect(g.appIcons.length).withContext('Normal 不用 app-icon，是元件自己畫的圓圈 i').toBe(0);
   });
 
   it('標題列：開著的時候換 propClass，圖示跟著換；兩種圖示一樣大、位置一樣，都不念', async () => {
@@ -285,6 +297,7 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     const w = headerGlyph();
     const wBox = w.icon.getBoundingClientRect();
     const wTitle = title.getBoundingClientRect();
+    const titleMid = wTitle.top + wTitle.height / 2;
     expect(w.hidden).withContext('Warning 圖示不念').toBeTrue();
 
     host.propClass = 'Normal';
@@ -293,11 +306,13 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     const nBox = n.icon.getBoundingClientRect();
     expect(n.dotBelowBar).withContext('換成圓圈 i').toBeFalse();
     expect(n.hidden).withContext('Normal 圖示不念').toBeTrue();
-    for (const [label, box] of [['Warning', wBox], ['Normal', nBox]] as const) {
-      expect([box.width, box.height]).withContext(`${label} 圖示 24×24`).toEqual([24, 24]);
-      expect(Math.abs(box.top + box.height / 2 - (wTitle.top + wTitle.height / 2))).withContext(`${label} 圖示跟標題垂直置中`).toBeLessThanOrEqual(1);
+    for (const [label, box, g] of [['Warning', wBox, w], ['Normal', nBox, n]] as const) {
+      expect([box.width, box.height]).withContext(`${label} 圖示區 24×24`).toEqual([24, 24]);
+      // 量畫出來的外圈，不量 span：圖示被往下推 3px，span 還在原地
+      expect(Math.abs(g.ringMid.y - titleMid)).withContext(`${label} 外圈跟標題垂直置中`).toBeLessThanOrEqual(1);
     }
-    expect(nBox.left).withContext('圖示位置不動').toBe(wBox.left);
+    expect(Math.abs(n.ringMid.x - w.ringMid.x)).withContext('兩個外圈的水平中心差').toBeLessThanOrEqual(1);
+    expect(Math.abs(n.ringMid.y - w.ringMid.y)).withContext('兩個外圈的垂直中心差').toBeLessThanOrEqual(1);
     expect(title.getBoundingClientRect().left).withContext('標題位置不動').toBe(wTitle.left);
     // 外圈的大小差不到 2px，看起來是同一套圖示
     expect(Math.abs(n.ring.width - w.ring.width)).withContext('外圈大小差').toBeLessThanOrEqual(2);
@@ -332,7 +347,7 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
       await settle();
       const after = headerGlyph();
       expect(after.dotBelowBar).toBe(before.dotBelowBar);
-      expect(after.icon.getBoundingClientRect().left).toBe(before.icon.getBoundingClientRect().left);
+      expect(after.ringMid).withContext('外圈位置').toEqual(before.ringMid);
     });
   }
 

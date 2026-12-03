@@ -31,7 +31,7 @@ describe('InlineConfirmComponent — 錯誤提示位置', () => {
   });
 });
 
-// 必填圖示（2026-11-04 使用者指正）：必填前提用圓框 ⓘ（Alert-Info），不是鈴鐺（Alert，通知用）。
+// 必填圖示（2026-11-04 使用者指正）：必填前提用圓圈驚嘆號（Alert-Info），不是鈴鐺（Alert，通知用）。
 describe('InlineConfirmComponent — 必填圖示', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [InlineConfirmComponent] }).compileComponents();
@@ -46,11 +46,11 @@ describe('InlineConfirmComponent — 必填圖示', () => {
     return fixture.debugElement.query(By.css('.inline-confirm__icon-required'));
   }
 
-  it('required 時，標題前畫出圓框 ⓘ 圖示，不是鈴鐺', () => {
+  it('required 時，標題前畫出圓圈驚嘆號圖示，不是鈴鐺', () => {
     const icon = render({ requirement: 'required' });
     expect(icon).not.toBeNull();
     expect(icon.injector.get(IconComponent).name).toBe('Alert-Info');
-    // 畫面上真的是圓框 ⓘ 的路徑，不是鈴鐺的
+    // 畫面上真的是圓圈驚嘆號的路徑，不是鈴鐺的
     const drawn = (icon.nativeElement as HTMLElement).querySelector('svg')!.innerHTML;
     const circle = ICON_REGISTRY['Alert-Info'].match(/d="([^"]+)"/)![1];
     const bell = ICON_REGISTRY['Alert'].match(/d="([^"]+)"/)![1];
