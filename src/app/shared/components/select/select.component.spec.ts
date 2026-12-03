@@ -797,6 +797,10 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
       type('an');
       expect(panel()).withContext(k).not.toBeNull();
       expect(activeLabel()).withContext(`${k}：打字後沒有移到的選項`).toBeUndefined();
+      key(r, 'ArrowDown');
+      expect(activeLabel()).withContext(k).toBe('Banana');
+      type('ana');
+      expect(activeLabel()).withContext(`${k}：移到選項後再打一個字，移到的選項清掉`).toBeUndefined();
       expect(key(r, k).defaultPrevented).withContext(`${k}：打不出來`).toBeTrue();
       expect(r.f.componentInstance.value()).withContext(k).toBe('a');
       expect(panel()).withContext(k).toBeNull();
