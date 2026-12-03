@@ -6,14 +6,11 @@
 // 量法：整個 toast 截一張圖，只在訊息、按鈕各自的範圍內找跟底色差很多的像素（字的墨跡），取最上、最下列的中點，
 // 算「按鈕字中線 − 訊息字中線」（正數＝按鈕比較低）。進場動畫 0.3 秒，等 800ms 才量。
 // 量桌機 1280 寬、手機 390 寬，1、2、3 倍螢幕密度，success、error、loading 三種，兩組純中文的訊息與按鈕文字，共 72 個組合。
+// 每個組合量兩次：先量修好的樣子；再加一段樣式把這個尺寸改壞（見 BREAK），量第二次。
+// 修好的要在門檻內，改壞的要超過門檻，兩件都成立才通過。兩次的差都印出來，換主機、換瀏覽器版本時看得到落在哪裡。
 //
-// 門檻（2026-12-03 實測，macOS）：
+// 門檻：照修好、改壞兩組實測的中間值定，兩邊各留 0.25px 以上（數字見 PR 說明，macOS 與 CI 的 ubuntu-24.04 都量）。
 //   一個裝置像素是 1/螢幕密度 px，中線取最上、最下列的中點，所以 1 倍時量到的差只會是 0、0.5、1、1.5…px。
-//   S：按鈕加了 line-height 1.4，差 0.25～0.5px；拿掉 1.4，按鈕比較低 1.25～1.5px。
-//      門檻 0.75：約在 0.5 和 1.25 中間，兩邊各留餘裕，修好的不會因量測誤差誤報，壞掉的照樣抓到。
-//   M：維持 normal，差 0～0.5px；M 也加 1.4，按鈕比較高 1.0～1.5px。
-//      門檻 0.7：夾在 0.5 和 1.0 中間。
-//   門檻照實測數據定，不是為了讓檢查通過。超過門檻才算失敗。
 //   桌機、手機寬度的結果相同：寬度只改 toast 多寬，不改上下位置。
 //
 // 用法：node scripts/check-toast-align.mjs [storybook-static 目錄]
@@ -101,7 +98,27 @@ async function inkDiff(page, boxes, dsf) {
   return m === null || a === null ? null : (a - m) / dsf;
 }
 
-/** 量每個組合；回傳 { rows, failures } */
+/**
+ * 注入版：同一頁量完修好的樣子後，加一段樣式把這個尺寸改壞再量一次（不改原始碼）。
+ * 壞掉的每一組都要超過門檻，CI 才算通過：每次都證明「壞掉一定抓得到」。
+ *   S：行高蓋回 normal（等於拿掉這次的修正）
+ *   M：也加 line-height 1.4（「兩種尺寸統一一下」）
+ */
+export const BREAK = {
+  S: '.toast--size-S .toast__action { line-height: normal !important; }',
+  M: '.toast--size-M .toast__action { line-height: 1.4 !important; }',
+};
+
+async function measure(page, dsf) {
+  const boxes = await page.evaluate(() => {
+    const R = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+    return { toast: R(document.querySelector('.toast')), msg: R(document.querySelector('.toast__msg')), act: R(document.querySelector('.toast__action')) };
+  });
+  const raw = await inkDiff(page, boxes, dsf);
+  return raw === null ? null : +raw.toFixed(2);
+}
+
+/** 量每個組合；回傳 { rows, failures }。rows 每筆有修好的差 diff 與注入後的差 broken */
 export async function checkToastAlign(dir, { limits = LIMITS } = {}) {
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&id=`;
@@ -117,9 +134,9 @@ export async function checkToastAlign(dir, { limits = LIMITS } = {}) {
             const page = await browser.newPage({ viewport: vp, deviceScaleFactor: dsf });
             await page.goto(`${base}${STORIES[size]}&args=type:${type};duration:600000`);
             await page.waitForSelector('.toast__action', { timeout: 15000 });
-            // 範例的選單沒列的值，Storybook 會退回預設值，畫出來是別的類型；先確認真的是要量的類型
-            if (!(await page.locator(`.toast--${type}`).count())) {
-              failures.push(`${size}・${type}：範例畫出來不是 ${type}，網址參數沒生效`);
+            // 範例的選單沒列的值，Storybook 會退回預設值，畫出來是別的類型；先確認真的是要量的類型與尺寸
+            if (!(await page.locator(`.toast--${type}.toast--size-${size}`).count())) {
+              failures.push(`${size}・${type}：範例畫出來不是 ${size}・${type}，網址參數沒生效`);
               await page.close();
               continue;
             }
@@ -138,20 +155,19 @@ export async function checkToastAlign(dir, { limits = LIMITS } = {}) {
               document.querySelector('.toast__action').textContent = a;
             }, [msg, act]);
             await page.waitForTimeout(800);
-            const boxes = await page.evaluate(() => {
-              const R = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
-              return { toast: R(document.querySelector('.toast')), msg: R(document.querySelector('.toast__msg')), act: R(document.querySelector('.toast__action')) };
-            });
-            const raw = await inkDiff(page, boxes, dsf);
+            const diff = await measure(page, dsf);
+            await page.addStyleTag({ content: BREAK[size] });
+            await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+            const broken = await measure(page, dsf);
             await page.close();
             const label = `${size}・${type}・${vp.width}寬・${dsf}x・「${msg}／${act}」`;
-            if (raw === null) {
+            if (diff === null || broken === null) {
               failures.push(`${label}：找不到字的墨跡`);
               continue;
             }
-            const diff = +raw.toFixed(2);
-            rows.push({ size, type, width: vp.width, dsf, msg, diff });
+            rows.push({ size, type, width: vp.width, dsf, msg, diff, broken });
             if (Math.abs(diff) > limits[size]) failures.push(`${label}：按鈕字比訊息字${diff > 0 ? '低' : '高'} ${Math.abs(diff)}px，超過 ${limits[size]}px`);
+            if (Math.abs(broken) <= limits[size]) failures.push(`${label}：故意改壞（${BREAK[size]}）後只差 ${Math.abs(broken)}px，沒超過 ${limits[size]}px，門檻抓不到壞掉的樣子`);
           }
   } finally {
     await browser.close();
@@ -160,16 +176,28 @@ export async function checkToastAlign(dir, { limits = LIMITS } = {}) {
   return { rows, failures };
 }
 
+/** 修好、改壞兩組各自的絕對值範圍 */
+export function ranges(rows, size) {
+  const r = rows.filter((x) => x.size === size);
+  const abs = (k) => r.map((x) => Math.abs(x[k]));
+  return { fixedMin: Math.min(...abs('diff')), fixedMax: Math.max(...abs('diff')), brokenMin: Math.min(...abs('broken')), brokenMax: Math.max(...abs('broken')) };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dir = process.argv[2] ?? path.join(repo, 'storybook-static');
   const { rows, failures } = await checkToastAlign(dir);
-  for (const r of rows) console.log(`${r.size}\t${r.type}\t${r.width}\t${r.dsf}x\t${r.msg}\t${r.diff}`);
+  console.log('尺寸\t類型\t寬\t密度\t訊息\t修好的差\t改壞後的差');
+  for (const r of rows) console.log(`${r.size}\t${r.type}\t${r.width}\t${r.dsf}x\t${r.msg}\t${r.diff}\t${r.broken}`);
+  for (const size of ['S', 'M']) {
+    if (!rows.some((r) => r.size === size)) continue;
+    const g = ranges(rows, size);
+    console.log(`${size}：修好 ${g.fixedMin}～${g.fixedMax}px；改壞 ${g.brokenMin}～${g.brokenMax}px；門檻 ${LIMITS[size]}px`);
+  }
   if (failures.length) {
     console.error(`toast 按鈕對齊檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  const max = (s) => Math.max(...rows.filter((r) => r.size === s).map((r) => Math.abs(r.diff)));
-  console.log(`toast 按鈕對齊檢查通過：${rows.length} 個組合；S 最大差 ${max('S')}px（門檻 ${LIMITS.S}），M 最大差 ${max('M')}px（門檻 ${LIMITS.M}）`);
+  console.log(`toast 按鈕對齊檢查通過：${rows.length} 個組合，修好的都在門檻內，改壞的都超過門檻`);
 }
