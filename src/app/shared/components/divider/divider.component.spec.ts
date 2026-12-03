@@ -11,12 +11,18 @@ describe('DividerComponent — 規格寫明的畫面與報讀', () => {
 
   afterEach(() => document.body.querySelectorAll('.divider-test-host').forEach((el) => el.remove()));
 
+  /**
+   * 水平線放在一般區塊（300px 寬）裡；垂直線放在 120px 高、會把子元素拉高的 flex 列裡，
+   * 才量得出「外層再高也不拉長」。
+   */
   function render(inputs: Partial<Pick<DividerComponent, 'display' | 'propClass' | 'showLabel' | 'labelText'>> = {}) {
     const fixture = TestBed.createComponent(DividerComponent);
     for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
     const wrap = document.createElement('div');
     wrap.className = 'divider-test-host';
-    wrap.style.cssText = 'width: 300px; display: flex; align-items: stretch; height: 120px;';
+    wrap.style.cssText = inputs.display === 'Column'
+      ? 'display: flex; align-items: stretch; height: 120px;'
+      : 'display: block; width: 300px;';
     wrap.appendChild(fixture.nativeElement);
     document.body.appendChild(wrap);
     fixture.detectChanges();
@@ -24,14 +30,14 @@ describe('DividerComponent — 規格寫明的畫面與報讀', () => {
   }
 
   const line = (host: HTMLElement) => host.querySelector('.divider__line') as HTMLElement;
+  const box = (host: HTMLElement) => host.querySelector('.divider') as HTMLElement;
 
-  it('預設是水平線：1px 高、橫跨整個寬度、上下各留 2px', () => {
+  it('預設是水平線：1px 高、橫跨外層的 300px、上下各留 2px', () => {
     const host = render();
-    const box = host.querySelector('.divider') as HTMLElement;
     expect(line(host).getBoundingClientRect().height).toBe(1);
-    expect(line(host).getBoundingClientRect().width).toBe(box.getBoundingClientRect().width);
-    expect(getComputedStyle(box).paddingTop).toBe('2px');
-    expect(getComputedStyle(box).paddingBottom).toBe('2px');
+    expect(line(host).getBoundingClientRect().width).toBe(300);
+    expect(getComputedStyle(box(host)).paddingTop).toBe('2px');
+    expect(getComputedStyle(box(host)).paddingBottom).toBe('2px');
   });
 
   it('線的顏色：White 白、Grey20（預設）、Grey30、Grey40 一個比一個深', () => {
@@ -43,13 +49,24 @@ describe('DividerComponent — 規格寫明的畫面與報讀', () => {
     expect(bg('Grey40')).toBe('rgb(190, 190, 190)');
   });
 
-  it('水平線打開 showLabel → 標籤出現、上下留白 6px、線疊在標籤後面', () => {
+  it('水平線打開 showLabel → 白底圓角的標籤疊在線的正中間，上下留白 6px，線從兩側露出來', () => {
     const host = render({ showLabel: true, labelText: '或' });
     const badge = host.querySelector('.divider__badge') as HTMLElement;
     expect(badge.textContent!.trim()).toBe('或');
-    expect(getComputedStyle(host.querySelector('.divider') as HTMLElement).paddingTop).toBe('6px');
-    expect(getComputedStyle(line(host)).position).toBe('absolute');
-    expect(Number(getComputedStyle(badge).zIndex)).toBeGreaterThan(0);
+    expect(getComputedStyle(badge).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(badge).borderTopLeftRadius).toBe('4px');
+    expect(getComputedStyle(box(host)).paddingTop).toBe('6px');
+    const b = badge.getBoundingClientRect();
+    const l = line(host).getBoundingClientRect();
+    expect(l.width).toBe(300);
+    expect(l.left).toBeLessThan(b.left);
+    expect(l.right).toBeGreaterThan(b.right);
+    expect(l.top).toBeGreaterThan(b.top);
+    expect(l.bottom).toBeLessThan(b.bottom);
+    expect(Math.abs((b.left + b.right) / 2 - 150)).toBeLessThan(1);
+    // 疊在線上面的是標籤：標籤正中央那一點拿到的是標籤，不是線
+    const hit = document.elementFromPoint((b.left + b.right) / 2, (l.top + l.bottom) / 2);
+    expect(badge.contains(hit)).toBeTrue();
   });
 
   it('標籤的框線：Grey30、Grey40 跟著線變深，其他維持 #e7e7e7', () => {
@@ -66,10 +83,11 @@ describe('DividerComponent — 規格寫明的畫面與報讀', () => {
     expect(host.querySelector('.divider__badge')!.textContent!.trim()).toBe('上滑顯示更多');
   });
 
-  it('垂直線：固定 4px 寬、40px 高，外層再高也不拉長', () => {
+  it('垂直線：整塊 4px 寬、40px 高，線本身 36px；外層 120px 高也不拉長', () => {
     const host = render({ display: 'Column' });
-    const rect = (host.querySelector('.divider') as HTMLElement).getBoundingClientRect();
-    expect([rect.width, rect.height]).toEqual([4, 40]);
+    const r = box(host).getBoundingClientRect();
+    expect([r.width, r.height]).toEqual([4, 40]);
+    expect(line(host).getBoundingClientRect().height).toBe(36);
   });
 
   it('垂直線打開 showLabel → 不顯示標籤', () => {

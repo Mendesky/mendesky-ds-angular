@@ -48,30 +48,39 @@ describe('IconComponent — 規格寫明的畫面與報讀', () => {
     await TestBed.configureTestingModule({ imports: [IconComponent] }).compileComponents();
   });
 
+  afterEach(() => document.body.querySelectorAll('.icon-test-host').forEach((el) => el.remove()));
+
+  /** 顏色設在外層元素上，量的是外層的文字色有沒有傳到圖形 */
   function render(name: string, size?: IconComponent['size']) {
     const fixture = TestBed.createComponent(IconComponent);
     fixture.componentRef.setInput('name', name);
     if (size) fixture.componentRef.setInput('size', size);
-    fixture.nativeElement.style.color = 'rgb(58, 156, 205)';
-    document.body.appendChild(fixture.nativeElement);
+    const wrap = document.createElement('div');
+    wrap.className = 'icon-test-host';
+    wrap.style.color = 'rgb(58, 156, 205)';
+    wrap.appendChild(fixture.nativeElement);
+    document.body.appendChild(wrap);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
-  afterEach(() => document.body.querySelectorAll('app-icon').forEach((el) => el.remove()));
+  const size = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return [r.width, r.height];
+  };
 
-  it('沒給 size → 24 × 24 px', () => {
+  it('沒給 size → 元件與裡面的 svg 都是 24 × 24 px', () => {
     const host = render('Close');
-    const rect = host.getBoundingClientRect();
-    expect([rect.width, rect.height]).toEqual([24, 24]);
+    expect(size(host)).toEqual([24, 24]);
+    expect(size(host.querySelector('svg')!)).toEqual([24, 24]);
   });
 
-  it('找不到圖形 → svg 裡什麼都沒畫，但仍佔 size 的空位', () => {
+  it('找不到圖形 → svg 裡什麼都沒畫，但元件與 svg 仍佔 size 的空位', () => {
     spyOn(console, 'warn');
     const host = render('NoSuchIcon', '16');
     expect(host.querySelector('svg')!.childElementCount).toBe(0);
-    const rect = host.getBoundingClientRect();
-    expect([rect.width, rect.height]).toEqual([16, 16]);
+    expect(size(host)).toEqual([16, 16]);
+    expect(size(host.querySelector('svg')!)).toEqual([16, 16]);
   });
 
   it('svg 固定 aria-hidden="true"', () => {
@@ -79,11 +88,14 @@ describe('IconComponent — 規格寫明的畫面與報讀', () => {
     expect(host.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('圖形的線條顏色等於外層的文字色', () => {
+  it('圖形畫出來的顏色等於外層的文字色', () => {
     const host = render('Close');
-    const drawn = host.querySelector('svg [stroke], svg [fill]:not([fill="none"])') as SVGElement;
-    const style = getComputedStyle(drawn);
-    const painted = drawn.getAttribute('stroke') ? style.stroke : style.fill;
-    expect(painted).toBe('rgb(58, 156, 205)');
+    const shapes = Array.from(host.querySelectorAll('svg *')) as SVGElement[];
+    const painted = shapes.flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.stroke, s.fill].filter((c) => c && c !== 'none');
+    });
+    expect(painted.length).toBeGreaterThan(0);
+    expect(new Set(painted)).toEqual(new Set(['rgb(58, 156, 205)']));
   });
 });

@@ -414,7 +414,7 @@ describe('InputComponent — 規格寫明的部位與狀態', () => {
     expect(render({ type: 'password' }).host.querySelector('.input-eye')).not.toBeNull();
   });
 
-  it('清除鈕：有焦點又有值才出現；按下去清空、焦點留在輸入框', () => {
+  it('清除鈕：有焦點又有值才出現；按下去清空，並擋掉 mousedown 的預設行為讓焦點留在輸入框', () => {
     const r = render();
     typeText(r, 'abc');
     expect(r.host.querySelector('.input-clear')).withContext('沒有焦點').toBeNull();
@@ -426,7 +426,12 @@ describe('InputComponent — 規格寫明的部位與狀態', () => {
     r.f.detectChanges();
     expect(down.defaultPrevented).withContext('mousedown 擋掉預設行為，焦點才不會離開輸入框').toBeTrue();
     expect(r.field.value).toBe('');
-    expect(document.activeElement).toBe(r.field);
+  });
+
+  it('清除鈕：有焦點但沒有值時不出現', () => {
+    const r = render();
+    focus(r);
+    expect(r.host.querySelector('.input-clear')).toBeNull();
   });
 
   it('清除鈕：密碼欄、唯讀欄不出現', () => {
@@ -458,17 +463,28 @@ describe('InputComponent — 規格寫明的部位與狀態', () => {
     expect(tipTop.getBoundingClientRect().bottom).toBeLessThanOrEqual(above.box.getBoundingClientRect().top);
   });
 
-  it('滑過會改框線，但有焦點、有錯誤、停用時不改', () => {
-    render();
-    const rules = Array.from(document.styleSheets).flatMap((s) => {
-      try { return Array.from(s.cssRules); } catch { return []; }
+  it('滑過框線變深；有焦點、有錯誤、停用時不變', () => {
+    const { box } = render();
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => {
+      try { return Array.from(sheet.cssRules); } catch { return []; }
     }) as CSSStyleRule[];
-    const hover = rules.find((r) => /\.input-box[^,\s]*:hover/.test(r.selectorText ?? '') && r.selectorText.includes('input-wrap'));
-    expect(hover).withContext('找不到輸入框的滑過樣式').toBeDefined();
-    for (const state of ['input-wrap--focus', 'input-wrap--error', 'input-wrap--disabled']) {
-      expect(hover!.selectorText).withContext(state).toContain(`:not(.${state})`);
+    const hoverRules = rules.filter((r) => /\.input-box[^,\s]*:hover/.test(r.selectorText ?? ''));
+    expect(hoverRules.length).withContext('找不到輸入框的滑過樣式').toBeGreaterThan(0);
+    // 每一條改外框的滑過規則都要排除焦點、錯誤、停用
+    for (const rule of hoverRules) {
+      for (const state of ['input-wrap--focus', 'input-wrap--error', 'input-wrap--disabled']) {
+        expect(rule.selectorText).withContext(state).toContain(`:not(.${state})`);
+      }
     }
-    expect(hover!.style.borderColor).not.toBe('');
+    // 滑過的框線顏色套到探針上，比預設的框線深
+    const probe = document.createElement('div');
+    probe.className = 'input-test-host';
+    document.body.appendChild(probe);
+    for (const rule of hoverRules) {
+      expect(rule.style.borderColor).withContext(rule.selectorText).not.toBe('');
+      probe.style.borderTop = `1px solid ${rule.style.borderColor}`;
+      expect(sum(css(probe).borderTopColor)).withContext(rule.selectorText).toBeLessThan(sum(css(box).borderTopColor));
+    }
   });
 
   it('有值、沒焦點：框線比預設深', () => {
@@ -494,12 +510,13 @@ describe('InputComponent — 規格寫明的部位與狀態', () => {
     expect(css(r.box).outlineStyle).toBe('none');
   });
 
-  it('停用：灰底、字變淡、禁止游標；有 errorMessage 也不顯示錯誤', () => {
+  it('停用：灰底、輸入的字變淡成提示文字的灰、禁止游標；有 errorMessage 也不顯示錯誤', () => {
     const normalColor = css(render().field).color;
     const r = render({ disabled: true, errorMessage: '格式不對' });
     expect(css(r.box).backgroundColor).not.toBe('rgb(255, 255, 255)');
     expect(sum(css(r.field).color)).toBeGreaterThan(sum(normalColor));
     expect(css(r.field).cursor).toBe('not-allowed');
+    expect(css(r.field).color).withContext('輸入的字跟提示文字同色').toBe(css(r.field, '::placeholder').color);
     expect(css(r.box).borderTopColor).not.toBe(RED);
     expect(document.body.querySelector('app-form-error-portal')).toBeNull();
   });

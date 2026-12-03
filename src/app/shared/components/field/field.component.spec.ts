@@ -259,6 +259,8 @@ describe('FieldComponent — 規格寫明的部位與狀態', () => {
     expect(header.borderBottomWidth).toBe('1px');
     expect(header.borderBottomStyle).toBe('solid');
     expect(getComputedStyle(fields[2].querySelector('.field-label') as HTMLElement).fontWeight).toBe('700');
+    const normalColor = getComputedStyle(fields[0].querySelector('.field-label') as HTMLElement).color;
+    expect(getComputedStyle(fields[2].querySelector('.field-label') as HTMLElement).color).not.toBe(normalColor);
   });
 
   it('寬度不夠 → 右側動作換到下一行，仍然靠右', () => {
