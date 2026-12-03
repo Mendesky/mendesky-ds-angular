@@ -7,9 +7,14 @@
 // 算「按鈕字中線 − 訊息字中線」（正數＝按鈕比較低）。進場動畫 0.3 秒，等 800ms 才量。
 // 量桌機 1280 寬、手機 390 寬，1、2、3 倍螢幕密度，success、error、loading 三種，兩組純中文的訊息與按鈕文字，共 72 個組合。
 // 每個組合量兩次：先量修好的樣子；再加一段樣式把這個尺寸改壞（見 BREAK），量第二次。
-// 修好的要在門檻內，改壞的要超過門檻，兩件都成立才通過。兩次的差都印出來，換主機、換瀏覽器版本時看得到落在哪裡。
+// 兩個判斷都成立才通過：
+//   修好的：差的絕對值不超過 LIMITS（S 1.0、M 0.75）。
+//   改壞的：跟同一組修好時配對，往預期方向多偏 MIN_SHIFT（0.75）以上。配不到同一組就失敗。
+// 為什麼改壞的用成對比較：不同組之間，字點陣化的位置本來就差到 0.75px；同一組裡，這個修正固定讓字移動 1px。
+// 用絕對門檻同時判斷修好、改壞，兩邊留不出 0.25px 的餘裕；分開判斷後，兩邊都留得出。
+// 每組的修好、改壞、多偏多少都印出來，換主機、換瀏覽器版本時看得到落在哪裡。
 //
-// 門檻：照修好、改壞兩組實測的中間值定，兩邊各留 0.25px 以上（數字見 PR 說明，macOS 與 CI 的 ubuntu-24.04 都量）。
+// 門檻（數字見 PR 說明，macOS 與 CI 的 ubuntu-24.04 都量）：
 //   一個裝置像素是 1/螢幕密度 px，中線取最上、最下列的中點，所以 1 倍時量到的差只會是 0、0.5、1、1.5…px。
 //   桌機、手機寬度的結果相同：寬度只改 toast 多寬，不改上下位置。
 //
@@ -44,7 +49,10 @@ function serve(dir) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-export const LIMITS = { S: 0.75, M: 0.7 };
+/** 修好的樣子：按鈕字與訊息字的差（絕對值）不能超過這個數 */
+export const LIMITS = { S: 1.0, M: 0.75 };
+/** 注入版：同一組改壞後，要往預期方向比修好時多偏這麼多，才算抓到 */
+export const MIN_SHIFT = 0.75;
 const STORIES = { S: 'process-toast--with-undo-small', M: 'process-toast--with-undo' };
 const TEXTS = [['儲存失敗，請重試', '重試'], ['已刪除三筆資料', '復原']];
 // 桌機 1280 寬（右下角、固定寬）、手機 390 寬（上方置中、寬度跟著螢幕）
@@ -100,13 +108,13 @@ async function inkDiff(page, boxes, dsf) {
 
 /**
  * 注入版：同一頁量完修好的樣子後，加一段樣式把這個尺寸改壞再量一次（不改原始碼）。
- * 壞掉的每一組都要超過門檻，CI 才算通過：每次都證明「壞掉一定抓得到」。
- *   S：行高蓋回 normal（等於拿掉這次的修正）
- *   M：也加 line-height 1.4（「兩種尺寸統一一下」）
+ *   S：行高蓋回 normal（等於拿掉這次的修正），按鈕字會往下偏（差變大）
+ *   M：也加 line-height 1.4（「兩種尺寸統一一下」），按鈕字會往上偏（差變小）
+ * 改壞後跟同一組修好時比：往預期方向多偏 MIN_SHIFT 以上才算抓到。
  */
 export const BREAK = {
-  S: '.toast--size-S .toast__action { line-height: normal !important; }',
-  M: '.toast--size-M .toast__action { line-height: 1.4 !important; }',
+  S: { css: '.toast--size-S .toast__action { line-height: normal !important; }', dir: 1 },
+  M: { css: '.toast--size-M .toast__action { line-height: 1.4 !important; }', dir: -1 },
 };
 
 async function measure(page, dsf) {
@@ -118,12 +126,20 @@ async function measure(page, dsf) {
   return raw === null ? null : +raw.toFixed(2);
 }
 
-/** 量每個組合；回傳 { rows, failures }。rows 每筆有修好的差 diff 與注入後的差 broken */
-export async function checkToastAlign(dir, { limits = LIMITS } = {}) {
+/** 一組 = 同尺寸、同類型、同寬（裝置）、同倍率、同文字 */
+const keyOf = (c) => `${c.size}|${c.type}|${c.width}|${c.dsf}|${c.msg}`;
+
+/**
+ * 量每個組合。先把修好的、改壞的各自收進以「組」為鍵的表，最後再一組一組配對判斷。
+ * 回傳 { rows, failures, expected }：rows 每筆有修好的差 diff、改壞的差 broken、多偏了多少 shift
+ */
+export async function checkToastAlign(dir, { limits = LIMITS, minShift = MIN_SHIFT } = {}) {
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&id=`;
   const browser = await chromium.launch();
-  const rows = [];
+  const fixed = new Map();
+  const broken = new Map();
+  const combos = [];
   const failures = [];
   try {
     for (const size of ['S', 'M'])
@@ -131,6 +147,8 @@ export async function checkToastAlign(dir, { limits = LIMITS } = {}) {
         for (const vp of VIEWPORTS)
         for (const dsf of [1, 2, 3])
           for (const [msg, act] of TEXTS) {
+            const combo = { size, type, width: vp.width, dsf, msg, act };
+            combos.push(combo);
             const page = await browser.newPage({ viewport: vp, deviceScaleFactor: dsf });
             await page.goto(`${base}${STORIES[size]}&args=type:${type};duration:600000`);
             await page.waitForSelector('.toast__action', { timeout: 15000 });
@@ -148,56 +166,64 @@ export async function checkToastAlign(dir, { limits = LIMITS } = {}) {
             if (!fontOk) {
               failures.push('範例網站沒有載入 Noto Sans TC，量不準，不比對');
               await page.close();
-              return { rows, failures };
+              return { rows: [], failures, expected: combos.length };
             }
             await page.evaluate(([m, a]) => {
               document.querySelector('.toast__msg').textContent = m;
               document.querySelector('.toast__action').textContent = a;
             }, [msg, act]);
             await page.waitForTimeout(800);
-            const diff = await measure(page, dsf);
-            await page.addStyleTag({ content: BREAK[size] });
+            const d = await measure(page, dsf);
+            if (d !== null) fixed.set(keyOf(combo), d);
+            await page.addStyleTag({ content: BREAK[size].css });
             await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-            const broken = await measure(page, dsf);
+            const b = await measure(page, dsf);
+            if (b !== null) broken.set(keyOf(combo), b);
             await page.close();
-            const label = `${size}・${type}・${vp.width}寬・${dsf}x・「${msg}／${act}」`;
-            if (diff === null || broken === null) {
-              failures.push(`${label}：找不到字的墨跡`);
-              continue;
-            }
-            rows.push({ size, type, width: vp.width, dsf, msg, diff, broken });
-            if (Math.abs(diff) > limits[size]) failures.push(`${label}：按鈕字比訊息字${diff > 0 ? '低' : '高'} ${Math.abs(diff)}px，超過 ${limits[size]}px`);
-            if (Math.abs(broken) <= limits[size]) failures.push(`${label}：故意改壞（${BREAK[size]}）後只差 ${Math.abs(broken)}px，沒超過 ${limits[size]}px，門檻抓不到壞掉的樣子`);
           }
   } finally {
     await browser.close();
     server.close();
   }
-  return { rows, failures };
-}
 
-/** 修好、改壞兩組各自的絕對值範圍 */
-export function ranges(rows, size) {
-  const r = rows.filter((x) => x.size === size);
-  const abs = (k) => r.map((x) => Math.abs(x[k]));
-  return { fixedMin: Math.min(...abs('diff')), fixedMax: Math.max(...abs('diff')), brokenMin: Math.min(...abs('broken')), brokenMax: Math.max(...abs('broken')) };
+  // 一組一組配對判斷；任一邊沒有這一組，直接失敗，不略過
+  const rows = [];
+  for (const c of combos) {
+    const k = keyOf(c);
+    const label = `${c.size}・${c.type}・${c.width}寬・${c.dsf}x・「${c.msg}／${c.act}」`;
+    if (!fixed.has(k)) { failures.push(`${label}：修好的樣子沒量到（找不到字的墨跡或沒畫出來）`); continue; }
+    if (!broken.has(k)) { failures.push(`${label}：改壞的樣子找不到同一組，無法比對`); continue; }
+    const diff = fixed.get(k);
+    const brk = broken.get(k);
+    const shift = +((brk - diff) * BREAK[c.size].dir).toFixed(2);
+    rows.push({ ...c, diff, broken: brk, shift });
+    if (Math.abs(diff) > limits[c.size]) failures.push(`${label}：按鈕字比訊息字${diff > 0 ? '低' : '高'} ${Math.abs(diff)}px，超過 ${limits[c.size]}px`);
+    if (shift < minShift) failures.push(`${label}：故意改壞後只往預期方向多偏 ${shift}px（修好 ${diff}、改壞 ${brk}），不到 ${minShift}px，抓不到壞掉的樣子`);
+  }
+  // 改壞的表裡多出修好的表沒有的組，也算配對失敗
+  for (const k of broken.keys()) if (!fixed.has(k)) failures.push(`改壞的樣子多出一組沒有對應的修好樣子：${k}`);
+  if (combos.length !== new Set(combos.map(keyOf)).size) failures.push('組合的鍵有重複，配對不可靠');
+  return { rows, failures, expected: combos.length };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dir = process.argv[2] ?? path.join(repo, 'storybook-static');
-  const { rows, failures } = await checkToastAlign(dir);
-  console.log('尺寸\t類型\t寬\t密度\t訊息\t修好的差\t改壞後的差');
-  for (const r of rows) console.log(`${r.size}\t${r.type}\t${r.width}\t${r.dsf}x\t${r.msg}\t${r.diff}\t${r.broken}`);
+  const { rows, failures, expected } = await checkToastAlign(dir);
+  console.log('尺寸\t類型\t寬\t密度\t訊息\t修好的差\t改壞後的差\t往預期方向多偏');
+  for (const r of rows) console.log(`${r.size}\t${r.type}\t${r.width}\t${r.dsf}x\t${r.msg}\t${r.diff}\t${r.broken}\t${r.shift}`);
   for (const size of ['S', 'M']) {
-    if (!rows.some((r) => r.size === size)) continue;
-    const g = ranges(rows, size);
-    console.log(`${size}：修好 ${g.fixedMin}～${g.fixedMax}px；改壞 ${g.brokenMin}～${g.brokenMax}px；門檻 ${LIMITS[size]}px`);
+    const g = rows.filter((r) => r.size === size);
+    if (!g.length) continue;
+    const abs = g.map((r) => Math.abs(r.diff));
+    const sh = g.map((r) => r.shift);
+    console.log(`${size}：修好 ${Math.min(...abs)}～${Math.max(...abs)}px（門檻 ${LIMITS[size]}）；改壞後多偏 ${Math.min(...sh)}～${Math.max(...sh)}px（至少 ${MIN_SHIFT}）`);
   }
+  if (rows.length !== expected) failures.push(`配對成功 ${rows.length} 組，應該是 ${expected} 組`);
   if (failures.length) {
     console.error(`toast 按鈕對齊檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log(`toast 按鈕對齊檢查通過：${rows.length} 個組合，修好的都在門檻內，改壞的都超過門檻`);
+  console.log(`toast 按鈕對齊檢查通過：${rows.length} 組全部配對；修好的都在門檻內，改壞的都往預期方向多偏 ${MIN_SHIFT}px 以上`);
 }
