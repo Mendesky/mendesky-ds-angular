@@ -150,8 +150,12 @@
     font-size: 14px;
   }
 
+  /* 行高 1.4 跟訊息一樣：不寫的話按鈕字比訊息字低 1.25～1.5px，寫了差 0.5px 以內。
+     只加在 S：M 加了 1.4，字反而比訊息高 1～1.5px；M 維持 normal 差 0.5px 以內，最接近對齊。
+     由 scripts/check-toast-align.mjs 量字的墨跡位置鎖住，兩種尺寸都會量。 */
   .toast__action {
     font-size: 13px;
+    line-height: 1.4;
     padding: 2px 6px;
   }
 }
