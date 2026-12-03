@@ -203,6 +203,8 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     const vh = document.documentElement.clientHeight;
     expect([r.left, r.top, r.width, r.height]).toEqual([0, 0, vw, vh]);
     const backdrop = d1().querySelector('.dialog-backdrop') as HTMLElement;
+    expect(css(backdrop).backgroundColor).withContext('黑色 20%').toBe('rgba(0, 0, 0, 0.2)');
+    expect(css(backdrop).backdropFilter).withContext('Dual-Blur 表').toBe('blur(8px)');
     backdrop.click();
     await settle();
     await wait(300);
@@ -219,6 +221,7 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(Math.abs(r.top + r.height / 2 - document.documentElement.clientHeight / 2)).toBeLessThanOrEqual(1);
     expect(css(card()).borderTopLeftRadius).toBe('10px');
     expect(css(card()).backgroundColor).toBe('rgba(255, 255, 255, 0.8)');
+    expect(css(card()).backdropFilter).withContext('Dual-Blur 表').toBe('blur(10px)');
     expect(css(card()).maxWidth).toBe(`${window.innerWidth - 32}px`);
   });
 
@@ -239,7 +242,9 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     const title = d1().querySelector('.dialog-header-title') as HTMLElement;
     const warningIcon = icon.innerHTML;
     expect(icon.querySelector('svg circle')).not.toBeNull();
-    expect(css(icon).color).toBe(css(title).color);
+    const strokes = Array.from(icon.querySelectorAll('svg *')).map((el) => css(el).stroke);
+    expect(strokes.length).toBeGreaterThan(0);
+    expect(new Set(strokes)).withContext('畫出來的線條顏色').toEqual(new Set([css(title).color]));
     expect(css(title).fontSize).toBe('16px');
     expect(css(title).fontWeight).toBe('500');
     expect(css(title).whiteSpace).toBe('nowrap');
@@ -273,16 +278,21 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
   });
 
   it('按鈕列：取消在左、確認在右、一樣寬；Warning 紅色帶 confirmIcon（預設垃圾桶）', async () => {
-    await open();
+    await open({ confirmIcon: 'Alert-Info' });
     const [cancel, confirm] = buttons();
     expect(buttons().length).toBe(2);
     expect(cancel.textContent).toContain('取消並關閉');
     expect(cancel.getBoundingClientRect().right).toBeLessThanOrEqual(confirm.getBoundingClientRect().left);
     expect(Math.abs(cancel.getBoundingClientRect().width - confirm.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
     expect(css(confirm).backgroundColor).toBe('rgb(255, 115, 115)');
-    expect(confirm.querySelector('app-icon')).not.toBeNull();
-    const icon = fixture.debugElement.query(By.css('app-dialog.d1')).query(By.directive(IconComponent));
-    expect(icon.componentInstance.name).toBe('Trash-Del');
+    const iconIn = (sel: string) => fixture.debugElement.query(By.css(sel)).queryAll(By.directive(IconComponent));
+    expect(iconIn('app-dialog.d1').map((d) => d.componentInstance.name)).withContext('照 confirmIcon 換').toEqual(['Alert-Info']);
+    host.confirmIcon = '';
+    await settle();
+    expect(buttons()[1].querySelector('app-icon')).withContext('confirmIcon 空字串不帶圖示').toBeNull();
+    host.open2 = true;
+    await settle();
+    expect(iconIn('app-dialog.d2').map((d) => d.componentInstance.name)).withContext('沒設 confirmIcon 預設垃圾桶').toEqual(['Trash-Del']);
   });
 
   it('按鈕列：Normal 確認鈕是藍色、沒有圖示，confirmIcon 不起作用', async () => {
@@ -331,9 +341,48 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(backdropOut).toBeDefined();
     const bFrames = (backdropOut.effect as KeyframeEffect).getKeyframes();
     expect(bFrames[bFrames.length - 1]['opacity']).toBe('0');
+    await wait(200);
+    expect(card()).withContext('0.2 秒時還在').not.toBeNull();
+    await wait(100);
+    await settle();
+    expect(card()).withContext('0.3 秒時已移除').toBeNull();
+  });
+
+  it('讀取中：焦點在確認鈕上時，確認鈕一停用焦點就掉到頁面最上面；確認鈕沒有名稱', async () => {
+    await open();
+    buttons()[1].focus();
+    expect(document.activeElement).toBe(buttons()[1]);
+    host.loading = true;
+    await settle();
+    // 瀏覽器在下一次更新畫面時才把焦點從停用的元素移走
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const confirm = buttons()[1];
+    expect(confirm.disabled).toBeTrue();
+    expect(document.activeElement).withContext('焦點掉到頁面').toBe(document.body);
+    for (const attr of ['aria-label', 'aria-labelledby']) {
+      expect(confirm.hasAttribute(attr)).withContext(attr).toBeFalse();
+    }
+    const readable = Array.from(confirm.querySelectorAll('*')).filter((el) => !el.closest('[aria-hidden="true"]'));
+    const text = readable.flatMap((el) => Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent!.trim()));
+    const own = Array.from(confirm.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent!.trim());
+    expect([...own, ...text].join('')).withContext('文字被拿掉，轉圈不念').toBe('');
+    expect(confirm.querySelector('app-spinner')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('關閉後焦點回到打開前的元素；那個元素已經不在頁面上時，焦點掉到頁面最上面', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = '刪除這一列';
+    document.body.appendChild(opener);
+    opener.focus();
+    await open();
+    expect(d1().contains(document.activeElement)).toBeTrue();
+    opener.remove();
+    host.open = false;
+    await settle();
     await wait(300);
     await settle();
     expect(card()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('讀取中：確認鈕換成轉圈並停用、點了不送出；取消鈕照常可按，Esc 照常送出 cancel', async () => {
