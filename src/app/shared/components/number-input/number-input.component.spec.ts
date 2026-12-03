@@ -911,11 +911,14 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
     const plain = render();
     const placeholderColor = css(plain.field, '::placeholder').color;
     const plainBg = css(plain.box).backgroundColor;
+    const plainColor = css(plain.field).color;
+    expect(plainBg).toBe('rgb(255, 255, 255)');
+    // TestBed 建下一個元件時會移除上一個，所以量到的值要先存起來
     const r = render({ disabled: true, errorMessage: '超過上限', initialValue: 3 });
     await nextFrame();
     expect(css(r.box).backgroundColor).not.toBe(plainBg);
     expect(css(r.field).color).toBe(placeholderColor);
-    expect(css(r.field).color).not.toBe(css(plain.field).color);
+    expect(css(r.field).color).not.toBe(plainColor);
     expect(r.up.disabled).toBeTrue();
     expect(r.down.disabled).toBeTrue();
     expect(css(r.box).borderTopColor).not.toBe(RED);

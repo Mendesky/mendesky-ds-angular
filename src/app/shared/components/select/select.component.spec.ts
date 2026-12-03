@@ -693,9 +693,11 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
   it('停用：灰底，文字跟 placeholder 同一個灰色，點了不會打開；有 errorMessage 也不顯示錯誤', async () => {
     const plain = render();
     const placeholderColor = css(plain.trigger()).color;
+    const plainBg = css(plain.box).backgroundColor;
+    expect(plainBg).toBe('rgb(255, 255, 255)');
     const r = render({ disabled: true, errorMessage: '必填' }, 'a');
     await nextFrame();
-    expect(css(r.box).backgroundColor).not.toBe(css(plain.box).backgroundColor);
+    expect(css(r.box).backgroundColor).not.toBe(plainBg);
     expect(css(r.trigger()).color).toBe(placeholderColor);
     expect(css(r.box).borderTopColor).not.toBe(RED);
     expect(document.body.querySelector('app-form-error-portal')).toBeNull();
