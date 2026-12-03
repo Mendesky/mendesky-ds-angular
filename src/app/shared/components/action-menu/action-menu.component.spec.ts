@@ -3,6 +3,7 @@ import { NgFor, NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActionMenuComponent } from './action-menu.component';
 import { ButtonComponent } from '../button/button.component';
+import { CheckChipComponent } from '../check-chip/check-chip.component';
 import { MenuItemComponent } from '../menu-item/menu-item.component';
 import { IconBtnComponent } from '../icon-btn/icon-btn.component';
 import { SelectComponent } from '../select/select.component';
@@ -3094,5 +3095,128 @@ describe('ActionMenuComponent — 選項＋旁邊的面板（兩個真的 app-ac
     fixture.detectChanges();
     await tick(30);
     expect(document.activeElement).toBe(panel()!.querySelector('[data-testid="panel-btn"]'));
+  });
+});
+
+/**
+ * 本體規格 action-menu.ts 的「部位」「可以這樣做」「不要這樣做」寫明的畫面。
+ * 外層 400px 寬、按鈕靠右：沒設 anchorEl 時選單貼外層，設了才貼按鈕。
+ */
+@Component({
+  standalone: true,
+  imports: [ActionMenuComponent, ButtonComponent, CheckChipComponent, MenuItemComponent],
+  template: `
+    <div class="am-spec-outer" style="position: fixed; left: 100px; top: 100px; width: 400px; display: flex; justify-content: flex-end">
+      <button #btn type="button" style="width: 60px; height: 30px">更多</button>
+      @if (open) {
+        <app-action-menu [align]="align" [anchorEl]="useAnchor ? btn : null" [autoCloseOnAction]="autoClose"
+          [ariaLabel]="label" [autoFocusFirst]="false" (closeMenu)="closes = closes + 1">
+          @if (menuMode) {
+            <app-menu-item label="項目甲"></app-menu-item>
+          } @else {
+            <app-button text="清除"></app-button>
+            <app-check-chip text="選項"></app-check-chip>
+          }
+        </app-action-menu>
+      }
+    </div>
+  `,
+})
+class SpecLayoutHostComponent {
+  open = true;
+  align: 'left' | 'right' | 'center' = 'left';
+  useAnchor = true;
+  autoClose = true;
+  label = '';
+  menuMode = false;
+  closes = 0;
+}
+
+describe('ActionMenuComponent — 規格寫明的部位與可行／不可行', () => {
+  let f: ComponentFixture<SpecLayoutHostComponent>;
+  const menu = () => document.querySelector('app-action-menu') as HTMLElement;
+  const rect = (el: Element) => el.getBoundingClientRect();
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+
+  async function render(patch: Partial<SpecLayoutHostComponent> = {}) {
+    f = TestBed.createComponent(SpecLayoutHostComponent);
+    Object.assign(f.componentInstance, patch);
+    document.body.appendChild(f.nativeElement);
+    f.detectChanges();
+    await frame();
+    await frame();
+    menu().getAnimations().forEach((a) => a.finish());
+    return {
+      outer: f.nativeElement.querySelector('.am-spec-outer') as HTMLElement,
+      btn: f.nativeElement.querySelector('.am-spec-outer > button') as HTMLButtonElement,
+    };
+  }
+
+  afterEach(() => {
+    f?.destroy();
+    (f?.nativeElement as HTMLElement | undefined)?.remove();
+    document.querySelectorAll('app-action-menu').forEach((el) => el.remove());
+  });
+
+  it('外框：搬到頁面最外層、固定定位，最窄 200px', async () => {
+    await render();
+    expect(menu().parentElement).toBe(document.body);
+    expect(getComputedStyle(menu()).position).toBe('fixed');
+    expect(getComputedStyle(menu()).minWidth).toBe('200px');
+    expect(rect(menu()).width).toBeGreaterThanOrEqual(200);
+  });
+
+  it('外框：貼在錨點下方 6px；align 左緣對齊（預設）、右緣對齊、置中', async () => {
+    for (const [align, check] of [
+      ['left', (m: DOMRect, a: DOMRect) => m.left - a.left],
+      ['right', (m: DOMRect, a: DOMRect) => m.right - a.right],
+      ['center', (m: DOMRect, a: DOMRect) => (m.left + m.width / 2) - (a.left + a.width / 2)],
+    ] as const) {
+      const { btn } = await render({ align });
+      const m = rect(menu());
+      const a = rect(btn);
+      expect(Math.round(m.top - a.bottom)).withContext(align).toBe(6);
+      expect(Math.abs(check(m, a))).withContext(align).toBeLessThanOrEqual(1);
+      f.destroy();
+      f.nativeElement.remove();
+      document.querySelectorAll('app-action-menu').forEach((el) => el.remove());
+    }
+  });
+
+  it('內容：app-button、app-check-chip 撐滿外框的寬，文字靠左', async () => {
+    await render();
+    const inner = rect(menu()).width - 2 * 5 - 2 * 1; // 外框 5px 內距、1px 框線
+    const btn = menu().querySelector('app-button .btn') as HTMLElement;
+    const chip = menu().querySelector('app-check-chip .chip') as HTMLElement;
+    expect(Math.abs(rect(btn).width - inner)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect(chip).width - inner)).toBeLessThanOrEqual(1);
+    // 文字靠左：文字左緣離按鈕左緣，比置中時近得多
+    const text = btn.querySelector('.btn__text') as HTMLElement;
+    const gapLeft = rect(text).left - rect(btn).left;
+    const centeredGap = (rect(btn).width - rect(text).width) / 2;
+    expect(gapLeft).withContext(`gapLeft ${gapLeft}, centered ${centeredGap}`).toBeLessThan(centeredGap / 2);
+  });
+
+  it('一般浮層 autoCloseOnAction=false：點裡面的按鈕、勾選項不發 closeMenu', async () => {
+    await render({ autoClose: false });
+    (menu().querySelector('app-button button') as HTMLElement).click();
+    (menu().querySelector('app-check-chip .chip') as HTMLElement).click();
+    expect(f.componentInstance.closes).toBe(0);
+    expect(menu().isConnected).toBeTrue();
+  });
+
+  it('選單沒設 ariaLabel：外框是 role="menu"，但沒有 aria-label', async () => {
+    await render({ menuMode: true });
+    expect(menu().getAttribute('role')).toBe('menu');
+    expect(menu().hasAttribute('aria-label')).toBeFalse();
+    expect(menu().hasAttribute('aria-labelledby')).toBeFalse();
+  });
+
+  it('沒設 anchorEl、外層比按鈕寬：選單貼的是外層（左緣對齊外層，不是按鈕）', async () => {
+    const { outer, btn } = await render({ useAnchor: false });
+    const m = rect(menu());
+    expect(Math.abs(m.left - rect(outer).left)).toBeLessThanOrEqual(1);
+    expect(rect(btn).left - m.left).toBeGreaterThan(100);
+    expect(Math.round(m.top - rect(outer).bottom)).toBe(6);
   });
 });
