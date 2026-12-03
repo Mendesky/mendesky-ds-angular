@@ -23,7 +23,7 @@ export const dialogDoc: ComponentApi = {
     {
       name: 'propClass',
       type: "'Warning' | 'Normal'",
-      desc: 'Warning：紅色危險按鈕；Normal：藍色主要按鈕。注意 Warning 僅控制顏色，圖示由 confirmIcon 決定',
+      desc: 'Warning：紅色危險按鈕，標題圖示是圓圈驚嘆號（Alert-Info）；Normal：藍色主要按鈕，標題圖示是圓圈 i。confirmIcon 只用在 Warning 的確認鈕；Normal 的確認鈕沒有圖示',
     },
     {
       name: 'confirmText',

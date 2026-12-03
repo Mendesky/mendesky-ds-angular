@@ -1,9 +1,10 @@
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, getDebugNode } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DialogComponent } from './dialog.component';
 import { DatePickerComponent } from '../date-picker/date-picker.component';
 import { IconComponent } from '../icon/icon.component';
 import { By } from '@angular/platform-browser';
+import { ICON_REGISTRY } from '@mendesky/ds';
 
 // ── 對話框關掉後，焦點回到打開前的地方（2026-11-09）──────────────────────────────
 // app-dialog 一畫出來就記下「關掉後焦點還給誰」。日期面板開著時，焦點在面板的格子上；
@@ -235,27 +236,120 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(card().scrollHeight).toBeGreaterThan(card().clientHeight);
   });
 
-  it('標題列：圓圈 i 圖示 Warning、Normal 同一個、顏色跟標題一樣；標題 16px、字重 500、不換行，下面一條分隔線', async () => {
+  /**
+   * 量標題圖示畫出來的形狀：最大的是外圈，其餘兩個裡高的是直線、矮的是點。
+   * 點在直線下面 = 驚嘆號；點在直線上面 = i。
+   * 位置一律量外圈（畫出來的圖形），不量外層的 span：圖示本身被位移時，span 不會跟著動。
+   */
+  function headerGlyph() {
+    const icon = d1().querySelector('.dialog-header-icon') as HTMLElement;
+    const shapes = Array.from(icon.querySelectorAll('svg circle, svg path')).map((el) => ({ el, r: el.getBoundingClientRect() }));
+    shapes.sort((a, b) => b.r.height - a.r.height);
+    const [ring, bar, dot] = shapes;
+    const mid = (r: DOMRect) => r.top + r.height / 2;
+    return {
+      icon,
+      count: shapes.length,
+      ring: ring.r,
+      ringMid: { x: ring.r.left + ring.r.width / 2, y: mid(ring.r) },
+      appIcons: Array.from(icon.querySelectorAll('app-icon')) as HTMLElement[],
+      dotBelowBar: mid(dot.r) > mid(bar.r),
+      inkColors: new Set(shapes.map(({ el }) => (css(el).fill !== 'none' ? css(el).fill : css(el).stroke))),
+      svgs: icon.querySelectorAll('svg').length,
+      hidden: Array.from(icon.querySelectorAll('svg')).every((s) => s.getAttribute('aria-hidden') === 'true'),
+    };
+  }
+
+  it('標題列：Warning 的圖示是圓圈驚嘆號（點在直線下面），顏色跟標題一樣', async () => {
+    await open({ propClass: 'Warning' });
+    finishAnimations(card());
+    const g = headerGlyph();
+    const title = d1().querySelector('.dialog-header-title') as HTMLElement;
+    expect(g.svgs).withContext('只有一個圖示').toBe(1);
+    expect(g.count).withContext('外圈、直線、點').toBe(3);
+    expect(g.dotBelowBar).withContext('點在直線下面').toBeTrue();
+    expect(g.inkColors).withContext('畫出來的顏色').toEqual(new Set([css(title).color]));
+    // 形狀對了還不夠：別的圖示也可能剛好是「圈 + 直線 + 點」。鎖住圖示名稱和畫出來的路徑。
+    expect(g.appIcons.length).withContext('用 app-icon 畫').toBe(1);
+    expect(getDebugNode(g.appIcons[0])!.injector.get(IconComponent).name).withContext('圖示名稱').toBe('Alert-Info');
+    const drawn = g.appIcons[0].querySelector('svg')!.innerHTML;
+    const paths = Array.from(ICON_REGISTRY['Alert-Info'].matchAll(/ d="([^"]+)"/g), (m) => m[1]);
+    expect(paths.length).toBe(3);
+    for (const d of paths) expect(drawn).withContext('畫出 Alert-Info 的路徑').toContain(d);
+  });
+
+  it('標題列：Normal 的圖示是圓圈 i（點在直線上面），顏色跟標題一樣', async () => {
+    await open({ propClass: 'Normal' });
+    finishAnimations(card());
+    const g = headerGlyph();
+    const title = d1().querySelector('.dialog-header-title') as HTMLElement;
+    expect(g.svgs).withContext('只有一個圖示').toBe(1);
+    expect(g.count).withContext('外圈、點、直線').toBe(3);
+    expect(g.dotBelowBar).withContext('點在直線上面').toBeFalse();
+    expect(g.inkColors).withContext('畫出來的顏色').toEqual(new Set([css(title).color]));
+    expect(g.appIcons.length).withContext('Normal 不用 app-icon，是元件自己畫的圓圈 i').toBe(0);
+  });
+
+  it('標題列：開著的時候換 propClass，圖示跟著換；兩種圖示一樣大、位置一樣，都不念', async () => {
+    await open({ propClass: 'Warning' });
+    finishAnimations(card());
+    const title = d1().querySelector('.dialog-header-title') as HTMLElement;
+    const w = headerGlyph();
+    const wBox = w.icon.getBoundingClientRect();
+    const wTitle = title.getBoundingClientRect();
+    const titleMid = wTitle.top + wTitle.height / 2;
+    expect(w.hidden).withContext('Warning 圖示不念').toBeTrue();
+
+    host.propClass = 'Normal';
+    await settle();
+    const n = headerGlyph();
+    const nBox = n.icon.getBoundingClientRect();
+    expect(n.dotBelowBar).withContext('換成圓圈 i').toBeFalse();
+    expect(n.hidden).withContext('Normal 圖示不念').toBeTrue();
+    for (const [label, box, g] of [['Warning', wBox, w], ['Normal', nBox, n]] as const) {
+      expect([box.width, box.height]).withContext(`${label} 圖示區 24×24`).toEqual([24, 24]);
+      // 量畫出來的外圈，不量 span：圖示被往下推 3px，span 還在原地
+      expect(Math.abs(g.ringMid.y - titleMid)).withContext(`${label} 外圈跟標題垂直置中`).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs(n.ringMid.x - w.ringMid.x)).withContext('兩個外圈的水平中心差').toBeLessThanOrEqual(1);
+    expect(Math.abs(n.ringMid.y - w.ringMid.y)).withContext('兩個外圈的垂直中心差').toBeLessThanOrEqual(1);
+    expect(title.getBoundingClientRect().left).withContext('標題位置不動').toBe(wTitle.left);
+    // 外圈的大小差不到 2px，看起來是同一套圖示
+    expect(Math.abs(n.ring.width - w.ring.width)).withContext('外圈大小差').toBeLessThanOrEqual(2);
+  });
+
+  it('標題列：標題 16px、字重 500、不換行，下面一條分隔線', async () => {
     await open();
     finishAnimations(card());
-    const icon = d1().querySelector('.dialog-header-icon') as HTMLElement;
     const title = d1().querySelector('.dialog-header-title') as HTMLElement;
-    const warningIcon = icon.innerHTML;
-    expect(icon.querySelector('svg circle')).not.toBeNull();
-    const strokes = Array.from(icon.querySelectorAll('svg *')).map((el) => css(el).stroke);
-    expect(strokes.length).toBeGreaterThan(0);
-    expect(new Set(strokes)).withContext('畫出來的線條顏色').toEqual(new Set([css(title).color]));
     expect(css(title).fontSize).toBe('16px');
     expect(css(title).fontWeight).toBe('500');
     expect(css(title).whiteSpace).toBe('nowrap');
     const divider = d1().querySelector('.dialog-divider') as HTMLElement;
     expect(divider.getBoundingClientRect().height).toBe(1);
     expect(divider.getBoundingClientRect().top).toBeGreaterThan(title.getBoundingClientRect().bottom);
-
-    host.propClass = 'Normal';
-    await settle();
-    expect((d1().querySelector('.dialog-header-icon') as HTMLElement).innerHTML).toBe(warningIcon);
   });
+
+  for (const propClass of ['Warning', 'Normal'] as const) {
+    it(`標題列：${propClass} 標題太長時，圖示不被擠小`, async () => {
+      await open({ propClass, header: '這是一個非常非常非常非常非常非常非常非常長的對話框標題' });
+      finishAnimations(card());
+      const box = (d1().querySelector('.dialog-header-icon') as HTMLElement).getBoundingClientRect();
+      expect([box.width, box.height]).toEqual([24, 24]);
+      expect(headerGlyph().ring.width).withContext('外圈沒被壓扁').toBeGreaterThanOrEqual(20);
+    });
+
+    it(`標題列：${propClass} 讀取中，圖示不變`, async () => {
+      await open({ propClass });
+      finishAnimations(card());
+      const before = headerGlyph();
+      host.loading = true;
+      await settle();
+      const after = headerGlyph();
+      expect(after.dotBelowBar).toBe(before.dotBelowBar);
+      expect(after.ringMid).withContext('外圈位置').toEqual(before.ringMid);
+    });
+  }
 
   it('不要這樣做：標題太長不換行，超出卡片的部分被切掉', async () => {
     await open({ header: '這是一個非常非常非常非常非常非常非常非常長的對話框標題' });
@@ -285,7 +379,8 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(cancel.getBoundingClientRect().right).toBeLessThanOrEqual(confirm.getBoundingClientRect().left);
     expect(Math.abs(cancel.getBoundingClientRect().width - confirm.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
     expect(css(confirm).backgroundColor).toBe('rgb(255, 115, 115)');
-    const iconIn = (sel: string) => fixture.debugElement.query(By.css(sel)).queryAll(By.directive(IconComponent));
+    // 只數按鈕列裡的圖示；標題列的圖示另外測
+    const iconIn = (sel: string) => fixture.debugElement.query(By.css(`${sel} .dialog-actions`)).queryAll(By.directive(IconComponent));
     expect(iconIn('app-dialog.d1').map((d) => d.componentInstance.name)).withContext('照 confirmIcon 換').toEqual(['Alert-Info']);
     host.confirmIcon = '';
     await settle();

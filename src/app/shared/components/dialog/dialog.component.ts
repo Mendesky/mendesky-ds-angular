@@ -15,12 +15,13 @@ import {
 import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { ButtonComponent } from '../button/button.component';
+import { IconComponent } from '../icon/icon.component';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
 
 @Component({
   selector: 'app-dialog',
   standalone: true,
-  imports: [CommonModule, ButtonComponent, A11yModule],
+  imports: [CommonModule, ButtonComponent, IconComponent, A11yModule],
   templateUrl: './dialog.component.html',
   styleUrls: ['./dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +30,7 @@ export class DialogComponent implements OnChanges, OnDestroy {
   @Input() isOpen = false;
   @Input() header = 'Header';
   @Input() content = 'Content';
+  /** Warning：紅色確認鈕、標題圖示是圓圈驚嘆號；Normal：藍色確認鈕、標題圖示是圓圈 i。 */
   @Input() propClass: 'Warning' | 'Normal' = 'Warning';
   @Input() confirmText = '確認封存';
   /**
