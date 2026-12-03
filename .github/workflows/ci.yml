@@ -7,7 +7,8 @@ name: CI
 #   unit-test   DS 元件單元測試（Karma）
 #   smoke       建置範例網站（Storybook），逐頁打開確認畫得出來、沒有錯誤；
 #               說明頁另查 #元件id 換名與規格第 2 版欄位的標題、順序、項數、每項文字、無障礙分類、範例連結；
-#               dos／donts 引用的 story 用 240px 寬再開一次，不能有橫向捲軸
+#               dos／donts 引用的 story 用 240px 寬再開一次，不能有橫向捲軸；
+#               process-toast 動作鈕的字跟訊息字對齊（量畫出來的字，S、M 兩種尺寸）
 on:
   push:
   pull_request:
@@ -80,3 +81,5 @@ jobs:
       - run: node --test scripts/smoke-storybook.browser.mjs
       - run: bash scripts/build-storybook-site.sh storybook-static
       - run: node scripts/smoke-storybook.mjs storybook-static
+      # 量動作鈕跟訊息的字畫在哪裡：Karma 沒載 Noto Sans TC，只能在範例網站量
+      - run: node scripts/check-toast-align.mjs storybook-static
