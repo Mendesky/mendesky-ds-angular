@@ -343,3 +343,174 @@ describe('InputComponent — 開發警告（沒有報讀名稱）', () => {
     expect(inputWarnings().length).toBe(1);
   });
 });
+
+/**
+ * 本體規格 input.ts 的「部位」「狀態」寫明的畫面與行為。
+ */
+describe('InputComponent — 規格寫明的部位與狀態', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [InputComponent] }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.body.querySelectorAll('.input-test-host, app-form-error-portal').forEach((el) => el.remove());
+  });
+
+  function render(inputs: Record<string, unknown> = {}) {
+    const f = TestBed.createComponent(InputComponent);
+    f.componentRef.setInput('ariaLabel', '名稱');
+    for (const [key, value] of Object.entries(inputs)) f.componentRef.setInput(key, value);
+    const wrap = document.createElement('div');
+    wrap.className = 'input-test-host';
+    wrap.style.cssText = 'position: fixed; left: 20px; top: 200px; width: 240px;';
+    wrap.appendChild(f.nativeElement);
+    document.body.appendChild(wrap);
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    return {
+      f,
+      host,
+      box: host.querySelector('.input-box') as HTMLElement,
+      field: host.querySelector('input.input-field') as HTMLInputElement,
+    };
+  }
+  type Rendered = ReturnType<typeof render>;
+
+  function typeText(r: Rendered, text: string) {
+    r.field.value = text;
+    r.field.dispatchEvent(new Event('input'));
+    r.f.detectChanges();
+  }
+
+  function focus(r: Rendered) {
+    r.field.focus();
+    r.field.dispatchEvent(new Event('focus'));
+    r.f.detectChanges();
+  }
+
+  const css = (el: Element, pseudo?: string) => getComputedStyle(el, pseudo);
+  const sum = (rgb: string) => rgb.match(/\d+/g)!.slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
+  const RED = 'rgb(204, 82, 82)';
+
+  it('外框：白底、1px 灰框、圓角 8px；高度 L 40、M 36（預設）、S 32', () => {
+    const { box } = render();
+    expect(css(box).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(css(box).borderTopWidth).toBe('1px');
+    expect(css(box).borderTopLeftRadius).toBe('8px');
+    expect(box.getBoundingClientRect().height).toBe(36);
+    document.body.querySelectorAll('.input-test-host').forEach((el) => el.remove());
+    expect(render({ size: 'L' }).box.getBoundingClientRect().height).toBe(40);
+    expect(render({ size: 'S' }).box.getBoundingClientRect().height).toBe(32);
+  });
+
+  it('沒給 placeholder 顯示「Placeholder」，提示文字比輸入的字淡', () => {
+    const { field } = render();
+    expect(field.placeholder).toBe('Placeholder');
+    expect(sum(css(field, '::placeholder').color)).toBeGreaterThan(sum(css(field).color));
+  });
+
+  it('眼睛按鈕只有密碼欄有', () => {
+    expect(render().host.querySelector('.input-eye')).toBeNull();
+    expect(render({ type: 'password' }).host.querySelector('.input-eye')).not.toBeNull();
+  });
+
+  it('清除鈕：有焦點又有值才出現；按下去清空、焦點留在輸入框', () => {
+    const r = render();
+    typeText(r, 'abc');
+    expect(r.host.querySelector('.input-clear')).withContext('沒有焦點').toBeNull();
+    focus(r);
+    const clear = r.host.querySelector('.input-clear') as HTMLButtonElement;
+    expect(clear).not.toBeNull();
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    clear.dispatchEvent(down);
+    r.f.detectChanges();
+    expect(down.defaultPrevented).withContext('mousedown 擋掉預設行為，焦點才不會離開輸入框').toBeTrue();
+    expect(r.field.value).toBe('');
+    expect(document.activeElement).toBe(r.field);
+  });
+
+  it('清除鈕：密碼欄、唯讀欄不出現', () => {
+    for (const inputs of [{ type: 'password' }, { readonly: true }]) {
+      const r = render(inputs);
+      typeText(r, 'abc');
+      focus(r);
+      expect(r.host.querySelector('.input-clear')).withContext(JSON.stringify(inputs)).toBeNull();
+    }
+  });
+
+  it('錯誤訊息：紅底白字的浮層，預設在外框下方、errorPosition 設 top 在上方，不佔版面', async () => {
+    const nextFrame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const below = render({ errorMessage: '格式不對' });
+    await nextFrame();
+    const tip = document.body.querySelector('app-form-error-portal') as HTMLElement;
+    expect(tip).not.toBeNull();
+    expect(tip.parentElement).toBe(document.body);
+    expect(css(tip).position).toBe('fixed');
+    const tipBox = tip.querySelector('.form-error-tooltip__box') as HTMLElement;
+    expect(css(tipBox).backgroundColor).toBe(RED);
+    expect(css(tipBox).color).toBe('rgb(255, 255, 255)');
+    expect(tip.getBoundingClientRect().top).toBeGreaterThanOrEqual(below.box.getBoundingClientRect().bottom);
+    below.f.destroy();
+
+    const above = render({ errorMessage: '格式不對', errorPosition: 'top' });
+    await nextFrame();
+    const tipTop = document.body.querySelector('app-form-error-portal') as HTMLElement;
+    expect(tipTop.getBoundingClientRect().bottom).toBeLessThanOrEqual(above.box.getBoundingClientRect().top);
+  });
+
+  it('滑過會改框線，但有焦點、有錯誤、停用時不改', () => {
+    render();
+    const rules = Array.from(document.styleSheets).flatMap((s) => {
+      try { return Array.from(s.cssRules); } catch { return []; }
+    }) as CSSStyleRule[];
+    const hover = rules.find((r) => /\.input-box[^,\s]*:hover/.test(r.selectorText ?? '') && r.selectorText.includes('input-wrap'));
+    expect(hover).withContext('找不到輸入框的滑過樣式').toBeDefined();
+    for (const state of ['input-wrap--focus', 'input-wrap--error', 'input-wrap--disabled']) {
+      expect(hover!.selectorText).withContext(state).toContain(`:not(.${state})`);
+    }
+    expect(hover!.style.borderColor).not.toBe('');
+  });
+
+  it('有值、沒焦點：框線比預設深', () => {
+    const emptyBorder = css(render().box).borderTopColor;
+    const filledBorder = css(render({ initialValue: 'abc' }).box).borderTopColor;
+    expect(sum(filledBorder)).toBeLessThan(sum(emptyBorder));
+  });
+
+  it('焦點：2px 藍色焦點框', () => {
+    const r = render();
+    focus(r);
+    expect(css(r.box).outlineStyle).toBe('solid');
+    expect(css(r.box).outlineWidth).toBe('2px');
+    expect(css(r.box).outlineColor).toBe('rgb(58, 156, 205)');
+  });
+
+  it('錯誤：框線、文字、提示文字變紅；聚焦也沒有焦點框', () => {
+    const r = render({ errorMessage: '格式不對' });
+    focus(r);
+    expect(css(r.box).borderTopColor).toBe(RED);
+    expect(css(r.field).color).toBe(RED);
+    expect(css(r.field, '::placeholder').color).toBe(RED);
+    expect(css(r.box).outlineStyle).toBe('none');
+  });
+
+  it('停用：灰底、字變淡、禁止游標；有 errorMessage 也不顯示錯誤', () => {
+    const normalColor = css(render().field).color;
+    const r = render({ disabled: true, errorMessage: '格式不對' });
+    expect(css(r.box).backgroundColor).not.toBe('rgb(255, 255, 255)');
+    expect(sum(css(r.field).color)).toBeGreaterThan(sum(normalColor));
+    expect(css(r.field).cursor).toBe('not-allowed');
+    expect(css(r.box).borderTopColor).not.toBe(RED);
+    expect(document.body.querySelector('app-form-error-portal')).toBeNull();
+  });
+
+  it('唯讀：跟停用一樣灰底，但字維持正常顏色；能選取、不能改', () => {
+    const disabledBg = css(render({ disabled: true }).box).backgroundColor;
+    const normalColor = css(render().field).color;
+    const r = render({ readonly: true, initialValue: 'abc' });
+    expect(css(r.box).backgroundColor).toBe(disabledBg);
+    expect(css(r.field).color).toBe(normalColor);
+    expect(r.field.readOnly).toBeTrue();
+    expect(r.field.disabled).toBeFalse();
+  });
+});
