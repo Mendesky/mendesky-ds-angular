@@ -24,7 +24,7 @@ const meta: Meta<ProcessToastComponent> = {
       table: { defaultValue: { summary: '3000 / 5000 (有 action)' } },
     },
     size: {
-      description: 'Toast 尺寸：M（預設 333×56px）/ S（260×40px 輕量版）',
+      description: 'Toast 尺寸：M（333×56px）/ S（260×40px 輕量版，元件預設）。這頁範例預設用 M',
       control: { type: 'select' },
       options: ['M', 'S'] satisfies ToastSize[],
       table: { defaultValue: { summary: 'S' } },

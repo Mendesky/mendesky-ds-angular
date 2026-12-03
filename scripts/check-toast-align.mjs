@@ -4,7 +4,10 @@
 // 0.5px 等級的對齊量不準。範例網站的 preview-head 有載入這個字型。
 //
 // 量法：整個 toast 截一張圖，只在訊息、按鈕各自的範圍內找跟底色差很多的像素（字的墨跡），取最上、最下列的中點，
-// 算「按鈕字中線 − 訊息字中線」（正數＝按鈕比較低）。進場動畫 0.3 秒，等 800ms 才量。
+// 算「按鈕字中線 − 訊息字中線」（正數＝按鈕比較低）。等字型載入（document.fonts.ready）和進場動畫跑完才量。
+// 字型：用訊息、按鈕實際的字重、字級、文字去載入 Noto Sans TC，確認真的載到才量；沒載到就失敗（後備字型量的數字沒有意義）。
+// 字型從 Google Fonts 載入：CI 連不上 Google Fonts 時這一步會紅，訊息會寫明是字型沒載入。
+// 只量 Chromium（macOS、Linux），Safari／iPhone 的 WebKit 沒量。
 // 量桌機 1280 寬、手機 390 寬，1、2、3 倍螢幕密度，success、error、loading 三種，兩組純中文的訊息與按鈕文字，共 72 個組合。
 // 每個組合量兩次：先量修好的樣子；再加一段樣式把這個尺寸改壞（見 BREAK），量第二次。
 // 兩個判斷都成立才通過：
@@ -40,7 +43,7 @@ function serve(dir) {
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     let file = path.join(dir, decodeURIComponent(url.pathname));
-    if (!file.startsWith(dir)) return res.writeHead(403).end();
+    if (file !== dir && !file.startsWith(dir + path.sep)) return res.writeHead(403).end();
     if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html');
     if (!existsSync(file)) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
@@ -55,8 +58,13 @@ export const LIMITS = { S: 1.0, M: 0.75 };
 export const MIN_SHIFT = 0.75;
 const STORIES = { S: 'process-toast--with-undo-small', M: 'process-toast--with-undo' };
 const TEXTS = [['儲存失敗，請重試', '重試'], ['已刪除三筆資料', '復原']];
-// 桌機 1280 寬（右下角、固定寬）、手機 390 寬（上方置中、寬度跟著螢幕）
+// 桌機 1280 寬、手機 390 寬。範例開了 stackMode（position: static，平台的 toast-container 也是這樣用），
+// 量的是放在頁面流裡的 toast；固定在右下角或上方置中只差位置，不改 toast 裡面的上下排法。
+// 手機寬是 Chromium 改窄視窗，不是 iPhone 的 WebKit。
 const VIEWPORTS = [{ width: 1280, height: 720 }, { width: 390, height: 844 }];
+const DSFS = [1, 2, 3];
+/** 應該量到的組數：寫死，組合被刪少時檢查會失敗，不會照樣通過 */
+export const EXPECTED = 72;
 
 /**
  * 整個 toast 截一張圖，在同一張圖裡找訊息、按鈕各自範圍內的墨跡最上、最下列，回傳兩者中線的差（CSS px）。
@@ -111,6 +119,7 @@ async function inkDiff(page, boxes, dsf) {
  *   S：行高蓋回 normal（等於拿掉這次的修正），按鈕字會往下偏（差變大）
  *   M：也加 line-height 1.4（「兩種尺寸統一一下」），按鈕字會往上偏（差變小）
  * 改壞後跟同一組修好時比：往預期方向多偏 MIN_SHIFT 以上才算抓到。
+ * 注意：S 的改壞樣式是「把這次的修法（行高）拿掉」。以後改用別的方式修對齊，這裡要跟著改，否則會誤報。
  */
 export const BREAK = {
   S: { css: '.toast--size-S .toast__action { line-height: normal !important; }', dir: 1 },
@@ -145,41 +154,59 @@ export async function checkToastAlign(dir, { limits = LIMITS, minShift = MIN_SHI
     for (const size of ['S', 'M'])
       for (const type of ['success', 'error', 'loading'])
         for (const vp of VIEWPORTS)
-        for (const dsf of [1, 2, 3])
+        for (const dsf of DSFS)
           for (const [msg, act] of TEXTS) {
             const combo = { size, type, width: vp.width, dsf, msg, act };
             combos.push(combo);
+            const label = `${size}・${type}・${vp.width}寬・${dsf}x・「${msg}／${act}」`;
             const page = await browser.newPage({ viewport: vp, deviceScaleFactor: dsf });
-            await page.goto(`${base}${STORIES[size]}&args=type:${type};duration:600000`);
-            await page.waitForSelector('.toast__action', { timeout: 15000 });
-            // 範例的選單沒列的值，Storybook 會退回預設值，畫出來是別的類型；先確認真的是要量的類型與尺寸
-            if (!(await page.locator(`.toast--${type}.toast--size-${size}`).count())) {
-              failures.push(`${size}・${type}：範例畫出來不是 ${size}・${type}，網址參數沒生效`);
+            try {
+              await page.goto(`${base}${STORIES[size]}&args=type:${type};duration:600000`);
+              await page.waitForSelector('.toast__action', { timeout: 15000 });
+              // 範例的選單沒列的值，Storybook 會退回預設值，畫出來是別的類型；先確認真的是要量的類型與尺寸
+              if (!(await page.locator(`.toast--${type}.toast--size-${size}`).count())) {
+                failures.push(`${label}：範例畫出來不是 ${size}・${type}，網址參數沒生效`);
+                continue;
+              }
+              await page.evaluate(([m, a]) => {
+                document.querySelector('.toast__msg').textContent = m;
+                document.querySelector('.toast__action').textContent = a;
+              }, [msg, act]);
+              // 字型：用訊息、按鈕實際的字重、字級和文字去載入，確認載到的是 Noto Sans TC 而且狀態是 loaded。
+              // 只看 document.fonts.check() 不夠：清單裡根本沒有這個字型時，它照規格回 true。
+              const font = await page.evaluate(async () => {
+                const want = (el) => { const cs = getComputedStyle(el); return { spec: `${cs.fontWeight} ${cs.fontSize} "Noto Sans TC"`, text: el.textContent }; };
+                const out = [];
+                for (const t of [want(document.querySelector('.toast__msg')), want(document.querySelector('.toast__action'))]) {
+                  const faces = await document.fonts.load(t.spec, t.text);
+                  const ok = faces.some((f) => f.family.replace(/["']/g, '') === 'Noto Sans TC' && f.status === 'loaded');
+                  out.push({ spec: t.spec, faces: faces.length, ok });
+                }
+                await document.fonts.ready;
+                return out;
+              });
+              const bad = font.filter((f) => !f.ok);
+              if (bad.length) {
+                failures.push(`${label}：Noto Sans TC 沒載入（${bad.map((f) => `${f.spec} 載到 ${f.faces} 個字型`).join('、')}），用後備字型量不準，不比對`);
+                return { rows: [], failures, expected: EXPECTED };
+              }
+              // 等進場動畫跑完（不靠固定時間）。讀取中的轉圈會一直轉，不等它。
+              await page.waitForFunction(
+                () => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+                null,
+                { timeout: 5000 },
+              );
+              const d = await measure(page, dsf);
+              if (d !== null) fixed.set(keyOf(combo), d);
+              await page.addStyleTag({ content: BREAK[size].css });
+              await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+              const b = await measure(page, dsf);
+              if (b !== null) broken.set(keyOf(combo), b);
+            } catch (e) {
+              failures.push(`${label}：量的時候出錯（${String(e.message ?? e).split('\n')[0]}）`);
+            } finally {
               await page.close();
-              continue;
             }
-            const fontOk = await page.evaluate(async () => {
-              await document.fonts.load('500 16px "Noto Sans TC"', '儲存');
-              await document.fonts.load('600 14px "Noto Sans TC"', '重試');
-              return document.fonts.check('500 16px "Noto Sans TC"', '儲存') && document.fonts.check('600 14px "Noto Sans TC"', '重試');
-            });
-            if (!fontOk) {
-              failures.push('範例網站沒有載入 Noto Sans TC，量不準，不比對');
-              await page.close();
-              return { rows: [], failures, expected: combos.length };
-            }
-            await page.evaluate(([m, a]) => {
-              document.querySelector('.toast__msg').textContent = m;
-              document.querySelector('.toast__action').textContent = a;
-            }, [msg, act]);
-            await page.waitForTimeout(800);
-            const d = await measure(page, dsf);
-            if (d !== null) fixed.set(keyOf(combo), d);
-            await page.addStyleTag({ content: BREAK[size].css });
-            await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-            const b = await measure(page, dsf);
-            if (b !== null) broken.set(keyOf(combo), b);
-            await page.close();
           }
   } finally {
     await browser.close();
@@ -203,13 +230,15 @@ export async function checkToastAlign(dir, { limits = LIMITS, minShift = MIN_SHI
   // 改壞的表裡多出修好的表沒有的組，也算配對失敗
   for (const k of broken.keys()) if (!fixed.has(k)) failures.push(`改壞的樣子多出一組沒有對應的修好樣子：${k}`);
   if (combos.length !== new Set(combos.map(keyOf)).size) failures.push('組合的鍵有重複，配對不可靠');
-  return { rows, failures, expected: combos.length };
+  if (combos.length !== EXPECTED) failures.push(`量了 ${combos.length} 組，應該是 ${EXPECTED} 組`);
+  if (rows.length !== EXPECTED) failures.push(`配對成功 ${rows.length} 組，應該是 ${EXPECTED} 組`);
+  return { rows, failures, expected: EXPECTED };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dir = process.argv[2] ?? path.join(repo, 'storybook-static');
-  const { rows, failures, expected } = await checkToastAlign(dir);
+  const { rows, failures } = await checkToastAlign(dir);
   console.log('尺寸\t類型\t寬\t密度\t訊息\t修好的差\t改壞後的差\t往預期方向多偏');
   for (const r of rows) console.log(`${r.size}\t${r.type}\t${r.width}\t${r.dsf}x\t${r.msg}\t${r.diff}\t${r.broken}\t${r.shift}`);
   for (const size of ['S', 'M']) {
@@ -219,7 +248,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const sh = g.map((r) => r.shift);
     console.log(`${size}：修好 ${Math.min(...abs)}～${Math.max(...abs)}px（門檻 ${LIMITS[size]}）；改壞後多偏 ${Math.min(...sh)}～${Math.max(...sh)}px（至少 ${MIN_SHIFT}）`);
   }
-  if (rows.length !== expected) failures.push(`配對成功 ${rows.length} 組，應該是 ${expected} 組`);
   if (failures.length) {
     console.error(`toast 按鈕對齊檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
