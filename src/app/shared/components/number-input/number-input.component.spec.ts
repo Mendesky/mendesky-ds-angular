@@ -840,6 +840,34 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
     expect(r.up.disabled).toBeFalse();
   });
 
+  it('沒設 min：減少鈕和 ↓ 減到負數，之後再打字負號被濾掉', () => {
+    const r = render({ initialValue: 0 });
+    r.down.click();
+    r.f.detectChanges();
+    expect(r.f.componentInstance.numericValue).toBe(-1);
+    expect(value(r)).toBe('-1');
+    expect(r.down.disabled).withContext('沒設 min，減少鈕不停用').toBeFalse();
+    key(r, 'ArrowDown');
+    expect(r.f.componentInstance.numericValue).toBe(-2);
+    typeText(r, '-25');
+    expect(value(r)).toBe('25');
+    expect(r.f.componentInstance.numericValue).toBe(25);
+  });
+
+  it('step 設小數：增減鈕和方向鍵做出小數，畫面只顯示到 decimalPlaces 位（預設 0）', () => {
+    const r = render({ step: 0.5 });
+    key(r, 'ArrowUp');
+    expect(r.f.componentInstance.numericValue).toBe(0.5);
+    expect(value(r)).toBe('1');
+    r.up.click();
+    r.f.detectChanges();
+    expect(r.f.componentInstance.numericValue).toBe(1);
+    const two = render({ step: 0.25, decimalPlaces: 1 });
+    key(two, 'ArrowUp');
+    expect(two.f.componentInstance.numericValue).toBe(0.25);
+    expect(value(two)).not.toBe('0.25');
+  });
+
   it('錯誤訊息：預設在輸入框下方，errorPosition 設 top 在上方', async () => {
     const below = render({ errorMessage: '超過上限' });
     await nextFrame();
@@ -900,6 +928,14 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
     expect(css(r.box).outlineColor).toBe('rgb(58, 156, 205)');
   });
 
+  it('焦點加錯誤：有 errorMessage 時沒有焦點框，只有紅框', () => {
+    const r = render({ errorMessage: '超過上限' });
+    focus(r);
+    expect(r.f.componentInstance.focused).toBeTrue();
+    expect(css(r.box).outlineStyle).toBe('none');
+    expect(css(r.box).borderTopColor).toBe(RED);
+  });
+
   it('錯誤：紅框，數字和提示文字變紅', () => {
     const r = render({ errorMessage: '超過上限', initialValue: 3 });
     expect(css(r.box).borderTopColor).toBe(RED);
@@ -916,7 +952,14 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
     // TestBed 建下一個元件時會移除上一個，所以量到的值要先存起來
     const r = render({ disabled: true, errorMessage: '超過上限', initialValue: 3 });
     await nextFrame();
-    expect(css(r.box).backgroundColor).not.toBe(plainBg);
+    const probe = document.createElement('div');
+    probe.className = 'ni-test-host';
+    probe.style.background = 'var(--input\\/disabled, #f7f7f7)';
+    document.body.appendChild(probe);
+    const grey = css(probe).backgroundColor;
+    expect(grey).not.toBe('rgba(0, 0, 0, 0)');
+    expect(grey).not.toBe(plainBg);
+    expect(css(r.box).backgroundColor).toBe(grey);
     expect(css(r.field).color).toBe(placeholderColor);
     expect(css(r.field).color).not.toBe(plainColor);
     expect(r.up.disabled).toBeTrue();
