@@ -328,7 +328,9 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     await open();
     finishAnimations(card());
     host.open = false;
-    await settle();
+    // 不用 settle：它會等關閉的計時器跑完，就量不到「0.2 秒時還在」
+    fixture.detectChanges();
+    appRef.tick();
     expect(card()).withContext('動畫期間還在').not.toBeNull();
     const anim = card().getAnimations().find((a) => (a as CSSAnimation).animationName.endsWith('dialogCardOut'))!;
     expect(anim).toBeDefined();
@@ -342,6 +344,8 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     const bFrames = (backdropOut.effect as KeyframeEffect).getKeyframes();
     expect(bFrames[bFrames.length - 1]['opacity']).toBe('0');
     await wait(200);
+    // 先跑一次變更偵測，計時器已經把卡片拿掉的話，畫面才會跟著更新
+    fixture.detectChanges();
     expect(card()).withContext('0.2 秒時還在').not.toBeNull();
     await wait(100);
     await settle();
