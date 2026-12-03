@@ -179,3 +179,95 @@ describe('FieldComponent — 標題連到裡面的輸入框', () => {
     expect(third.querySelector('input.input-field')!.hasAttribute('aria-labelledby')).toBeFalse();
   });
 });
+
+/**
+ * 本體規格 field.ts 的「部位」「狀態」「不要這樣做」寫明的畫面。
+ */
+@Component({
+  standalone: true,
+  imports: [FieldComponent],
+  template: `
+    <div style="width: 400px">
+      <app-field label="名稱" hint="（選填說明）" [required]="true">
+        <button field-action>動作</button>
+        <div class="control" style="height: 36px">控制項</div>
+      </app-field>
+      <app-field hint="（說明）" [required]="true">
+        <button field-action>動作</button>
+        <div class="control">控制項</div>
+      </app-field>
+      <app-field label="群組標題" [emphasis]="true"><div>控制項</div></app-field>
+    </div>
+    <div style="width: 160px">
+      <app-field label="名稱" hint="（說明）">
+        <button field-action style="width: 120px">比較長的動作</button>
+        <div>控制項</div>
+      </app-field>
+    </div>
+  `,
+})
+class AnatomyHostComponent {}
+
+describe('FieldComponent — 規格寫明的部位與狀態', () => {
+  let fixture: ComponentFixture<AnatomyHostComponent>;
+  let fields: HTMLElement[];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [AnatomyHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(AnatomyHostComponent);
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fields = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-field'));
+  });
+
+  afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+  it('標題列由左到右：標題、說明、必填標記（SoftBlue、XXS、「必填」）、右側動作', () => {
+    const header = fields[0].querySelector('.field-header')!;
+    const order = Array.from(header.children).map((el) => el.className.split(' ')[0] || el.tagName.toLowerCase());
+    expect(order).toEqual(['field-label', 'field-hint', 'app-label', 'field-action']);
+    const badge = header.querySelector('app-label .label') as HTMLElement;
+    expect(badge.classList).toContain('label--soft-blue');
+    expect(badge.classList).toContain('label--xxs');
+    expect(badge.textContent!.trim()).toBe('必填');
+  });
+
+  it('說明比標題淡', () => {
+    const label = getComputedStyle(fields[0].querySelector('.field-label') as HTMLElement).color;
+    const hint = getComputedStyle(fields[0].querySelector('.field-hint') as HTMLElement).color;
+    const lightness = (rgb: string) => rgb.match(/\d+/g)!.slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
+    expect(lightness(hint)).toBeGreaterThan(lightness(label));
+  });
+
+  it('控制項在標題列下面，間隔 4px；欄位本身沒有外框', () => {
+    const header = fields[0].querySelector('.field-header')!.getBoundingClientRect();
+    const control = fields[0].querySelector('.control')!.getBoundingClientRect();
+    expect(control.top - header.bottom).toBeCloseTo(4, 0);
+    const wrap = getComputedStyle(fields[0].querySelector('.field-wrap') as HTMLElement);
+    expect(wrap.borderTopStyle).toBe('none');
+  });
+
+  it('沒有標題 → 整列標題列不顯示，說明、必填標記、右側動作都不見', () => {
+    expect(fields[1].querySelector('.field-header')).toBeNull();
+    expect(fields[1].querySelector('app-label')).toBeNull();
+    expect(fields[1].querySelector('[field-action]')).toBeNull();
+    expect(fields[1].querySelector('.control')).not.toBeNull();
+  });
+
+  it('強調：標題 700、標題列下方 1px 的線', () => {
+    const header = getComputedStyle(fields[2].querySelector('.field-header') as HTMLElement);
+    expect(header.borderBottomWidth).toBe('1px');
+    expect(header.borderBottomStyle).toBe('solid');
+    expect(getComputedStyle(fields[2].querySelector('.field-label') as HTMLElement).fontWeight).toBe('700');
+    const normalColor = getComputedStyle(fields[0].querySelector('.field-label') as HTMLElement).color;
+    expect(getComputedStyle(fields[2].querySelector('.field-label') as HTMLElement).color).not.toBe(normalColor);
+  });
+
+  it('寬度不夠 → 右側動作換到下一行，仍然靠右', () => {
+    const header = fields[3].querySelector('.field-header')!.getBoundingClientRect();
+    const label = fields[3].querySelector('.field-label')!.getBoundingClientRect();
+    const action = fields[3].querySelector('.field-action')!.getBoundingClientRect();
+    expect(action.top).toBeGreaterThanOrEqual(label.bottom);
+    expect(action.right).toBeCloseTo(header.right, 0);
+  });
+});

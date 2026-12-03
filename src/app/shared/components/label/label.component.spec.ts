@@ -107,3 +107,149 @@ describe('LabelComponent — 類別標示 variant（Purple / GreenOutline）', (
     }
   });
 });
+
+/**
+ * 本體規格 label.ts 的「部位」「狀態」「無障礙」「不要這樣做」寫明的畫面與報讀。
+ */
+describe('LabelComponent — 規格寫明的部位、狀態與報讀', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [LabelComponent] }).compileComponents();
+  });
+
+  afterEach(() => document.body.querySelectorAll('.label-test-host').forEach((el) => el.remove()));
+
+  function render(inputs: Record<string, unknown> = {}, width?: number) {
+    const f = TestBed.createComponent(LabelComponent);
+    for (const [key, value] of Object.entries(inputs)) f.componentRef.setInput(key, value);
+    const wrap = document.createElement('div');
+    wrap.className = 'label-test-host';
+    if (width) wrap.style.width = `${width}px`;
+    wrap.appendChild(f.nativeElement);
+    document.body.appendChild(wrap);
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    return { host, box: host.querySelector('.label') as HTMLElement };
+  }
+
+  /** 圖示裡每個圖形實際畫出來的顏色（stroke、fill 去掉 none） */
+  const paintedColors = (icon: Element) =>
+    (Array.from(icon.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')) as SVGElement[]).flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.stroke, s.fill].filter((c) => c && c !== 'none');
+    });
+
+  const LONG = '這是一段比外層還要寬很多的標籤文字，用來看換行與截斷';
+
+  it('外框圓角 4px；內距 L > M > S > XS = XXS；XXS 的字 12px、500', () => {
+    const pad = (size: string) => {
+      const s = getComputedStyle(render({ size }).box);
+      return parseFloat(s.paddingTop) + parseFloat(s.paddingLeft);
+    };
+    expect(getComputedStyle(render().box).borderTopLeftRadius).toBe('4px');
+    expect(pad('L')).toBeGreaterThan(pad('M'));
+    expect(pad('M')).toBeGreaterThan(pad('S'));
+    expect(pad('S')).toBeGreaterThan(pad('XS'));
+    expect(pad('XS')).toBe(pad('XXS'));
+    const text = getComputedStyle(render({ size: 'XXS' }).box.querySelector('.label__text') as HTMLElement);
+    expect(text.fontSize).toBe('12px');
+    expect(text.fontWeight).toBe('500');
+  });
+
+  it('預設文字是「Label」', () => {
+    expect(render().box.querySelector('.label__text')!.textContent!.trim()).toBe('Label');
+  });
+
+  it('左側圖示：showLeftIcon 畫內建打勾，16px', () => {
+    const icons = render({ showLeftIcon: true }).box.querySelectorAll('.label__icon');
+    expect(icons.length).toBe(1);
+    expect(icons[0].querySelector('app-icon')).toBeNull();
+    const svg = icons[0].querySelector('svg')!;
+    expect(svg.querySelectorAll('path').length).toBeGreaterThan(0);
+    expect(svg.getBoundingClientRect().width).toBe(16);
+  });
+
+  it('左側圖示：只給 leftIconName 就畫那個圖示（圖形不是空的），16px', () => {
+    const icons = render({ leftIconName: 'Close' }).box.querySelectorAll('.label__icon');
+    expect(icons.length).toBe(1);
+    const appIcon = icons[0].querySelector('app-icon') as HTMLElement;
+    expect(appIcon).not.toBeNull();
+    expect(appIcon.querySelector('svg')!.childElementCount).toBeGreaterThan(0);
+    expect(appIcon.getBoundingClientRect().width).toBe(16);
+  });
+
+  it('showLeftIcon 與 leftIconName 同時設 → 只畫 leftIconName 的圖示，不畫內建打勾', () => {
+    const icons = render({ showLeftIcon: true, leftIconName: 'Close' }).box.querySelectorAll('.label__icon');
+    expect(icons.length).toBe(1);
+    expect(icons[0].querySelector('app-icon')).not.toBeNull();
+    expect(icons[0].querySelector(':scope > svg')).toBeNull();
+  });
+
+  it('左右圖示畫出來的顏色等於文字色（內建打勾、leftIconName、三個點）', () => {
+    for (const color of ['Red', 'SoftBlue', 'GreenOutline']) {
+      for (const inputs of [{ showLeftIcon: true, showRightIcon: true }, { leftIconName: 'Close' }]) {
+        const { box } = render({ color, ...inputs });
+        const textColor = getComputedStyle(box.querySelector('.label__text') as HTMLElement).color;
+        box.querySelectorAll('.label__icon').forEach((icon) => {
+          const painted = paintedColors(icon);
+          expect(painted.length).withContext(`${color} 沒畫出任何圖形`).toBeGreaterThan(0);
+          expect(new Set(painted)).withContext(`${color} ${JSON.stringify(inputs)}`).toEqual(new Set([textColor]));
+        });
+      }
+    }
+  });
+
+  it('編號：16px 的小圓，裡面固定是「01」；白底上是深灰圓白字，跟底色混色', () => {
+    const badge = render({ showNumberedList: true, text: '第三項', color: 'White' }).box.querySelector('.label__number-badge') as HTMLElement;
+    expect(badge.textContent!.trim()).toBe('01');
+    expect(badge.getBoundingClientRect().width).toBe(16);
+    const s = getComputedStyle(badge);
+    expect(s.backgroundColor).toBe('rgb(104, 104, 104)');
+    expect(s.color).toBe('rgb(255, 255, 255)');
+    expect(s.mixBlendMode).toBe('multiply');
+  });
+
+  it('右側圖示是三個點', () => {
+    expect(render({ showRightIcon: true }).box.querySelectorAll('.label__icon circle').length).toBe(3);
+  });
+
+  it('單行（預設）：不換行、不縮小，比外層寬也照樣撐寬', () => {
+    const { box } = render({ text: LONG }, 100);
+    expect(box.getBoundingClientRect().width).toBeGreaterThan(100);
+    expect(box.getBoundingClientRect().height).toBeLessThan(40);
+  });
+
+  it('換行：最寬到外層的寬，放不下換行', () => {
+    const { box } = render({ text: LONG, wrap: true }, 100);
+    expect(box.getBoundingClientRect().width).toBeLessThanOrEqual(100);
+    expect(box.getBoundingClientRect().height).toBeGreaterThan(40);
+  });
+
+  it('截斷：最寬到外層的寬，多的字變「…」，文字內容仍是全文', () => {
+    const { box } = render({ text: LONG, truncate: true }, 100);
+    const text = box.querySelector('.label__text') as HTMLElement;
+    expect(box.getBoundingClientRect().width).toBeLessThanOrEqual(100);
+    expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+    expect(text.textContent!.trim()).toBe(LONG);
+  });
+
+  it('沒有 role 與 aria-* 屬性；只有 leftIconName 的圖示 aria-hidden', () => {
+    const { host } = render({ leftIconName: 'Close', showNumberedList: true, showRightIcon: true });
+    const all = [host, ...Array.from(host.querySelectorAll('*'))];
+    const owners = all.filter((el) => Array.from(el.attributes).some((a) => a.name === 'role' || a.name.startsWith('aria-')));
+    expect(owners.map((el) => el.tagName.toLowerCase())).toEqual(['svg']);
+    expect(owners[0].closest('app-icon')).not.toBeNull();
+    expect(owners[0].getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('內建打勾與三個點的 svg 沒有 aria-hidden，也沒有名稱（規格照這個寫）', () => {
+    const { box } = render({ showLeftIcon: true, showRightIcon: true });
+    const svgs = Array.from(box.querySelectorAll('.label__icon > svg'));
+    expect(svgs.length).toBe(2);
+    for (const svg of svgs) {
+      expect(svg.hasAttribute('aria-hidden')).toBeFalse();
+      expect(svg.hasAttribute('aria-label')).toBeFalse();
+      expect(svg.querySelector('title')).toBeNull();
+    }
+  });
+});
