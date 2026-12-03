@@ -582,7 +582,7 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(Math.round(r.box.getBoundingClientRect().top - p.bottom)).toBe(4);
   });
 
-  it('下拉清單：最多露出 5 個半，再多就捲動', () => {
+  it('下拉清單：清單最高 192px，大約露出 5 個半，再多就捲動', () => {
     const r = render({ options: MANY });
     click(r);
     finishAnimations();
@@ -612,6 +612,14 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     input.dispatchEvent(new Event('input'));
     r.f.detectChanges();
     appTick();
+    expect(options().length).toBe(0);
+    expect(panel()!.querySelector('.panel-empty')!.textContent!.trim()).toBe('無符合結果');
+  });
+
+  it('下拉清單：不可輸入模式根本沒有選項時，也顯示「無符合結果」', () => {
+    const r = render({ options: [] });
+    click(r);
+    expect(panel()).not.toBeNull();
     expect(options().length).toBe(0);
     expect(panel()!.querySelector('.panel-empty')!.textContent!.trim()).toBe('無符合結果');
   });
@@ -652,6 +660,7 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
       for (const state of ['select-wrap--open', 'select-wrap--error', 'select-wrap--disabled']) {
         expect(rule.selectorText).withContext(state).toContain(`:not(.${state})`);
       }
+      expect(rule.style.borderColor).withContext(rule.selectorText).not.toBe('');
       probe.style.borderTop = `1px solid ${rule.style.borderColor}`;
       expect(sum(css(probe).borderTopColor)).withContext(rule.selectorText).toBeLessThan(sum(css(box).borderTopColor));
     }
@@ -661,6 +670,8 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     const r = render();
     expect(css(r.box).outlineStyle).toBe('none');
     r.trigger().focus();
+    // CI 視窗沒焦點時瀏覽器不發 focus 事件，手動補發
+    r.trigger().dispatchEvent(new FocusEvent('focus'));
     r.f.detectChanges();
     expect(css(r.box).outlineStyle).toBe('solid');
     expect(css(r.box).outlineWidth).toBe('2px');
@@ -697,7 +708,14 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(plainBg).toBe('rgb(255, 255, 255)');
     const r = render({ disabled: true, errorMessage: '必填' }, 'a');
     await nextFrame();
-    expect(css(r.box).backgroundColor).not.toBe(plainBg);
+    const probe = document.createElement('div');
+    probe.className = 'sel-test-host';
+    probe.style.background = 'var(--input\\/disabled, #f7f7f7)';
+    document.body.appendChild(probe);
+    const grey = css(probe).backgroundColor;
+    expect(grey).not.toBe('rgba(0, 0, 0, 0)');
+    expect(grey).not.toBe(plainBg);
+    expect(css(r.box).backgroundColor).toBe(grey);
     expect(css(r.trigger()).color).toBe(placeholderColor);
     expect(css(r.box).borderTopColor).not.toBe(RED);
     expect(document.body.querySelector('app-form-error-portal')).toBeNull();
@@ -764,6 +782,62 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(panel()).toBeNull();
     expect(r.f.componentInstance.value()).toBe('a');
     expect(document.activeElement).not.toBe(r.trigger());
+  });
+
+  it('鍵盤（可輸入模式）：打字後移到的選項清掉；直接按 Enter 或空白鍵什麼都不選、關上清單、打的字清掉；先按 ↓ 再 Enter 才選定', () => {
+    for (const k of ['Enter', ' ']) {
+      const r = render({ searchable: true }, 'a');
+      const input = r.trigger() as HTMLInputElement;
+      const type = (text: string) => {
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+        r.f.detectChanges();
+        appTick();
+      };
+      type('an');
+      expect(panel()).withContext(k).not.toBeNull();
+      expect(activeLabel()).withContext(`${k}：打字後沒有移到的選項`).toBeUndefined();
+      expect(key(r, k).defaultPrevented).withContext(`${k}：打不出來`).toBeTrue();
+      expect(r.f.componentInstance.value()).withContext(k).toBe('a');
+      expect(panel()).withContext(k).toBeNull();
+      expect(input.value).withContext(`${k}：打的字清掉，退回原本的值`).toBe('Apple');
+
+      type('an');
+      key(r, 'ArrowDown');
+      expect(activeLabel()).withContext(k).toBe('Banana');
+      key(r, 'Enter');
+      expect(r.f.componentInstance.value()).withContext(k).toBe('b');
+      r.f.destroy();
+    }
+  });
+
+  it('鍵盤沒辦法清除選值：清除鈕不在 Tab 順序裡，Delete、Backspace 也清不掉', () => {
+    const r = render({ clearable: true }, 'a');
+    expect((r.host.querySelector('.select-clear') as HTMLButtonElement).tabIndex).toBe(-1);
+    key(r, 'Delete');
+    key(r, 'Backspace');
+    expect(r.f.componentInstance.value()).toBe('a');
+    r.f.destroy();
+
+    const s = render({ clearable: true, searchable: true }, 'a');
+    const input = s.trigger() as HTMLInputElement;
+    key(s, 'Backspace');
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    s.f.detectChanges();
+    appTick();
+    key(s, 'Delete');
+    key(s, 'Escape');
+    expect(s.f.componentInstance.value()).withContext('可輸入模式把字刪光再離開').toBe('a');
+    expect(input.value).toBe('Apple');
+  });
+
+  it('可輸入模式的輸入框沒有標籤，只有 placeholder（預設「請選擇」）', () => {
+    const input = render({ searchable: true }).trigger() as HTMLInputElement;
+    expect(input.placeholder).toBe('請選擇');
+    expect(input.hasAttribute('aria-label')).toBeFalse();
+    expect(input.hasAttribute('aria-labelledby')).toBeFalse();
+    expect(input.labels?.length ?? 0).toBe(0);
   });
 
   it('停用時 Tab 跳過它', () => {
