@@ -66,7 +66,7 @@ interface ToastAction {
 }`,
     },
     {
-      label: '配合 @if 控制顯示（M，預設）',
+      label: '配合 @if 控制顯示（S，預設）',
       code: `@if (showToast) {
   <app-process-toast
     type="success"
@@ -77,12 +77,12 @@ interface ToastAction {
 }`,
     },
     {
-      label: 'S 小尺寸（輕量通知）',
+      label: 'M 大尺寸',
       code: `@if (showToast) {
   <app-process-toast
     type="success"
     message="已儲存"
-    size="S"
+    size="M"
     [duration]="2000"
     (dismissed)="showToast = false"
   ></app-process-toast>
