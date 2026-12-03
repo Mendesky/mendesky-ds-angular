@@ -3166,6 +3166,12 @@ describe('ActionMenuComponent — 規格寫明的部位與可行／不可行', (
     expect(rect(menu()).width).toBeGreaterThanOrEqual(200);
   });
 
+  it('外框：半透明白底加模糊，數值照視覺規格表（白 45%、blur 15px）', async () => {
+    await render();
+    expect(getComputedStyle(menu()).backgroundColor).toBe('rgba(255, 255, 255, 0.45)');
+    expect(getComputedStyle(menu()).backdropFilter).toBe('blur(15px)');
+  });
+
   it('外框：貼在錨點下方 6px；align 左緣對齊（預設）、右緣對齊、置中', async () => {
     for (const [align, check] of [
       ['left', (m: DOMRect, a: DOMRect) => m.left - a.left],
