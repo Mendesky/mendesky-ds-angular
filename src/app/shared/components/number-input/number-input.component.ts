@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, NgZone, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
@@ -44,6 +44,9 @@ export class NumberInputComponent implements OnChanges, OnDestroy {
   private pendingValue: number | null = null;
   private isDirty = false;
   private baselineValue: number | null = null;
+  private zone = inject(NgZone);
+  /** 千分位格式器：重複使用，小數位數改了才重建（每打一個字都 new 一個很耗時） */
+  private formatter: { decimalPlaces: number; fmt: Intl.NumberFormat } | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['initialValue']) {
@@ -127,10 +130,24 @@ export class NumberInputComponent implements OnChanges, OnDestroy {
   // ── 格式化 ──────────────────────────────────────────
 
   private format(n: number): string {
-    return new Intl.NumberFormat('en-US', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: this.decimalPlaces,
-    }).format(n);
+    if (this.formatter?.decimalPlaces !== this.decimalPlaces) {
+      this.formatter = {
+        decimalPlaces: this.decimalPlaces,
+        fmt: new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: this.decimalPlaces,
+        }),
+      };
+    }
+    return this.formatter.fmt.format(n);
+  }
+
+  /**
+   * 等這次變更檢查把畫面更新完，再改輸入框的值和游標。
+   * 排在 zone 外：callback 只動輸入框本身、不改 Angular 的狀態，到時不需要再跑一次整個 app 的變更檢查。
+   */
+  private afterRender(fn: () => void): void {
+    this.zone.runOutsideAngular(() => setTimeout(fn));
   }
 
   private clamp(n: number): number {
@@ -172,7 +189,7 @@ export class NumberInputComponent implements OnChanges, OnDestroy {
       this.numericValue = null;
       this.valueChange.emit(null);
       this.isDirty = true;
-      setTimeout(() => { el.value = ''; el.setSelectionRange(0, 0); });
+      this.afterRender(() => { el.value = ''; el.setSelectionRange(0, 0); });
       return;
     }
 
@@ -192,7 +209,7 @@ export class NumberInputComponent implements OnChanges, OnDestroy {
     this.valueChange.emit(num);
 
     // 等 Angular change detection 更新 DOM 後再還原游標
-    setTimeout(() => {
+    this.afterRender(() => {
       el.value = formatted;
       el.setSelectionRange(newCursor, newCursor);
     });
