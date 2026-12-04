@@ -174,6 +174,13 @@
   color: inherit;
 }
 
+/* filled primary 是深藍底：雙行模式的標題和說明平常、按下也跟滑過一樣用按鈕的白字。
+   用上面預設的深色標題、灰色說明，在深藍底上不到 4.5:1。停用照舊（灰底，標題深色）。 */
+.btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
+.btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc {
+  color: inherit;
+}
+
 /* ── Loading state ── */
 .btn--loading {
   cursor: wait;

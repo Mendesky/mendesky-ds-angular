@@ -51,7 +51,7 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
   @Input() description = '';
 
   /**
-   * 鍵盤快速鍵提示文字（e.g. "⌘N"、"Ctrl+Shift+P"），顯示在按鈕右側，每個鍵一個框（拆法見 splitShortcut）。
+   * 鍵盤快速鍵提示文字（e.g. "⌘K"、"Ctrl+Shift+P"），顯示在按鈕右側，每個鍵一個框（拆法見 splitShortcut）。
    * 框只給眼睛看；報讀軟體念的是原字串。XXS 放不下框，直接顯示原字串。
    * 只顯示提示，不負責綁定快速鍵行為。不傳或傳空字串就不顯示。
    */

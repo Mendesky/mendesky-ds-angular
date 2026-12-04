@@ -61,7 +61,7 @@ class ShortcutHostComponent {
   color: ButtonColor = 'primary';
   size: ButtonSize = 'M';
   text = '新增';
-  shortcut = '⌘N';
+  shortcut = '⌘K';
   loading = false;
   disabled = false;
   description = '';
@@ -99,7 +99,7 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
     });
 
     it('拆鍵規則 2：沒有「+」時 ⌘ ⇧ ⌥ ⌃ 各自一框，其餘合成一框（⌘⇧P → ⌘、⇧、P）', () => {
-      expect(splitShortcut('⌘N')).toEqual(['⌘', 'N']);
+      expect(splitShortcut('⌘K')).toEqual(['⌘', 'K']);
       expect(splitShortcut('⌘⇧P')).toEqual(['⌘', '⇧', 'P']);
       expect(splitShortcut('⌥⌃Enter')).toEqual(['⌥', '⌃', 'Enter']);
       render({ shortcut: '⌘⇧P' });
@@ -116,12 +116,12 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
   });
 
   describe('報讀', () => {
-    it('按鈕名稱跟改之前一樣：框是 aria-hidden，念的是原字串（「新增⌘N」）', () => {
-      for (const shortcut of ['⌘N', '⌘⇧P', 'Ctrl+Shift+P']) {
+    it('按鈕名稱跟改之前一樣：框是 aria-hidden，念的是原字串（「新增⌘K」）', () => {
+      for (const shortcut of ['⌘K', '⌘⇧P', 'Ctrl+Shift+P']) {
         render({ shortcut });
         expect(btn().querySelector('.btn__keys')!.getAttribute('aria-hidden')).withContext(shortcut).toBe('true');
         expect(hintText()!.textContent).withContext(shortcut).toBe(shortcut);
-        // 改之前：<span class="btn__text">新增</span><span class="btn__shortcut">⌘N</span>，念「新增⌘N」
+        // 改之前：<span class="btn__text">新增</span><span class="btn__shortcut">⌘K</span>，念「新增⌘K」
         expect(readableText(btn())).withContext(shortcut).toBe(`新增${shortcut}`);
       }
     });
@@ -175,6 +175,34 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
         expect(s.borderTopStyle).toBe('solid');
       }
     });
+
+    it('對比 5（雙行模式平常）：標題、說明都是按鈕的白字，各自對比 ≥ 4.5（滑過、按下在 check-button-colors 量）', () => {
+      render({ description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px' });
+      const s = getComputedStyle(btn());
+      expect(s.backgroundColor).toBe('rgb(26, 100, 137)');
+      for (const sel of ['.btn__text', '.btn__desc']) {
+        const el = btn().querySelector<HTMLElement>(sel)!;
+        expect(el).withContext(sel).not.toBeNull();
+        const c = getComputedStyle(el).color;
+        expect(c).withContext(sel).toBe('rgb(255, 255, 255)');
+        expect(contrast(c, s.backgroundColor)).withContext(sel).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it('雙行模式停用：照舊灰底，標題深色、說明灰色（這次不改停用）', () => {
+      render({ description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px', disabled: true });
+      expect(getComputedStyle(btn()).backgroundColor).toBe('rgb(231, 231, 231)');
+      expect(getComputedStyle(btn().querySelector('.btn__text')!).color).toBe('rgb(28, 28, 46)');
+      expect(getComputedStyle(btn().querySelector('.btn__desc')!).color).toBe('rgb(147, 147, 147)');
+    });
+
+    it('其他外觀的雙行模式平常狀態沒變：標題深色、說明灰色', () => {
+      for (const [variant, color] of [['tonal', 'primary'], ['ghost', 'primary'], ['filled', 'success']] as Array<[ButtonVariant, ButtonColor]>) {
+        render({ variant, color, description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px' });
+        expect(getComputedStyle(btn().querySelector('.btn__text')!).color).withContext(`${variant} ${color} 標題`).toBe('rgb(28, 28, 46)');
+        expect(getComputedStyle(btn().querySelector('.btn__desc')!).color).withContext(`${variant} ${color} 說明`).toBe('rgb(147, 147, 147)');
+      }
+    });
   });
 
   it('其他外觀平常狀態沒變（底色、文字色跟改之前一樣）', () => {
@@ -202,7 +230,7 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
 
   describe('尺寸 × 內容', () => {
     const SIZES: ButtonSize[] = ['XXS', 'XS', 'S', 'M', 'L'];
-    const CONTENTS: Array<[string, number]> = [['⌘N', 2], ['⌘⇧P', 3], ['Ctrl+Shift+P', 3]];
+    const CONTENTS: Array<[string, number]> = [['⌘K', 2], ['⌘⇧P', 3], ['Ctrl+Shift+P', 3]];
 
     /** 框的上下都在按鈕內容區裡（扣掉上下內距），容差 0.5px */
     function expectInsideContentBox(label: string): void {

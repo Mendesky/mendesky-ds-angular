@@ -201,7 +201,7 @@ export const ShortcutKeys: Story = {
   render: () => ({
     template: `
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <app-button data-case="mac-2" variant="filled" color="primary" size="M" text="新增" shortcut="⌘N"></app-button>
+        <app-button data-case="mac-2" variant="filled" color="primary" size="M" text="新增" shortcut="⌘K"></app-button>
         <app-button data-case="mac-3" variant="filled" color="primary" size="M" text="開啟指令" shortcut="⌘⇧P"></app-button>
         <app-button data-case="plus-3" variant="filled" color="primary" size="M" text="開啟指令" shortcut="Ctrl+Shift+P"></app-button>
       </div>
@@ -225,8 +225,8 @@ export const ShortcutAppearances: Story = {
     template: `
       <div style="display:grid;grid-template-columns:repeat(2,max-content);gap:12px 24px;align-items:center;">
         @for (r of rows; track $index) {
-          <app-button [attr.data-case]="r[0] + '-' + r[1]" [variant]="$any(r[0])" [color]="$any(r[1])" size="M" text="新增" shortcut="⌘N"></app-button>
-          <app-button [attr.data-case]="r[0] + '-' + r[1] + '-disabled'" [variant]="$any(r[0])" [color]="$any(r[1])" size="M" text="新增" shortcut="⌘N" [disabled]="true"></app-button>
+          <app-button [attr.data-case]="r[0] + '-' + r[1]" [variant]="$any(r[0])" [color]="$any(r[1])" size="M" text="新增" shortcut="⌘K"></app-button>
+          <app-button [attr.data-case]="r[0] + '-' + r[1] + '-disabled'" [variant]="$any(r[0])" [color]="$any(r[1])" size="M" text="新增" shortcut="⌘K" [disabled]="true"></app-button>
         }
       </div>
     `,
@@ -242,7 +242,7 @@ export const ShortcutSizes: Story = {
       <div style="display:grid;grid-template-columns:repeat(5,max-content);gap:12px 16px;align-items:center;">
         @for (s of sizes; track s) {
           <app-button [attr.data-case]="s + '-none'" variant="filled" color="primary" [size]="$any(s)" text="新增"></app-button>
-          <app-button [attr.data-case]="s + '-mac-2'" variant="filled" color="primary" [size]="$any(s)" text="新增" shortcut="⌘N"></app-button>
+          <app-button [attr.data-case]="s + '-mac-2'" variant="filled" color="primary" [size]="$any(s)" text="新增" shortcut="⌘K"></app-button>
           <app-button [attr.data-case]="s + '-mac-3'" variant="filled" color="primary" [size]="$any(s)" text="新增" shortcut="⌘⇧P"></app-button>
           <app-button [attr.data-case]="s + '-plus-3'" variant="filled" color="primary" [size]="$any(s)" text="新增" shortcut="Ctrl+Shift+P"></app-button>
           <div style="width:160px;">
@@ -261,6 +261,10 @@ export const ShortcutWithDescription: Story = {
     template: `
       <div style="width:240px;">
         <app-button data-case="desc" variant="ghost" color="primary" size="M" [fullWidth]="true"
+          text="匯入資料" description="從試算表匯入，覆蓋目前的內容" shortcut="⌘⇧I"></app-button>
+      </div>
+      <div style="width:240px; margin-top:16px;">
+        <app-button data-case="desc-filled-primary" variant="filled" color="primary" size="M" [fullWidth]="true"
           text="匯入資料" description="從試算表匯入，覆蓋目前的內容" shortcut="⌘⇧I"></app-button>
       </div>
     `,
