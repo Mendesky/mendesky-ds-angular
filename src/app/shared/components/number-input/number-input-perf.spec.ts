@@ -63,8 +63,11 @@ describe('NumberInputComponent — 打字效能', () => {
     const tickSpy = spyOn(appRef, 'tick').and.callThrough();
     type('');
     tickSpy.calls.reset();
+    // type('') 自己就把值清空、游標放到 0；從這裡開始只記計時器做的
+    const select = spyOn(input(), 'setSelectionRange').and.callThrough();
     await wait(20);
     expect(tickSpy).not.toHaveBeenCalled();
+    expect(select).toHaveBeenCalledWith(0, 0);
     expect(input().value).toBe('');
   });
 

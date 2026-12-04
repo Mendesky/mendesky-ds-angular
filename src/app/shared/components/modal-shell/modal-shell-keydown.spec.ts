@@ -28,6 +28,15 @@ class ShellKeydownHostComponent {
   log: string[] = [];
 }
 
+/**
+ * 把測試的畫面接到整個 app 的變更檢查（ApplicationRef）上，跟真的 app 一樣。
+ * 沒接的話，同一次按鍵派發給好幾個監聽時，監聽之間不會更新畫面：上層關掉後下層還不知道自己變成最上層，
+ * 「監聽在建立時就掛」的舊寫法也會綠，測試鎖不住監聽的順序。
+ */
+function attachToApp(fixture: ComponentFixture<unknown>): void {
+  TestBed.inject(ApplicationRef).attachView(fixture.componentRef.hostView);
+}
+
 describe('ModalShellComponent — 鍵盤監聽效能（只在打開時聽、在 zone 外）', () => {
   let fixture: ComponentFixture<ShellKeydownHostComponent>;
   let host: ShellKeydownHostComponent;
@@ -139,7 +148,7 @@ describe('ModalShellComponent — 鍵盤監聽效能（只在打開時聽、在 
     await wait(500);
   });
 
-  it('退場中又打開：按 Esc 只送出一次 escapePress（監聽沒有重複掛）', async () => {
+  it('退場中又打開：監聽重新掛上，按 Esc 送出一次 escapePress', async () => {
     await render({ lowerOpen: true });
     host.lowerOpen = false;
     await settle();
@@ -149,9 +158,18 @@ describe('ModalShellComponent — 鍵盤監聽效能（只在打開時聽、在 
     expect(host.log).toEqual(['lower']);
   });
 
+  it('兩層都開，按一次 Esc 只跑一次變更檢查（下層不是最上層，不回 zone）', async () => {
+    await render({ lowerOpen: true, upperOpen: true });
+    countTicks();
+    press('Escape');
+    expect(host.log).toEqual(['upper']);
+    expect(tickSpy.calls.count()).toBe(1);
+  });
+
   for (const upperFirst of [false, true]) {
     it(`兩層都開，按一次 Esc 只關最上層（上層${upperFirst ? '先' : '後'}建立、後打開）`, async () => {
       await render({ upperFirst, lowerOpen: true });
+      attachToApp(fixture);
       host.upperOpen = true;
       await settle();
       press('Escape');
@@ -163,6 +181,29 @@ describe('ModalShellComponent — 鍵盤監聽效能（只在打開時聽、在 
       expect(host.log).toEqual(['upper', 'lower']);
     });
   }
+
+  it('關閉當下：打開時掛上的 keydown 監聽就拿掉了（不用等到銷毀）', async () => {
+    // 只記冒泡階段的 keydown：這個元件聽冒泡階段；CDK 的輸入方式偵測一直掛在捕獲階段，不算在內
+    const capture = (opts?: boolean | EventListenerOptions) => (typeof opts === 'boolean' ? opts : !!opts?.capture);
+    const added: EventListenerOrEventListenerObject[] = [];
+    const removed: EventListenerOrEventListenerObject[] = [];
+    const origAdd = document.addEventListener.bind(document);
+    const origRemove = document.removeEventListener.bind(document);
+    spyOn(document, 'addEventListener').and.callFake(((type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) => {
+      if (type === 'keydown' && !capture(opts)) added.push(fn);
+      origAdd(type, fn, opts);
+    }) as typeof document.addEventListener);
+    spyOn(document, 'removeEventListener').and.callFake(((type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | EventListenerOptions) => {
+      if (type === 'keydown' && !capture(opts)) removed.push(fn);
+      origRemove(type, fn, opts);
+    }) as typeof document.removeEventListener);
+
+    await render({ lowerOpen: true });
+    expect(added.length).withContext('打開時有掛監聽').toBe(1);
+    host.lowerOpen = false;
+    await settle();
+    expect(removed).withContext('關閉時拿掉的是打開時掛的那一個').toEqual(added);
+  });
 
   it('銷毀後：按 Esc 沒有反應，掛上去的 keydown 監聽都拿掉了', async () => {
     // 只記冒泡階段的 keydown：外殼聽冒泡階段；CDK 的輸入方式偵測一直掛在捕獲階段，不算在內

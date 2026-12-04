@@ -61,14 +61,15 @@ export class DialogComponent implements OnChanges, OnDestroy {
   /**
    * Esc 監聽：只在打開時掛在 document 上，而且掛在 Angular 的 zone 外。
    * 不用 @HostListener('document:keydown')：那樣關著也一直掛著、又在 zone 裡，
-   * 頁面上每個對話框都讓每一次按鍵多跑一次整個 app 的變更檢查。只有按 Esc 才回到 zone。
+   * 頁面上每個對話框都讓每一次按鍵多跑一次整個 app 的變更檢查。只有打開中、最上層的對話框收到 Esc 才回到 zone；
+   * 疊在下面的對話框在 zone 外判斷完就結束，不多跑一次變更檢查。
    * 關閉（isOpen 變 false）當下就拿掉，退場動畫期間按 Esc 不會再送出 cancel。
    */
   private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    if (!this.isOpen) return;
+    if (!this.modalStack.isTopmost(this.dialogId)) return;
     this.zone.run(() => {
-      if (!this.isOpen) return;
-      if (!this.modalStack.isTopmost(this.dialogId)) return;
       event.preventDefault();
       this.onCancel();
     });
