@@ -180,7 +180,11 @@ export const LastTwoNames: Story = {
           ['王小明', '三個字'],
           ['Alex Chen', '英文名'],
           ['Alex', '一個詞的英文名'],
+          ['嘉威 Annie Chen', '中英混合'],
+          ['Annie 陳', '英文名在前'],
           ['單位 陳安安(部門)', '有括號'],
+          ['陳安安【台北】', '方頭括號'],
+          ['(外部)', '只有括號'],
           ['+3', '溢出計數'],
         ]
           .map(([name, caption]) => cell(`<app-avatar propClass="Text" [size]="44" text="${name}" textMode="lastTwo"></app-avatar>`, `${caption}：${name}`))

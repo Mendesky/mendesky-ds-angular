@@ -26,11 +26,11 @@ const TWO_CHARS_PX: Record<number, number> = { 28: 11, 36: 13, 44: 16, 56: 21, 6
 const MISSING_SRC = 'data:image/png;base64,AAAA';
 
 /** 一張真的照片（畫布畫的 PNG），不連外部網路 */
-function photoUrl(): string {
+function photoUrl(color = '#c0392b'): string {
   const c = document.createElement('canvas');
   c.width = c.height = 8;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#c0392b';
+  ctx.fillStyle = color;
   ctx.fillRect(0, 0, 8, 8);
   return c.toDataURL('image/png');
 }
@@ -154,6 +154,19 @@ describe('AvatarComponent — 取最後兩個字（textMode）與照片退回文
       expect(img()!.getAttribute('alt')).toBe('');
     });
 
+    it('照片頭像有給 text、first 模式、不可點擊：一樣念完整名字；退回文字時畫面上的第一個字不念', async () => {
+      render({ propClass: 'Thumb', src: '', textMode: 'first' });
+      expect(label()!.textContent!.trim()).withContext('前提：退回文字、顯示第一個字').toBe('王');
+      expect(root().getAttribute('role')).toBe('img');
+      expect(root().getAttribute('aria-label')).toBe('王小明');
+      expect(label()!.getAttribute('aria-hidden')).toBe('true');
+      render({ propClass: 'Thumb', src: photoUrl(), textMode: 'first' });
+      await settle();
+      expect(avatar().imgState()).withContext('前提：照片載完').toBe('loaded');
+      expect(root().getAttribute('role')).toBe('img');
+      expect(root().getAttribute('aria-label')).toBe('王小明');
+    });
+
     it('照片頭像沒給 text：照舊沒有名稱', () => {
       render({ propClass: 'Thumb', src: photoUrl(), text: '' });
       expect(root().hasAttribute('role')).toBeFalse();
@@ -186,6 +199,81 @@ describe('AvatarComponent — 取最後兩個字（textMode）與照片退回文
       expect(getComputedStyle(img()!).opacity).toBe('1');
     });
 
+    it('照片已經載完，換成另一張：重新等載入，這段期間先顯示文字、照片透明', async () => {
+      render({ propClass: 'Thumb', src: photoUrl() });
+      await settle();
+      expect(avatar().imgState()).withContext('前提：第一張載完').toBe('loaded');
+      expect(label()).toBeNull();
+      const first = img();
+      fixture.componentInstance.src = photoUrl('#2471a3');
+      fixture.detectChanges();
+      expect(avatar().imgState()).toBe('loading');
+      expect(label()!.textContent!.trim()).toBe('小明');
+      expect(img()).withContext('同一個 <img> 換網址').toBe(first);
+      expect(getComputedStyle(img()!).opacity).toBe('0');
+      await settle();
+      expect(avatar().imgState()).toBe('loaded');
+      expect(label()).toBeNull();
+      expect(getComputedStyle(img()!).opacity).toBe('1');
+    });
+
+    describe('照片解碼完才換掉文字（Safari 的 load 可能比照片畫上畫面早）', () => {
+      /** 讓 decode() 卡住，由測試決定什麼時候解完、解碼成功或失敗 */
+      function holdDecode(): Array<{ resolve: () => void; reject: () => void }> {
+        const pending: Array<{ resolve: () => void; reject: () => void }> = [];
+        spyOn(HTMLImageElement.prototype, 'decode').and.callFake(
+          () => new Promise<void>((resolve, reject) => pending.push({ resolve, reject: () => reject(new Error('decode')) })),
+        );
+        return pending;
+      }
+      /** 等 <img> 發出 load、元件開始解碼 */
+      async function untilDecoding(pending: unknown[], count = 1): Promise<void> {
+        for (let i = 0; i < 200 && pending.length < count; i++) await new Promise((r) => setTimeout(r, 10));
+        expect(pending.length).withContext('前提：load 之後開始解碼').toBe(count);
+      }
+      const tick = async () => { await new Promise((r) => setTimeout(r, 0)); fixture.detectChanges(); };
+
+      it('load 之後、解碼完之前：文字還在、照片透明；解碼完才換成照片', async () => {
+        const pending = holdDecode();
+        render({ propClass: 'Thumb', src: photoUrl() });
+        await untilDecoding(pending);
+        await tick();
+        expect(avatar().imgState()).toBe('loading');
+        expect(label()!.textContent!.trim()).toBe('小明');
+        expect(getComputedStyle(img()!).opacity).toBe('0');
+        pending[0].resolve();
+        await tick();
+        expect(avatar().imgState()).toBe('loaded');
+        expect(label()).toBeNull();
+      });
+
+      it('解碼失敗：照樣換成照片（load 已經成功，畫得出來）', async () => {
+        const pending = holdDecode();
+        render({ propClass: 'Thumb', src: photoUrl() });
+        await untilDecoding(pending);
+        pending[0].reject();
+        await tick();
+        expect(avatar().imgState()).toBe('loaded');
+        expect(label()).toBeNull();
+      });
+
+      it('解碼途中換了網址：舊的那張解完也不算載完，等新的那張', async () => {
+        const pending = holdDecode();
+        render({ propClass: 'Thumb', src: photoUrl() });
+        await untilDecoding(pending);
+        fixture.componentInstance.src = photoUrl('#2471a3');
+        fixture.detectChanges();
+        pending[0].resolve();
+        await tick();
+        expect(avatar().imgState()).toBe('loading');
+        expect(label()!.textContent!.trim()).toBe('小明');
+        await untilDecoding(pending, 2);
+        pending[1].resolve();
+        await tick();
+        expect(avatar().imgState()).toBe('loaded');
+      });
+    });
+
     it('換網址：重新等載入，這段期間先顯示文字', async () => {
       render({ propClass: 'Thumb', src: MISSING_SRC });
       await settle();
@@ -212,6 +300,20 @@ describe('AvatarComponent — 取最後兩個字（textMode）與照片退回文
         const imgBox = img()!.getBoundingClientRect();
         expect([textBox.width, textBox.height]).toEqual([size, size]);
         expect([imgBox.width, imgBox.height]).toEqual([size, size]);
+      });
+    }
+
+    for (const size of SIZES) {
+      it(`${size}：退回文字時，兩個字用 ${TWO_CHARS_PX[size]}px、一個字用一個字的字級；照片載完後拿掉兩個字的字級`, async () => {
+        render({ propClass: 'Thumb', size, src: '', text: '陳安安' });
+        expect(label()!.textContent!.trim()).withContext('前提：兩個字').toBe('安安');
+        expect(getComputedStyle(label()!).fontSize).toBe(`${TWO_CHARS_PX[size]}px`);
+        render({ propClass: 'Thumb', size, src: '', text: '陳安安', textMode: 'first' });
+        const want = ONE_CHAR_PX[size];
+        expect(getComputedStyle(label()!).fontSize).toBe(want === null ? getComputedStyle(el()).fontSize : `${want}px`);
+        render({ propClass: 'Thumb', size, src: photoUrl(), text: '陳安安' });
+        await settle();
+        expect(root().classList.contains('avatar--two-chars')).toBeFalse();
       });
     }
 

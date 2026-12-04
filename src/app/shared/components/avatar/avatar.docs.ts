@@ -24,7 +24,7 @@ export const avatarDoc: ComponentApi = {
       name: 'textMode',
       type: "'first' | 'lastTwo'",
       default: "'first'",
-      desc: "取哪幾個字。'first' 第一個字；'lastTwo' 最後兩個字：先去掉括號和括號裡的字（半形、全形都算），再去掉空白；英文名取第一個詞和最後一個詞的字首、大寫（Alex Chen → AC）",
+      desc: "取哪幾個字。'first' 第一個字；'lastTwo' 最後兩個字：先去掉括號和括號裡的字（半形、全形的 ()（）【】[]［］〔〕都算），去掉後沒剩字就改用括號裡的字（(外部) → 外部）；有英文單字時只看英文單字，取第一個和最後一個的字首、大寫，中文字不取（Alex Chen、嘉威 Annie Chen → AC，Annie 陳 → A）；沒有英文單字時去掉空白、取最後兩個字",
     },
     {
       name: 'src',
@@ -46,7 +46,7 @@ export const avatarDoc: ComponentApi = {
       name: 'ariaLabel',
       type: 'string',
       default: "''",
-      desc: '給報讀軟體的名稱；未提供時用 text。可點擊時是按鈕的名稱；不可點擊時，lastTwo 的文字頭像和有給 text 的照片頭像用它當頭像的名稱',
+      desc: '給報讀軟體的名稱；未提供時用 text。可點擊時是按鈕的名稱；不可點擊時，lastTwo 的文字頭像和有給 text 的照片頭像用它當頭像的名稱；其他不可點擊的頭像不用它，照片頭像只給 ariaLabel、沒給 text 時報讀念不到名稱',
     },
     {
       name: 'bgColor',

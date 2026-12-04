@@ -14,7 +14,7 @@
        [class.avatar-img--pending]="imgPending"
        [src]="src"
        alt=""
-       (load)="onImgLoad()"
+       (load)="onImgLoad($event)"
        (error)="onImgError()" />
 
   <!-- Icon: 圖示 -->

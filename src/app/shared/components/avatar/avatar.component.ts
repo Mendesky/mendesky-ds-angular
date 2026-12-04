@@ -40,7 +40,7 @@ export class AvatarComponent {
    */
   @Input() text: string = '';
 
-  /** 取哪幾個字：'first' 第一個字（預設）／'lastTwo' 最後兩個字（英文名取第一個和最後一個詞的字首） */
+  /** 取哪幾個字：'first' 第一個字（預設）／'lastTwo' 最後兩個字（有英文單字時取第一個和最後一個英文單字的字首），規則見 avatar-text.ts */
   @Input() textMode: AvatarTextMode = 'first';
 
   /** Icon 用：icon 名稱（對應 icon registry） */
@@ -49,7 +49,7 @@ export class AvatarComponent {
   /** 可點擊：根元素改為 <button>（鍵盤可聚焦、Enter／空白鍵觸發），並啟用 hover / active 效果。點擊綁在外層 (click) 即可 */
   @Input() clickable: boolean = false;
 
-  /** 給報讀軟體的名稱；未提供時用 text。可點擊時是按鈕的名稱；不可點擊、而且頭像念完整名字時（見 namedImage）是頭像的名稱。 */
+  /** 給報讀軟體的名稱；未提供時用 text。可點擊時是按鈕的名稱；不可點擊、而且頭像念完整名字時（見 namedImage）是頭像的名稱，其他不可點擊的頭像不用它（照片頭像沒給 text 時也一樣）。 */
   @Input() ariaLabel: string = '';
 
   /** 自訂背景色（Text / Icon 模式，以及 Thumb 改顯示文字時），有值時覆蓋 SCSS 預設色 */
@@ -112,8 +112,22 @@ export class AvatarComponent {
     return cls;
   }
 
-  onImgLoad(): void {
-    this.imgState.set('loaded');
+  /**
+   * 照片載完：等解碼完才換掉文字。Safari 的 load 事件可能比大張照片畫上畫面早，
+   * 這時就拿掉文字，圓會空白閃一下。解碼途中換了網址，就不算這張載完。
+   * 解碼失敗（瀏覽器不支援這種格式的解碼）時照樣換成照片：load 已經成功，瀏覽器畫得出來。
+   */
+  onImgLoad(event?: Event): void {
+    const img = event?.target as HTMLImageElement | null | undefined;
+    if (!img || typeof img.decode !== 'function') {
+      this.imgState.set('loaded');
+      return;
+    }
+    const src = this._src;
+    const done = () => {
+      if (this._src === src) this.imgState.set('loaded');
+    };
+    img.decode().then(done, done);
   }
 
   onImgError(): void {
