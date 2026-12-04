@@ -169,9 +169,10 @@
   text-align: left;
 }
 
-/* 按下不含停用但可點（aria-disabled）：用鍵盤按住時，標題不能變成停用的灰字 */
-.btn--has-desc:hover .btn__text,
-.btn--has-desc:hover .btn__desc,
+/* 滑過、按下（含鍵盤按住）時，標題和說明換回按鈕的文字色。
+   停用、停用但可點（aria-disabled）不換：按鈕的文字色是停用的灰字，換過去標題就變灰了。 */
+.btn--has-desc:not(:disabled):not([aria-disabled="true"]):hover .btn__text,
+.btn--has-desc:not(:disabled):not([aria-disabled="true"]):hover .btn__desc,
 .btn--has-desc:not(:disabled):not([aria-disabled="true"]):active .btn__text,
 .btn--has-desc:not(:disabled):not([aria-disabled="true"]):active .btn__desc {
   color: inherit;

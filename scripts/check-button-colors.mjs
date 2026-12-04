@@ -22,7 +22,7 @@
 //     字色：平常是深色標題 #1c1c2e、灰色說明 #939393（filled primary 例外，用按鈕的白字）；滑過、兩種按下，標題和說明都等於按鈕文字色。
 //     鍵盤按下的標題、說明跟滑鼠按下一樣（鍵盤按下時滑鼠不在按鈕上，只靠按下的規則）。
 //     對比：filled primary 每種狀態、次要按鈕換深藍的狀態，標題和說明各自 ≥ 4.5。其他照印、低於 4.5 記下來。
-//   雙行模式停用但可點：用鍵盤按住時，標題和說明跟平常一樣，不換成停用的灰字。
+//   雙行模式停用但可點：滑過、按下（滑鼠、鍵盤）時，標題和說明都跟平常一樣，不換成停用的灰字。
 //   圖示和自己放的內容：次要按鈕換深藍的狀態，圖示、內容都是白色，對比 ≥ 4.5。
 //   新增入口（icon-btn--primary-filled 範例的 app-icon-btn PrimaryFilled 和全域 .app-action-cta-btn）：
 //     平常、鍵盤焦點、滑過、按下的底色等於 filled primary，不用透明度淡化，白色圖示對比 ≥ 4.5；停用是 #1a6489 淡到 40%。
@@ -115,11 +115,11 @@ const CTA = { 'primary-filled': 'app-icon-btn PrimaryFilled', cta: '.app-action-
 const CTA_STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', active: '按下' };
 /**
  * 應該量到的格數：13 種外觀 × 平常、焦點、滑過、按下、停用、強制色彩平常、強制色彩停用 = 91，
- * 加雙行模式 13 種外觀 × 4 種狀態 = 143，加雙行停用但可點的鍵盤按下 = 144，
- * 加新增入口 2 種 × 平常、焦點、滑過、按下、停用 = 154，
- * 加圖示和內容：次要按鈕換深藍的 8 個狀態（CHANGED）× 圖示、內容 = 170；寫死，少量了會失敗
+ * 加雙行模式 13 種外觀 × 4 種狀態 = 143，加雙行停用但可點的滑過、按下（滑鼠）、按下（鍵盤）= 146，
+ * 加新增入口 2 種 × 平常、焦點、滑過、按下、停用 = 156，
+ * 加圖示和內容：次要按鈕換深藍的 8 個狀態（CHANGED）× 圖示、內容 = 172；寫死，少量了會失敗
  */
-export const EXPECTED_CELLS = 170;
+export const EXPECTED_CELLS = 172;
 
 // ── 顏色 ──
 function parse(css) {
@@ -326,23 +326,32 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
     }
     }
 
-    // ── 雙行模式停用但可點：鍵盤按住時，標題、說明不換成停用的灰字 ──
+    // ── 雙行模式停用但可點：滑過、按下（滑鼠、鍵盤）時，標題、說明都不換成停用的灰字 ──
     const ap = await open('button--shortcut-with-description');
     try {
-      cells++;
       const sel = 'app-button[data-case="desc-aria-disabled"]';
-      const label = '雙行停用但可點・按下（鍵盤）';
-      const before = await read(ap, sel);
-      await ap.locator(`${sel} button.btn`).focus();
+      const btn = ap.locator(`${sel} button.btn`);
+      const got = {};
+      got.normal = await read(ap, sel);
+      await btn.hover();
+      got.hover = await read(ap, sel);
+      await ap.mouse.down();
+      got.active = await read(ap, sel);
+      await ap.mouse.up();
+      await ap.mouse.move(0, 0);
+      await btn.focus();
       await ap.keyboard.down('Space');
-      const r = await read(ap, sel);
+      got.keyActive = await read(ap, sel);
       await ap.keyboard.up('Space');
-      if (!r.title || !r.desc) failures.push(`${label}：找不到標題或說明`);
-      else {
-        const got = `${hex(parse(r.title))}／${hex(parse(r.desc))}`;
-        const was = `${hex(parse(before.title))}／${hex(parse(before.desc))}`;
-        if (got !== was || was !== DESC_NORMAL.join('／')) failures.push(`${label}：標題／說明 ${got}，應該跟平常一樣是 ${DESC_NORMAL.join('／')}（平常量到 ${was}）`);
-        rows.push({ label: `${label}・標題／說明`, bg: own(r.layers[0]), text: got, textContrast: null, keyContrast: null });
+      const pair = (r) => (r.title && r.desc ? `${hex(parse(r.title))}／${hex(parse(r.desc))}` : null);
+      const was = pair(got.normal);
+      for (const state of ['hover', 'active', 'keyActive']) {
+        cells++;
+        const label = `雙行停用但可點・${DESC_STATES[state]}`;
+        const now = pair(got[state]);
+        if (!now || !was) { failures.push(`${label}：找不到標題或說明`); continue; }
+        if (now !== was || was !== DESC_NORMAL.join('／')) failures.push(`${label}：標題／說明 ${now}，應該跟平常一樣是 ${DESC_NORMAL.join('／')}（平常量到 ${was}）`);
+        rows.push({ label: `${label}・標題／說明`, bg: own(got[state].layers[0]), text: now, textContrast: null, keyContrast: null });
       }
     } catch (e) {
       failures.push(`雙行停用但可點：量的時候出錯（${String(e.message ?? e).split('\n')[0]}）`);

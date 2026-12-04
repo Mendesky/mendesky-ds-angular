@@ -262,7 +262,7 @@ const DARK_BLUE_APPEARANCES: Array<[string, string]> = [
 
 /**
  * 雙行模式：快速鍵提示排在說明下面一行，框不被壓扁。13 種外觀各一顆：滑過、按下時標題和說明換回按鈕的文字色，每種外觀都套到。
- * 最後一顆是停用但可點：用鍵盤按住時，標題和說明不換色。
+ * 最後一顆是停用但可點：滑過、按下（含鍵盤按住）時，標題和說明都不換色。
  */
 export const ShortcutWithDescription: Story = {
   render: () => ({
