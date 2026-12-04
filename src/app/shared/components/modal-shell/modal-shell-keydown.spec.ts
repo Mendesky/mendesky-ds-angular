@@ -1,0 +1,190 @@
+import { ApplicationRef, Component, NgZone } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ModalShellComponent } from './modal-shell.component';
+
+/**
+ * 鍵盤監聽效能（2026-12-04）：app-modal-shell 只在打開時聽 document 的 keydown，聽在 Angular 的 zone 外，
+ * 只有按 Esc 才回到 zone。關著的外殼、或打開時按一般的鍵，都不能讓整個 app 跑變更檢查（ApplicationRef.tick）。
+ */
+
+/** 兩層外殼。upperFirst=true 時，上層在範本裡寫在前面（先建立），但較晚打開 */
+@Component({
+  standalone: true,
+  imports: [ModalShellComponent],
+  template: `
+    @if (upperFirst) {
+      <app-modal-shell class="upper" [isOpen]="upperOpen" ariaLabel="上層" (escapePress)="upperOpen = false; log.push('upper')"><p>上層</p></app-modal-shell>
+      <app-modal-shell class="lower" [isOpen]="lowerOpen" ariaLabel="下層" (escapePress)="lowerOpen = false; log.push('lower')"><p>下層</p></app-modal-shell>
+    } @else {
+      <app-modal-shell class="lower" [isOpen]="lowerOpen" ariaLabel="下層" (escapePress)="lowerOpen = false; log.push('lower')"><p>下層</p></app-modal-shell>
+      <app-modal-shell class="upper" [isOpen]="upperOpen" ariaLabel="上層" (escapePress)="upperOpen = false; log.push('upper')"><p>上層</p></app-modal-shell>
+    }
+  `,
+})
+class ShellKeydownHostComponent {
+  upperFirst = false;
+  lowerOpen = false;
+  upperOpen = false;
+  log: string[] = [];
+}
+
+describe('ModalShellComponent — 鍵盤監聽效能（只在打開時聽、在 zone 外）', () => {
+  let fixture: ComponentFixture<ShellKeydownHostComponent>;
+  let host: ShellKeydownHostComponent;
+  let appRef: ApplicationRef;
+  let tickSpy: jasmine.Spy;
+
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const press = (key: string): KeyboardEvent => {
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    document.dispatchEvent(e);
+    return e;
+  };
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    appRef.tick();
+    await wait(0);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function render(patch: Partial<ShellKeydownHostComponent> = {}): Promise<void> {
+    fixture = TestBed.createComponent(ShellKeydownHostComponent);
+    host = fixture.componentInstance;
+    Object.assign(host, patch);
+    document.body.appendChild(fixture.nativeElement);
+    await settle();
+  }
+
+  function countTicks(): void {
+    tickSpy.calls.reset();
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [ShellKeydownHostComponent] }).compileComponents();
+    appRef = TestBed.inject(ApplicationRef);
+    tickSpy = spyOn(appRef, 'tick').and.callThrough();
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    (fixture?.nativeElement as HTMLElement | undefined)?.remove();
+  });
+
+  it('量法對照：在 Angular 的 zone 裡掛 document keydown，按 a 會觸發變更檢查（證明這個量法量得到）', async () => {
+    await render();
+    const zone = TestBed.inject(NgZone);
+    const noop = (): void => undefined;
+    zone.run(() => document.addEventListener('keydown', noop));
+    try {
+      countTicks();
+      press('a');
+      expect(tickSpy).toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', noop);
+    }
+  });
+
+  it('關著：在 document 按 a 不觸發變更檢查', async () => {
+    await render();
+    countTicks();
+    press('a');
+    press('Enter');
+    expect(tickSpy).not.toHaveBeenCalled();
+  });
+
+  it('打開過又關掉：按 a、按 Esc 都不觸發變更檢查（關閉時監聽已經拿掉）', async () => {
+    await render({ lowerOpen: true });
+    host.lowerOpen = false;
+    await settle();
+    await wait(500);
+    countTicks();
+    press('a');
+    press('Escape');
+    expect(tickSpy).not.toHaveBeenCalled();
+    expect(host.log).toEqual([]);
+  });
+
+  it('打開：按 a 也不觸發變更檢查（監聽在 zone 外，不是 Esc 不回 zone）', async () => {
+    await render({ lowerOpen: true });
+    countTicks();
+    press('a');
+    expect(tickSpy).not.toHaveBeenCalled();
+  });
+
+  it('打開時按 Esc：送出 escapePress 一次、擋掉瀏覽器預設行為，並回到 zone 跑變更檢查', async () => {
+    await render({ lowerOpen: true });
+    countTicks();
+    const e = press('Escape');
+    expect(host.log).toEqual(['lower']);
+    expect(e.defaultPrevented).toBeTrue();
+    expect(tickSpy).toHaveBeenCalled();
+  });
+
+  it('關著時按 Esc：沒有反應', async () => {
+    await render();
+    const e = press('Escape');
+    expect(host.log).toEqual([]);
+    expect(e.defaultPrevented).toBeFalse();
+  });
+
+  it('退場動畫中（關閉後 450ms 內）按 Esc：不會再送出 escapePress', async () => {
+    await render({ lowerOpen: true });
+    host.lowerOpen = false;
+    await settle();
+    expect(document.querySelector('app-modal-shell.lower .modal-card')).withContext('前提：還在退場動畫中').not.toBeNull();
+    press('Escape');
+    expect(host.log).toEqual([]);
+    await wait(500);
+  });
+
+  it('退場中又打開：按 Esc 只送出一次 escapePress（監聽沒有重複掛）', async () => {
+    await render({ lowerOpen: true });
+    host.lowerOpen = false;
+    await settle();
+    host.lowerOpen = true;
+    await settle();
+    press('Escape');
+    expect(host.log).toEqual(['lower']);
+  });
+
+  for (const upperFirst of [false, true]) {
+    it(`兩層都開，按一次 Esc 只關最上層（上層${upperFirst ? '先' : '後'}建立、後打開）`, async () => {
+      await render({ upperFirst, lowerOpen: true });
+      host.upperOpen = true;
+      await settle();
+      press('Escape');
+      await settle();
+      expect(host.log).toEqual(['upper']);
+      expect(host.lowerOpen).toBeTrue();
+      press('Escape');
+      await settle();
+      expect(host.log).toEqual(['upper', 'lower']);
+    });
+  }
+
+  it('銷毀後：按 Esc 沒有反應，掛上去的 keydown 監聽都拿掉了', async () => {
+    // 只記冒泡階段的 keydown：外殼聽冒泡階段；CDK 的輸入方式偵測一直掛在捕獲階段，不算在內
+    const capture = (opts?: boolean | EventListenerOptions) => (typeof opts === 'boolean' ? opts : !!opts?.capture);
+    const added: EventListenerOrEventListenerObject[] = [];
+    const removed: EventListenerOrEventListenerObject[] = [];
+    const origAdd = document.addEventListener.bind(document);
+    const origRemove = document.removeEventListener.bind(document);
+    spyOn(document, 'addEventListener').and.callFake(((type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) => {
+      if (type === 'keydown' && !capture(opts)) added.push(fn);
+      origAdd(type, fn, opts);
+    }) as typeof document.addEventListener);
+    spyOn(document, 'removeEventListener').and.callFake(((type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | EventListenerOptions) => {
+      if (type === 'keydown' && !capture(opts)) removed.push(fn);
+      origRemove(type, fn, opts);
+    }) as typeof document.removeEventListener);
+
+    await render({ lowerOpen: true, upperOpen: true });
+    fixture.destroy();
+    press('Escape');
+    expect(host.log).toEqual([]);
+    expect(added.length).withContext('打開時有掛監聽').toBeGreaterThan(0);
+    expect(added.filter((fn) => !removed.includes(fn)).length).withContext('每個掛上去的都拿掉').toBe(0);
+  });
+});

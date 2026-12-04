@@ -2,8 +2,8 @@ import {
   Component,
   ElementRef,
   EventEmitter,
-  HostListener,
   Input,
+  NgZone,
   OnChanges,
   OnDestroy,
   Output,
@@ -56,14 +56,35 @@ export class DialogComponent implements OnChanges, OnDestroy {
   private modalStack = inject(ModalStackService);
   private elRef = inject(ElementRef);
   private renderer = inject(Renderer2);
+  private zone = inject(NgZone);
 
-  @HostListener('document:keydown', ['$event'])
-  onKeydown(event: KeyboardEvent): void {
+  /**
+   * Esc 監聽：只在打開時掛在 document 上，而且掛在 Angular 的 zone 外。
+   * 不用 @HostListener('document:keydown')：那樣關著也一直掛著、又在 zone 裡，
+   * 頁面上每個對話框都讓每一次按鍵多跑一次整個 app 的變更檢查。只有按 Esc 才回到 zone。
+   * 關閉（isOpen 變 false）當下就拿掉，退場動畫期間按 Esc 不會再送出 cancel。
+   */
+  private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
-    if (!this.isOpen) return;
-    if (!this.modalStack.isTopmost(this.dialogId)) return;
-    event.preventDefault();
-    this.onCancel();
+    this.zone.run(() => {
+      if (!this.isOpen) return;
+      if (!this.modalStack.isTopmost(this.dialogId)) return;
+      event.preventDefault();
+      this.onCancel();
+    });
+  };
+  private listening = false;
+
+  private listenKeydown(): void {
+    if (this.listening) return;
+    this.listening = true;
+    this.zone.runOutsideAngular(() => document.addEventListener('keydown', this.onDocumentKeydown));
+  }
+
+  private unlistenKeydown(): void {
+    if (!this.listening) return;
+    this.listening = false;
+    document.removeEventListener('keydown', this.onDocumentKeydown);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -76,7 +97,9 @@ export class DialogComponent implements OnChanges, OnDestroy {
       // 確保 dialog（含 wizard 放棄編輯的二次確認）永遠浮在最上層，不被父 modal 蓋住
       this.renderer.appendChild(document.body, this.elRef.nativeElement);
       this.modalStack.register(this.dialogId);
+      this.listenKeydown();
     } else if (this.visible()) {
+      this.unlistenKeydown();
       this.modalStack.unregister(this.dialogId);
       this.isClosing.set(true);
       this.closeTimer = setTimeout(() => {
@@ -88,6 +111,7 @@ export class DialogComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.closeTimer) clearTimeout(this.closeTimer);
+    this.unlistenKeydown();
     this.modalStack.unregister(this.dialogId);
     const host = this.elRef.nativeElement as HTMLElement;
     if (host.parentNode === document.body) {
