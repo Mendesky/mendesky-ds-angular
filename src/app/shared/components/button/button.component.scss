@@ -78,8 +78,8 @@
 
 /* ── tonal ───────────────────────────────── */
 .btn--tonal-primary { background: #f1f3f5; color: #686868; }
-.btn--tonal-primary:hover  { background: #3a9ccd; color: #f1f3f5; }
-.btn--tonal-primary:active { background: #1a6489; color: #f1f3f5; }
+.btn--tonal-primary:hover  { background: #287ea9; color: #ffffff; }
+.btn--tonal-primary:active { background: #0f4a67; color: #ffffff; }
 .btn--tonal-neutral { background: #f1f3f5; color: #686868; }
 .btn--tonal-neutral:hover  { background: #7d7d7d; color: #f1f3f5; }
 .btn--tonal-neutral:active { background: #535353; color: #f1f3f5; }
@@ -90,8 +90,8 @@
   color: #686868;
   border: 1px solid #e7e7e7;
 }
-.btn--outlined-primary:hover  { background: #3a9ccd; color: #f1f3f5; border-color: transparent; }
-.btn--outlined-primary:active { background: #1a6489; color: #f1f3f5; border-color: transparent; }
+.btn--outlined-primary:hover  { background: #287ea9; color: #ffffff; border-color: transparent; }
+.btn--outlined-primary:active { background: #0f4a67; color: #ffffff; border-color: transparent; }
 
 .btn--outlined-success {
   background: #ffffff;
@@ -107,12 +107,12 @@
   border: 1px solid #d3d3d3;
 }
 .btn--outlined-neutral:hover  { background: #686868; color: #f1f3f5; border-color: transparent; }
-.btn--outlined-neutral:active { background: #1a6489; color: #f1f3f5; border-color: transparent; }
+.btn--outlined-neutral:active { background: #0f4a67; color: #ffffff; border-color: transparent; }
 
 /* ── ghost ───────────────────────────────── */
 .btn--ghost-primary { background: transparent; color: #686868; }
-.btn--ghost-primary:hover  { background: #2980ab; color: #f1f3f5; }
-.btn--ghost-primary:active { background: #1a6489; color: #f1f3f5; }
+.btn--ghost-primary:hover  { background: #287ea9; color: #ffffff; }
+.btn--ghost-primary:active { background: #0f4a67; color: #ffffff; }
 
 .btn--ghost-neutral { background: transparent; color: #686868; }
 .btn--ghost-neutral:hover  { background: #939393; color: #f1f3f5; }
@@ -125,7 +125,7 @@
 /* ── elevated ────────────────────────────── */
 .btn--elevated { background: transparent; color: #686868; }
 .btn--elevated:hover  { background: rgba(255, 255, 255, 0.5); box-shadow: 0 2px 20px rgba(0, 0, 0, 0.2); }
-.btn--elevated:active { background: #1a6489; color: #f1f3f5; box-shadow: none; }
+.btn--elevated:active { background: #0f4a67; color: #ffffff; box-shadow: none; }
 
 /* min-width: 0 是關鍵：.btn__text 是 flex item，預設最小尺寸等於整串文字的完整寬度
    （nowrap 從 .btn 繼承下來），所以它永遠不會被壓縮、overflow 也永遠不會觸發。
@@ -170,7 +170,9 @@
 }
 
 .btn--has-desc:hover .btn__text,
-.btn--has-desc:hover .btn__desc {
+.btn--has-desc:hover .btn__desc,
+.btn--has-desc:active .btn__text,
+.btn--has-desc:active .btn__desc {
   color: inherit;
 }
 
