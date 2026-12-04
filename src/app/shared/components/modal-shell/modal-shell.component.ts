@@ -9,7 +9,7 @@ import {
   ElementRef,
   OnDestroy,
   Renderer2,
-  HostListener,
+  NgZone,
   inject,
   computed,
   isDevMode,
@@ -127,15 +127,39 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   private renderer = inject(Renderer2);
   private elRef = inject(ElementRef);
   private modalStack = inject(ModalStackService);
+  private zone = inject(NgZone);
 
-  @HostListener('document:keydown', ['$event'])
-  onKeydown(event: KeyboardEvent): void {
+  /**
+   * Esc 監聽：只在打開時掛在 document 上，而且掛在 Angular 的 zone 外。
+   * 不用 @HostListener('document:keydown')：那樣關著也一直掛著、又在 zone 裡，
+   * 頁面上每個外殼都讓每一次按鍵多跑一次整個 app 的變更檢查。只有打開中、最上層的外殼收到 Esc 才回到 zone；
+   * 疊在下面的外殼在 zone 外判斷完就結束，不多跑一次變更檢查。
+   * 關閉（isOpen 變 false）當下就拿掉，退場動畫期間按 Esc 不會再送出 escapePress。
+   */
+  private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    // 輸入法選字中（注音、拼音）按 Esc 是取消選字，不是關閉。Safari 選字中的 keyCode 是 229、isComposing 不一定是 true
+    if (event.isComposing || event.keyCode === 229) return;
     if (!this.isOpen) return;
     // 只有 stack 最上層的 modal 才回應 Escape
     if (!this.modalStack.isTopmost(this.modalId)) return;
-    event.preventDefault();
-    this.escapePress.emit();
+    this.zone.run(() => {
+      event.preventDefault();
+      this.escapePress.emit();
+    });
+  };
+  private listening = false;
+
+  private listenKeydown(): void {
+    if (this.listening) return;
+    this.listening = true;
+    this.zone.runOutsideAngular(() => document.addEventListener('keydown', this.onDocumentKeydown));
+  }
+
+  private unlistenKeydown(): void {
+    if (!this.listening) return;
+    this.listening = false;
+    document.removeEventListener('keydown', this.onDocumentKeydown);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -155,6 +179,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.renderer.appendChild(document.body, this.elRef.nativeElement);
       // 註冊到 ModalStackService
       this.modalStack.register(this.modalId);
+      this.listenKeydown();
       // 動畫完成（Panel tier = 450ms）後才啟用 auto-capture
       this.trapTimer = setTimeout(() => {
         this.trapAutoCapture.set(true);
@@ -165,7 +190,8 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
         if (isDevMode()) this.warnIfUnnamed();
       }, 450);
     } else {
-      // 立即從 stack 移除，讓下層 modal 可以立刻接管 Escape
+      // 立即從 stack 移除、拿掉 Esc 監聽，讓下層 modal 可以立刻接管 Escape
+      this.unlistenKeydown();
       this.modalStack.unregister(this.modalId);
       if (this.trapTimer) { clearTimeout(this.trapTimer); this.trapTimer = null; }
       this.trapAutoCapture.set(false);
@@ -185,6 +211,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
     if (this.closeTimer) clearTimeout(this.closeTimer);
     if (this.trapTimer) clearTimeout(this.trapTimer);
     this.teardownHeightObserver();
+    this.unlistenKeydown();
     this.modalStack.unregister(this.modalId);
     const host = this.elRef.nativeElement as HTMLElement;
     if (host.parentNode === document.body) {
