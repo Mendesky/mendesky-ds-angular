@@ -169,10 +169,11 @@
   text-align: left;
 }
 
+/* 按下不含停用但可點（aria-disabled）：用鍵盤按住時，標題不能變成停用的灰字 */
 .btn--has-desc:hover .btn__text,
 .btn--has-desc:hover .btn__desc,
-.btn--has-desc:active .btn__text,
-.btn--has-desc:active .btn__desc {
+.btn--has-desc:not(:disabled):not([aria-disabled="true"]):active .btn__text,
+.btn--has-desc:not(:disabled):not([aria-disabled="true"]):active .btn__desc {
   color: inherit;
 }
 

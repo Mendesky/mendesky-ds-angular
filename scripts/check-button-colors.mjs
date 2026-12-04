@@ -4,7 +4,7 @@
 // 平常狀態、拆鍵、各尺寸排版在 Karma（button-shortcut.spec.ts）；這裡量那四種狀態，另外用瀏覽器真的算出來的報讀名稱比對。
 //
 // 量的範例：button--shortcut-appearances（13 種外觀，每種一顆可用、一顆停用，都帶 ⌘K）、button--shortcut-keys（三種拆鍵）、
-// button--shortcut-with-description（會換深藍底的 6 種外觀，雙行模式：標題加說明）、
+// button--shortcut-with-description（13 種外觀，雙行模式：標題加說明；另一顆停用但可點）、
 // button--content-colors（會換深藍底的 5 種次要外觀，各一顆帶圖示、一顆放自己的內容）。
 // 每種外觀依序量：平常 → 鍵盤焦點（按 Tab 移過去）→ 滑過（滑鼠移上去）→ 按下（按住滑鼠）。
 // 量之前關掉轉場（transition: none）：轉場 0.15 秒，轉到一半讀到的是中間色。關掉只影響「多久變過去」，不影響變成什麼顏色。
@@ -18,8 +18,11 @@
 //   鍵盤焦點：有焦點框，底色等於平常。
 //   停用：灰底 #e7e7e7、灰字 #d3d3d3，提示跟著灰字、一樣是 2 框，不要求對比。
 //   強制色彩：每種外觀的平常、停用都量，框線對比 ≥ 3、提示字對比 ≥ 4.5（停用不要求字的對比）。
-//   雙行模式：平常、滑過、按下（滑鼠）、按下（鍵盤空白鍵）。filled primary 每種狀態、次要按鈕換深藍的狀態，
-//     標題和說明各自對比 ≥ 4.5；鍵盤按下時滑鼠不在按鈕上，只靠按下的規則。其他狀態照印、低於 4.5 記下來。
+//   雙行模式（13 種外觀）：平常、滑過、按下（滑鼠）、按下（鍵盤空白鍵）。
+//     字色：平常是深色標題 #1c1c2e、灰色說明 #939393（filled primary 例外，用按鈕的白字）；滑過、兩種按下，標題和說明都等於按鈕文字色。
+//     鍵盤按下的標題、說明跟滑鼠按下一樣（鍵盤按下時滑鼠不在按鈕上，只靠按下的規則）。
+//     對比：filled primary 每種狀態、次要按鈕換深藍的狀態，標題和說明各自 ≥ 4.5。其他照印、低於 4.5 記下來。
+//   雙行模式停用但可點：用鍵盤按住時，標題和說明跟平常一樣，不換成停用的灰字。
 //   圖示和自己放的內容：次要按鈕換深藍的狀態，圖示、內容都是白色，對比 ≥ 4.5。
 //   新增入口（icon-btn--primary-filled 範例的 app-icon-btn PrimaryFilled 和全域 .app-action-cta-btn）：
 //     平常、鍵盤焦點、滑過、按下的底色等於 filled primary，不用透明度淡化，白色圖示對比 ≥ 4.5；停用是 #1a6489 淡到 40%。
@@ -99,8 +102,10 @@ const enforced = (name, state) => {
 const DISABLED = ['#e7e7e7', '#d3d3d3'];
 /** 每顆範例按鈕的快速鍵是 ⌘K，應該畫 2 框 */
 const KEYS = 2;
-/** 雙行模式量的外觀和狀態；按下分滑鼠和鍵盤兩種：鍵盤按住時滑鼠不在按鈕上，滑過的規則套不到 */
-const DESC_CASES = ['filled-primary', ...Object.keys(CHANGED)];
+/** 雙行模式量的外觀和狀態：13 種外觀都量，按下的規則每種外觀都套到。按下分滑鼠和鍵盤兩種：鍵盤按住時滑鼠不在按鈕上，滑過的規則套不到 */
+const DESC_CASES = Object.keys(EXPECTED);
+/** 雙行模式平常的標題、說明色（filled primary 例外，用按鈕的白字） */
+const DESC_NORMAL = ['#1c1c2e', '#939393'];
 const DESC_STATES = { normal: '平常', hover: '滑過', active: '按下（滑鼠）', keyActive: '按下（鍵盤）' };
 /**
  * 頁面主要的新增入口：app-icon-btn PrimaryFilled 和全域 .app-action-cta-btn（本體 core.scss），跟 filled primary 同色。
@@ -110,11 +115,11 @@ const CTA = { 'primary-filled': 'app-icon-btn PrimaryFilled', cta: '.app-action-
 const CTA_STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', active: '按下' };
 /**
  * 應該量到的格數：13 種外觀 × 平常、焦點、滑過、按下、停用、強制色彩平常、強制色彩停用 = 91，
- * 加雙行模式 6 種外觀 × 4 種狀態 = 115，
- * 加新增入口 2 種 × 平常、焦點、滑過、按下、停用 = 125，
- * 加圖示和內容：次要按鈕換深藍的 8 個狀態（CHANGED）× 圖示、內容 = 141；寫死，少量了會失敗
+ * 加雙行模式 13 種外觀 × 4 種狀態 = 143，加雙行停用但可點的鍵盤按下 = 144，
+ * 加新增入口 2 種 × 平常、焦點、滑過、按下、停用 = 154，
+ * 加圖示和內容：次要按鈕換深藍的 8 個狀態（CHANGED）× 圖示、內容 = 170；寫死，少量了會失敗
  */
-export const EXPECTED_CELLS = 141;
+export const EXPECTED_CELLS = 170;
 
 // ── 顏色 ──
 function parse(css) {
@@ -296,13 +301,21 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
         const [wantBg] = want[state === 'keyActive' ? 'active' : state];
         if (own(r.layers[0]) !== own(wantBg)) failures.push(`${label}：底色 ${own(r.layers[0])}，應該是 ${own(wantBg)}`);
         if (!r.title || !r.desc) { failures.push(`${label}：找不到標題或說明`); continue; }
+        const [title, desc, text] = [hex(parse(r.title)), hex(parse(r.desc)), hex(parse(r.color))];
+        // 字色：平常用深色標題、灰色說明（filled primary 用按鈕的白字）；滑過、按下都換回按鈕文字色
+        const [wantTitle, wantDesc] = state === 'normal' && descCase !== 'filled-primary' ? DESC_NORMAL : [text, text];
+        if (title !== wantTitle || desc !== wantDesc) failures.push(`${label}：標題／說明 ${title}／${desc}，應該是 ${wantTitle}／${wantDesc}`);
+        if (state === 'keyActive' && states.active.title && (title !== hex(parse(states.active.title)) || desc !== hex(parse(states.active.desc)))) {
+          failures.push(`${label}：標題／說明 ${title}／${desc}，跟滑鼠按下的 ${hex(parse(states.active.title))}／${hex(parse(states.active.desc))} 不同`);
+        }
         const tc = contrast(parse(r.title), bg);
         const dc = contrast(parse(r.desc), bg);
         if (enforced(descCase, state)) {
-          if (tc < 4.5) failures.push(`${label}：標題 ${hex(parse(r.title))} 對比 ${r3(tc)}，不到 4.5`);
-          if (dc < 4.5) failures.push(`${label}：說明 ${hex(parse(r.desc))} 對比 ${r3(dc)}，不到 4.5`);
+          if (tc < 4.5) failures.push(`${label}：標題 ${title} 對比 ${r3(tc)}，不到 4.5`);
+          if (dc < 4.5) failures.push(`${label}：說明 ${desc} 對比 ${r3(dc)}，不到 4.5`);
         } else if (tc < 4.5 || dc < 4.5) {
-          notes.push(`${label}：標題對比 ${r2(tc)}、說明對比 ${r2(dc)}（既有問題，這次不修）`);
+          const why = state === 'keyActive' ? '鍵盤按下這次改成跟滑鼠按下一樣，滑鼠按下原本就是這個值' : '既有問題，這次不修';
+          notes.push(`${label}：標題對比 ${r2(tc)}、說明對比 ${r2(dc)}（${why}）`);
         }
         rows.push({ label: `${label}・標題／說明`, bg: own(r.layers[0]), text: `${hex(parse(r.title))}／${hex(parse(r.desc))}`, textContrast: tc, keyContrast: dc });
       }
@@ -311,6 +324,30 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
     } finally {
       await dp.close();
     }
+    }
+
+    // ── 雙行模式停用但可點：鍵盤按住時，標題、說明不換成停用的灰字 ──
+    const ap = await open('button--shortcut-with-description');
+    try {
+      cells++;
+      const sel = 'app-button[data-case="desc-aria-disabled"]';
+      const label = '雙行停用但可點・按下（鍵盤）';
+      const before = await read(ap, sel);
+      await ap.locator(`${sel} button.btn`).focus();
+      await ap.keyboard.down('Space');
+      const r = await read(ap, sel);
+      await ap.keyboard.up('Space');
+      if (!r.title || !r.desc) failures.push(`${label}：找不到標題或說明`);
+      else {
+        const got = `${hex(parse(r.title))}／${hex(parse(r.desc))}`;
+        const was = `${hex(parse(before.title))}／${hex(parse(before.desc))}`;
+        if (got !== was || was !== DESC_NORMAL.join('／')) failures.push(`${label}：標題／說明 ${got}，應該跟平常一樣是 ${DESC_NORMAL.join('／')}（平常量到 ${was}）`);
+        rows.push({ label: `${label}・標題／說明`, bg: own(r.layers[0]), text: got, textContrast: null, keyContrast: null });
+      }
+    } catch (e) {
+      failures.push(`雙行停用但可點：量的時候出錯（${String(e.message ?? e).split('\n')[0]}）`);
+    } finally {
+      await ap.close();
     }
 
     // ── 圖示和自己放的內容：次要按鈕換深藍時跟著變白 ──

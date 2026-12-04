@@ -260,10 +260,13 @@ const DARK_BLUE_APPEARANCES: Array<[string, string]> = [
   ['filled', 'primary'], ['tonal', 'primary'], ['outlined', 'primary'], ['ghost', 'primary'], ['outlined', 'neutral'], ['elevated', 'primary'],
 ];
 
-/** 雙行模式：快速鍵提示排在說明下面一行，框不被壓扁。每種會換深藍底的外觀各一顆 */
+/**
+ * 雙行模式：快速鍵提示排在說明下面一行，框不被壓扁。13 種外觀各一顆：滑過、按下時標題和說明換回按鈕的文字色，每種外觀都套到。
+ * 最後一顆是停用但可點：用鍵盤按住時，標題和說明不換色。
+ */
 export const ShortcutWithDescription: Story = {
   render: () => ({
-    props: { rows: DARK_BLUE_APPEARANCES },
+    props: { rows: SHORTCUT_APPEARANCES },
     template: `
       @for (r of rows; track $index) {
         <div style="width:240px; margin-bottom:16px;">
@@ -271,6 +274,11 @@ export const ShortcutWithDescription: Story = {
             text="匯入資料" description="從試算表匯入，覆蓋目前的內容" shortcut="⌘⇧I"></app-button>
         </div>
       }
+      <div style="width:240px; margin-bottom:16px;">
+        <app-button data-case="desc-aria-disabled" variant="tonal" color="primary" size="M" [fullWidth]="true"
+          text="匯入資料" description="從試算表匯入，覆蓋目前的內容" shortcut="⌘⇧I"
+          [disabled]="true" [clickableWhenDisabled]="true" disabledMessage="先選一個試算表"></app-button>
+      </div>
     `,
     moduleMetadata: { imports: [ButtonComponent] },
   }),
