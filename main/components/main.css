@@ -849,7 +849,10 @@ button {
     transition-duration: 0ms !important;
   }
 }
-/* ── 新增 CTA 按鈕（header + empty-state 共用） ──────────── */
+/* ── 新增 CTA 按鈕（header + empty-state 共用） ──────────────
+   顏色同 app-button 的 filled primary 和 app-icon-btn PrimaryFilled：深藍 #1a6489 配白色圖示（6.51:1），
+   滑過底色變淺一階 #287ea9（4.52:1），按下變深一階 #0f4a67（9.56:1）。滑過不再用透明度 0.85（2026-12-04 使用者決定）。
+   --button/action token 沒改，焦點框還是 #3a9ccd。 */
 .app-action-cta-btn {
   display: inline-flex;
   align-items: center;
@@ -857,14 +860,17 @@ button {
   height: 24px;
   min-width: 24px;
   padding: 0 4px;
-  background: var(--button\/action, #3a9ccd);
+  background: #1a6489;
   border: none;
   border-radius: var(--radious\/sm, 4px);
   cursor: pointer;
-  transition: opacity 150ms var(--ease-enter);
+  transition: background 150ms var(--ease-enter), opacity 150ms var(--ease-enter);
 }
 .app-action-cta-btn:hover:not(:disabled) {
-  opacity: 0.85;
+  background: #287ea9;
+}
+.app-action-cta-btn:active:not(:disabled) {
+  background: #0f4a67;
 }
 .app-action-cta-btn:disabled {
   opacity: 0.4;
