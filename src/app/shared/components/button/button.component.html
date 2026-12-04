@@ -25,5 +25,9 @@
   <span      *ngIf="!loading && description" class="btn__desc">{{ description }}</span>
   <app-label *ngIf="!loading && rightLabel" [text]="rightLabel.text"  [color]="rightLabel.color"  [size]="rightLabel.size  || labelSize"></app-label>
   <app-icon  *ngIf="!loading && rightIcon"  [name]="rightIcon"   [size]="iconSizeStr" style="color:currentColor;flex-shrink:0"></app-icon>
-  <span      *ngIf="!loading && shortcut"   class="btn__shortcut">{{ shortcut }}</span>
+  <!-- 快速鍵提示：每個鍵一個框（aria-hidden，只給眼睛看）；.btn__shortcut-text 放原字串，看不見但報讀照念，XXS 改成顯示它 -->
+  <span      *ngIf="!loading && shortcutKeys.length" class="btn__shortcut">
+    <span class="btn__keys" aria-hidden="true"><span *ngFor="let key of shortcutKeys" class="btn__key">{{ key }}</span></span>
+    <span class="btn__shortcut-text">{{ shortcut }}</span>
+  </span>
 </button>

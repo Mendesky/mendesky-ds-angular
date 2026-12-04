@@ -229,23 +229,36 @@ export const TooltipPositions: Story = {
 };
 
 // ── 實心主色（頁面主要的新增入口）────────────────────
-// 外觀同全域 .app-action-cta-btn：24×24、主色底、白色圖示、圓角方形；只有圖示，一律設 ariaLabel。
+// 外觀同全域 .app-action-cta-btn：24×24、深藍底、白色圖示、圓角方形；只有圖示，一律設 ariaLabel。
 export const PrimaryFilled: Story = {
   name: '實心主色（PrimaryFilled）',
   render: () => ({
     template: `
       <div style="display:flex;gap:24px;align-items:center;padding:16px;">
         <div style="text-align:center;">
-          <app-icon-btn propClass="PrimaryFilled" size="12" ariaLabel="新增">
+          <app-icon-btn data-case="primary-filled" propClass="PrimaryFilled" size="12" ariaLabel="新增">
             <app-icon name="Plus" size="12"></app-icon>
           </app-icon-btn>
           <div style="font-size:11px;color:#686868;margin-top:4px;">一般</div>
         </div>
         <div style="text-align:center;">
-          <app-icon-btn propClass="PrimaryFilled" size="12" ariaLabel="新增" [disabled]="true">
+          <app-icon-btn data-case="primary-filled-disabled" propClass="PrimaryFilled" size="12" ariaLabel="新增" [disabled]="true">
             <app-icon name="Plus" size="12"></app-icon>
           </app-icon-btn>
           <div style="font-size:11px;color:#686868;margin-top:4px;">停用</div>
+        </div>
+        <!-- 全域 .app-action-cta-btn（本體 core.scss）：沒有元件可用的地方（例如空狀態裡的 [+]）用它，外觀要跟 PrimaryFilled 一樣 -->
+        <div style="text-align:center;">
+          <span data-case="cta"><button type="button" class="app-action-cta-btn" aria-label="新增">
+            <app-icon name="Plus" size="12" style="color:#fff"></app-icon>
+          </button></span>
+          <div style="font-size:11px;color:#686868;margin-top:4px;">.app-action-cta-btn</div>
+        </div>
+        <div style="text-align:center;">
+          <span data-case="cta-disabled"><button type="button" class="app-action-cta-btn" aria-label="新增" disabled>
+            <app-icon name="Plus" size="12" style="color:#fff"></app-icon>
+          </button></span>
+          <div style="font-size:11px;color:#686868;margin-top:4px;">.app-action-cta-btn 停用</div>
         </div>
       </div>
     `,

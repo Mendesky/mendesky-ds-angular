@@ -245,15 +245,22 @@
 }
 
 /* ── PrimaryFilled（實心主色：頁面主要的新增入口）──
-   外觀同全域 .app-action-cta-btn；放在 .icon-btn:disabled 之後，停用的 40% 才蓋得過共用的 50%。 */
+   外觀同全域 .app-action-cta-btn，顏色同 app-button 的 filled primary：深藍 #1a6489 配白色圖示（6.51:1），
+   滑過底色變淺一階 #287ea9（4.52:1），按下變深一階 #0f4a67（9.56:1）。滑過不再用透明度 0.85（2026-12-04 使用者決定）。
+   --button/action token 沒改，焦點框還是 #3a9ccd。
+   放在 .icon-btn:disabled 之後，停用的 40% 才蓋得過共用的 50%。 */
 .icon-btn--primary-filled {
   border-radius: var(--radious\/sm, 4px);
-  background: var(--button\/action, #3a9ccd);
+  background: #1a6489;
   color: var(--icon\/white, #ffffff);
-  transition: opacity 150ms var(--ease-enter);
+  transition: background 150ms var(--ease-enter),
+              opacity    150ms var(--ease-enter);
 }
 .icon-btn--primary-filled:hover:not(:disabled) {
-  opacity: 0.85;
+  background: #287ea9;
+}
+.icon-btn--primary-filled:active:not(:disabled) {
+  background: #0f4a67;
 }
 .icon-btn--primary-filled:disabled {
   opacity: 0.4;

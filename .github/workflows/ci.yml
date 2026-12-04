@@ -8,7 +8,8 @@ name: CI
 #   smoke       建置範例網站（Storybook），逐頁打開確認畫得出來、沒有錯誤；
 #               說明頁另查 #元件id 換名與規格第 2 版欄位的標題、順序、項數、每項文字、無障礙分類、範例連結；
 #               dos／donts 引用的 story 用 240px 寬再開一次，不能有橫向捲軸；
-#               process-toast 動作鈕的字跟訊息字對齊（量畫出來的字，S、M 兩種尺寸）
+#               process-toast 動作鈕的字跟訊息字對齊（量畫出來的字，S、M 兩種尺寸）；
+#               按鈕滑過、按下、鍵盤焦點、強制色彩時的顏色與對比、快速鍵提示的報讀名稱
 on:
   push:
   pull_request:
@@ -83,3 +84,5 @@ jobs:
       - run: node scripts/smoke-storybook.mjs storybook-static
       # 量動作鈕跟訊息的字畫在哪裡：Karma 沒載 Noto Sans TC，只能在範例網站量
       - run: node scripts/check-toast-align.mjs storybook-static
+      # 按鈕滑過、按下、鍵盤焦點、強制色彩：Karma 進不去這些狀態，在範例網站上用真的滑鼠、鍵盤量
+      - run: node scripts/check-button-colors.mjs storybook-static

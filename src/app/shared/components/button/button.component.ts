@@ -4,6 +4,8 @@ import { IconComponent } from '../icon/icon.component';
 import { LabelComponent, LabelColor, LabelSize } from '../label/label.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
 import { SpinnerComponent, SpinnerSize } from '../spinner/spinner.component';
+// 拆鍵放在另一個檔：src/index.ts 對這個檔是 export *，放這裡會變成對外 API
+import { splitShortcut } from './button-shortcut';
 
 export type ButtonVariant = 'filled' | 'tonal' | 'outlined' | 'ghost' | 'elevated';
 export type ButtonColor = 'primary' | 'success' | 'danger' | 'neutral';
@@ -49,9 +51,9 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
   @Input() description = '';
 
   /**
-   * 鍵盤快速鍵提示文字（e.g. "⌘N"），顯示在按鈕右側。
-   * 主要用於 app-action-menu 內的選項，對應業界 Fluent UI secondaryContent 模式。
-   * 只顯示提示，不負責綁定快速鍵行為。
+   * 鍵盤快速鍵提示文字（e.g. "⌘K"、"Ctrl+Shift+P"），顯示在按鈕右側，每個鍵一個框（拆法見 splitShortcut）。
+   * 框只給眼睛看；報讀軟體念的是原字串。XXS 放不下框，直接顯示原字串。
+   * 只顯示提示，不負責綁定快速鍵行為。不傳或傳空字串就不顯示。
    */
   @Input() shortcut = '';
 
@@ -114,6 +116,11 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
       XXS: 'btn--xxs', XS: 'btn--xs', S: 'btn--s', M: 'btn--m', L: 'btn--l',
     };
     return map[this.size];
+  }
+
+  /** 快速鍵提示拆成的每個鍵；空陣列＝不顯示提示 */
+  get shortcutKeys(): string[] {
+    return splitShortcut(this.shortcut);
   }
 
   get variantClass(): string {

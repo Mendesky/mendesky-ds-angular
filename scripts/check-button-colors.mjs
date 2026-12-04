@@ -1,0 +1,428 @@
+// 按鈕顏色與快速鍵提示：在範例網站上用真的滑鼠、鍵盤、強制色彩量。
+//
+// 為什麼不放 Karma：Karma 沒辦法讓瀏覽器真的進入滑過（:hover）、按下（:active）、鍵盤焦點（:focus-visible）和強制色彩。
+// 平常狀態、拆鍵、各尺寸排版在 Karma（button-shortcut.spec.ts）；這裡量那四種狀態，另外用瀏覽器真的算出來的報讀名稱比對。
+//
+// 量的範例：button--shortcut-appearances（13 種外觀，每種一顆可用、一顆停用，都帶 ⌘K）、button--shortcut-keys（三種拆鍵）、
+// button--shortcut-with-description（filled primary 雙行模式：標題加說明）。
+// 每種外觀依序量：平常 → 鍵盤焦點（按 Tab 移過去）→ 滑過（滑鼠移上去）→ 按下（按住滑鼠）。
+// 量之前關掉轉場（transition: none）：轉場 0.15 秒，轉到一半讀到的是中間色。關掉只影響「多久變過去」，不影響變成什麼顏色。
+//
+// 每一格檢查：
+//   底色、文字色等於 EXPECTED（filled primary 是定案的深藍；其他外觀是改之前的值，防止順手改到）。
+//   提示的每個框：字色等於按鈕文字色；框線是文字色的 30%。
+//   filled primary：文字、提示對比都 ≥ 4.5，每種狀態各一條。滑過只多 0.02，單獨列一條。
+//   其他外觀：對比照印出來；低於 4.5 的是按鈕文字本身的既有問題，記下來，不擋。
+//   鍵盤焦點：有焦點框，底色等於平常。
+//   停用：灰底 #e7e7e7、灰字 #d3d3d3，提示跟著灰字、一樣是 2 框，不要求對比。
+//   強制色彩：每種外觀的平常、停用都量，框線對比 ≥ 3、提示字對比 ≥ 4.5（停用不要求字的對比）。
+//   filled primary 雙行模式：平常、滑過、按下（滑鼠）、按下（鍵盤空白鍵），標題和說明各自對比 ≥ 4.5。
+//   新增入口（icon-btn--primary-filled 範例的 app-icon-btn PrimaryFilled 和全域 .app-action-cta-btn）：
+//     平常、鍵盤焦點、滑過、按下的底色等於 filled primary，不用透明度淡化，白色圖示對比 ≥ 4.5；停用是 #1a6489 淡到 40%。
+//   報讀名稱：瀏覽器算出來的名稱，等於同樣文字用改之前的寫法（文字一段、提示一段）算出來的名稱。
+// 對比跟門檻比的是沒四捨五入的值；印出來才取到小數第 2 位（4.495 不能因為印成 4.50 就算過）。
+//
+// 自己驗自己：加 --break '<css>' 或 --break-js '<程式>' 會在量之前把範例改壞（不改原始碼），用來確認改壞時會紅。
+//
+// 用法：node scripts/check-button-colors.mjs [storybook-static 目錄] [--break '<css>'] [--break-js '<js>']
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+};
+
+function serve(dir) {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    let file = path.join(dir, decodeURIComponent(url.pathname));
+    if (file !== dir && !file.startsWith(dir + path.sep)) return res.writeHead(403).end();
+    if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (!existsSync(file)) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+const W = '#ffffff';
+const L = '#f1f3f5';
+const G = '#686868';
+const T = 'rgba(0, 0, 0, 0)';
+/**
+ * 每種外觀四種狀態的 [按鈕自己的底色, 文字色]。底色比的是按鈕自己的值（含透明度），不是蓋在頁面上之後的顏色：
+ * 範例網站的頁面底色不是白色，透明的按鈕蓋上去會跟著頁面變。對比則用蓋在頁面上之後看到的顏色算。
+ * filled primary 是這次定案的深藍；其他是改之前 button.component.scss 的值，不能變。
+ */
+export const EXPECTED = {
+  'filled-primary': { normal: ['#1a6489', W], hover: ['#287ea9', W], active: ['#0f4a67', W] },
+  'filled-success': { normal: ['#74ae3e', L], hover: ['#5a8c2c', L], active: ['#426a1c', L] },
+  'filled-danger': { normal: ['#ff7373', L], hover: ['#cc5252', L], active: ['#b22424', L] },
+  'filled-neutral': { normal: ['#7d7d7d', L], hover: ['#686868', L], active: ['#535353', L] },
+  'tonal-primary': { normal: [L, G], hover: ['#3a9ccd', L], active: ['#1a6489', L] },
+  'tonal-neutral': { normal: [L, G], hover: ['#7d7d7d', L], active: ['#535353', L] },
+  'outlined-primary': { normal: [W, G], hover: ['#3a9ccd', L], active: ['#1a6489', L] },
+  'outlined-success': { normal: [W, G], hover: [W, G], active: ['#5a8c2c', L] },
+  'outlined-neutral': { normal: ['rgba(255, 255, 255, 0.7)', G], hover: ['#686868', L], active: ['#1a6489', L] },
+  'ghost-primary': { normal: [T, G], hover: ['#2980ab', L], active: ['#1a6489', L] },
+  'ghost-neutral': { normal: [T, G], hover: ['#939393', L], active: ['#686868', L] },
+  'ghost-danger': { normal: [T, '#cc5252'], hover: ['#ff7373', L], active: ['#cc5252', L] },
+  'elevated-primary': { normal: [T, G], hover: ['rgba(255, 255, 255, 0.5)', G], active: ['#1a6489', L] },
+};
+const DISABLED = ['#e7e7e7', '#d3d3d3'];
+/** 每顆範例按鈕的快速鍵是 ⌘K，應該畫 2 框 */
+const KEYS = 2;
+/** filled primary 雙行模式量的狀態；按下分滑鼠和鍵盤兩種：鍵盤按住時滑鼠不在按鈕上，滑過的規則套不到 */
+const DESC_STATES = { normal: '平常', hover: '滑過', active: '按下（滑鼠）', keyActive: '按下（鍵盤）' };
+/**
+ * 頁面主要的新增入口：app-icon-btn PrimaryFilled 和全域 .app-action-cta-btn（本體 core.scss），跟 filled primary 同色。
+ * 範例 icon-btn--primary-filled；data-case 是外框，裡面那顆 button 才是按鈕。
+ */
+const CTA = { 'primary-filled': 'app-icon-btn PrimaryFilled', cta: '.app-action-cta-btn' };
+const CTA_STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', active: '按下' };
+/**
+ * 應該量到的格數：13 種外觀 × 平常、焦點、滑過、按下、停用、強制色彩平常、強制色彩停用 = 91，
+ * 加 filled primary 雙行模式 4 種狀態 = 95，
+ * 加新增入口 2 種 × 平常、焦點、滑過、按下、停用 = 105；寫死，少量了會失敗
+ */
+export const EXPECTED_CELLS = 105;
+
+// ── 顏色 ──
+function parse(css) {
+  if (css.startsWith('#')) return [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16)).concat(1);
+  const srgb = css.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/);
+  if (srgb) return [srgb[1], srgb[2], srgb[3]].map((v) => Math.round(+v * 255)).concat(srgb[4] === undefined ? 1 : +srgb[4]);
+  const m = css.match(/^rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:,? \/? ?([\d.]+))?\)$/);
+  if (!m) throw new Error(`讀不懂的顏色：${css}`);
+  return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+}
+const hex = ([r, g, b]) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+/** 含透明度的比對用字串：不透明寫 #rrggbb，透明度 < 1 時後面加 /a */
+const own = (css) => { const c = parse(css); return c[3] === 1 ? hex(c) : `${hex(c)}/${+c[3].toFixed(2)}`; };
+function lum([r, g, b]) {
+  const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+/** WCAG 對比，沒四捨五入：跟門檻比用這個值 */
+export function contrast(a, b) {
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+/** 只在印出來時取位數：表格取 2 位；失敗訊息取 3 位，免得 4.495 印成 4.50 又說「不到 4.5」 */
+const r2 = (v) => (v === null || v === undefined ? '' : v.toFixed(2));
+const r3 = (v) => (v === null || v === undefined ? 'null' : v.toFixed(3));
+/** 前景（可半透明）蓋在不透明背景上看到的顏色 */
+const over = ([r, g, b, a], [R, G2, B]) => [r * a + R * (1 - a), g * a + G2 * (1 - a), b * a + B * (1 - a), 1];
+
+/** 在頁面裡讀一顆按鈕：底色一路往外蓋到不透明為止（頁面最底當白色）、文字色、標題與說明色、每個框的字色與框線色、焦點框 */
+async function read(page, sel) {
+  return page.evaluate((sel) => {
+    const host = document.querySelector(sel);
+    const btn = host.querySelector('button.btn');
+    const layers = [];
+    for (let e = btn; e; e = e.parentElement) layers.push(getComputedStyle(e).backgroundColor);
+    const keys = [...btn.querySelectorAll('.btn__key')].map((k) => {
+      const s = getComputedStyle(k);
+      let o = 1;
+      for (let e = k; e && e !== btn.parentElement; e = e.parentElement) o *= +getComputedStyle(e).opacity;
+      return { color: s.color, border: s.borderTopColor, opacity: o };
+    });
+    const part = (cls) => { const el = btn.querySelector(cls); return el ? getComputedStyle(el).color : null; };
+    const s = getComputedStyle(btn);
+    return {
+      layers, color: s.color, keys, title: part('.btn__text'), desc: part('.btn__desc'),
+      outline: s.outlineStyle, outlineColor: s.outlineColor, canvas: getComputedStyle(document.documentElement).backgroundColor,
+    };
+  }, sel);
+}
+function effectiveBg(layers, canvas) {
+  // 由外往內蓋：最外層先蓋在頁面底色（強制色彩時是 Canvas，平常當白色）
+  const base = parse(canvas);
+  let c = base[3] === 1 ? base : [255, 255, 255, 1];
+  for (const l of [...layers].reverse()) c = over(parse(l), c);
+  return c;
+}
+
+/** 瀏覽器算出來的報讀名稱（Playwright 的無障礙樹） */
+async function accName(locator) {
+  const snap = await locator.ariaSnapshot();
+  const m = snap.match(/- button "(.*)"/);
+  return m ? m[1] : null;
+}
+
+export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {}) {
+  const server = await serve(path.resolve(dir));
+  const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&id=`;
+  const browser = await chromium.launch();
+  const failures = [];
+  const notes = [];
+  const rows = [];
+  let cells = 0;
+  const open = async (story, opts = {}, ready = 'app-button[data-case] .btn__key') => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...opts });
+    await page.goto(`${base}${story}`);
+    await page.waitForSelector(ready, { timeout: 15000 });
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
+    if (breakCss) await page.addStyleTag({ content: breakCss });
+    if (breakJs) await page.evaluate(breakJs);
+    return page;
+  };
+
+  try {
+    // ── 外觀 × 狀態 ──
+    for (const [name, want] of Object.entries(EXPECTED)) {
+      const sel = `app-button[data-case="${name}"]`;
+      const page = await open('button--shortcut-appearances');
+      try {
+        const btn = page.locator(`${sel} button.btn`);
+        const states = {};
+        states.normal = await read(page, sel);
+        // 鍵盤焦點：從前一顆停用的按鈕無法 Tab，改成先按一個鍵（讓瀏覽器認定是鍵盤操作）再把焦點放上去
+        await page.keyboard.press('Shift');
+        await btn.focus();
+        states.focus = await read(page, sel);
+        await btn.blur();
+        await btn.hover();
+        states.hover = await read(page, sel);
+        await page.mouse.down();
+        states.active = await read(page, sel);
+        await page.mouse.up();
+        await page.mouse.move(0, 0);
+
+        for (const state of ['normal', 'focus', 'hover', 'active']) {
+          cells++;
+          const r = states[state];
+          const label = `${name}・${{ normal: '平常', focus: '鍵盤焦點', hover: '滑過', active: '按下' }[state]}`;
+          const bg = effectiveBg(r.layers, r.canvas);
+          const text = parse(r.color);
+          const [wantBg, wantText] = want[state === 'focus' ? 'normal' : state];
+          const row = { label, bg: own(r.layers[0]), text: hex(text), textContrast: contrast(text, bg), keyContrast: null };
+          if (own(r.layers[0]) !== own(wantBg)) failures.push(`${label}：底色 ${own(r.layers[0])}，應該是 ${own(wantBg)}`);
+          if (hex(text) !== wantText) failures.push(`${label}：文字色 ${hex(text)}，應該是 ${wantText}`);
+          if (state === 'focus' && r.outline === 'none') failures.push(`${label}：沒有焦點框`);
+          if (r.keys.length !== KEYS) failures.push(`${label}：⌘K 應該 ${KEYS} 框，量到 ${r.keys.length}`);
+          for (const [i, k] of r.keys.entries()) {
+            const kc = parse(k.color);
+            const kb = parse(k.border);
+            if (hex(kc) !== hex(text)) failures.push(`${label}：第 ${i + 1} 框字色 ${hex(kc)}，應該等於按鈕文字色 ${hex(text)}`);
+            if (k.opacity !== 1) failures.push(`${label}：第 ${i + 1} 框被淡化（透明度 ${k.opacity}）`);
+            if (hex(kb) !== hex(text) || Math.abs(kb[3] - 0.3) > 0.01) failures.push(`${label}：第 ${i + 1} 框線 ${k.border}，應該是文字色 ${hex(text)} 的 30%`);
+            row.keyContrast = contrast(over([kc[0], kc[1], kc[2], kc[3] * k.opacity], bg), bg);
+          }
+          if (name === 'filled-primary') {
+            // 對比 1～4：每種狀態文字、提示各自一條；滑過只多 0.02，單獨一條
+            if (row.textContrast < 4.5) failures.push(`${label}：文字對比 ${r3(row.textContrast)}，不到 4.5`);
+            if (row.keyContrast === null || row.keyContrast < 4.5) failures.push(`${label}：提示對比 ${r3(row.keyContrast)}，不到 4.5`);
+          } else if (row.textContrast < 4.5) {
+            notes.push(`${label}：文字對比 ${r2(row.textContrast)}（既有問題，這次不修）`);
+          }
+          if (state === 'focus' && own(r.layers[0]) !== own(states.normal.layers[0])) failures.push(`${label}：焦點時底色跟平常不同`);
+          rows.push(row);
+        }
+
+        // 停用：灰底灰字，提示跟著灰字；框數也要對，一個框都沒有不能算過
+        cells++;
+        const d = await read(page, `app-button[data-case="${name}-disabled"]`);
+        const dbg = effectiveBg(d.layers, d.canvas);
+        if (hex(dbg) !== DISABLED[0] || hex(parse(d.color)) !== DISABLED[1]) failures.push(`${name}・停用：${hex(dbg)}／${hex(parse(d.color))}，應該是 ${DISABLED.join('／')}`);
+        if (d.keys.length !== KEYS) failures.push(`${name}・停用：⌘K 應該 ${KEYS} 框，量到 ${d.keys.length}`);
+        for (const k of d.keys) if (hex(parse(k.color)) !== DISABLED[1]) failures.push(`${name}・停用：提示字色 ${k.color}，應該跟著灰字`);
+        rows.push({ label: `${name}・停用`, bg: hex(dbg), text: hex(parse(d.color)), textContrast: contrast(parse(d.color), dbg), keyContrast: null });
+      } catch (e) {
+        failures.push(`${name}：量的時候出錯（${String(e.message ?? e).split('\n')[0]}）`);
+      } finally {
+        await page.close();
+      }
+    }
+
+    // ── filled primary 雙行模式：標題、說明在每種狀態都要看得清楚 ──
+    const dp = await open('button--shortcut-with-description');
+    try {
+      const sel = 'app-button[data-case="desc-filled-primary"]';
+      const btn = dp.locator(`${sel} button.btn`);
+      const states = {};
+      states.normal = await read(dp, sel);
+      await btn.hover();
+      states.hover = await read(dp, sel);
+      await dp.mouse.down();
+      states.active = await read(dp, sel);
+      await dp.mouse.up();
+      await dp.mouse.move(0, 0);
+      // 鍵盤按住空白鍵：滑鼠移開，只剩 :active
+      await btn.focus();
+      await dp.keyboard.down('Space');
+      states.keyActive = await read(dp, sel);
+      await dp.keyboard.up('Space');
+      const want = EXPECTED['filled-primary'];
+      for (const [state, name] of Object.entries(DESC_STATES)) {
+        cells++;
+        const r = states[state];
+        const label = `filled-primary 雙行・${name}`;
+        const bg = effectiveBg(r.layers, r.canvas);
+        const [wantBg] = want[state === 'keyActive' ? 'active' : state];
+        if (own(r.layers[0]) !== own(wantBg)) failures.push(`${label}：底色 ${own(r.layers[0])}，應該是 ${own(wantBg)}`);
+        if (!r.title || !r.desc) { failures.push(`${label}：找不到標題或說明`); continue; }
+        const tc = contrast(parse(r.title), bg);
+        const dc = contrast(parse(r.desc), bg);
+        if (tc < 4.5) failures.push(`${label}：標題 ${hex(parse(r.title))} 對比 ${r3(tc)}，不到 4.5`);
+        if (dc < 4.5) failures.push(`${label}：說明 ${hex(parse(r.desc))} 對比 ${r3(dc)}，不到 4.5`);
+        rows.push({ label: `${label}・標題／說明`, bg: own(r.layers[0]), text: `${hex(parse(r.title))}／${hex(parse(r.desc))}`, textContrast: tc, keyContrast: dc });
+      }
+    } catch (e) {
+      failures.push(`filled-primary 雙行：量的時候出錯（${String(e.message ?? e).split('\n')[0]}）`);
+    } finally {
+      await dp.close();
+    }
+
+    // ── 新增入口：PrimaryFilled 和 .app-action-cta-btn，每種狀態跟 filled primary 同色、不用透明度淡化 ──
+    for (const [name, title] of Object.entries(CTA)) {
+      const page = await open('icon-btn--primary-filled', {}, '[data-case="cta"] button');
+      try {
+        const sel = `[data-case="${name}"] button`;
+        const btn = page.locator(sel);
+        const readCta = () => page.evaluate((sel) => {
+          const b = document.querySelector(sel);
+          const layers = [];
+          for (let e = b; e; e = e.parentElement) layers.push(getComputedStyle(e).backgroundColor);
+          const icon = b.querySelector('app-icon') ?? b;
+          const s = getComputedStyle(b);
+          return { layers, opacity: +s.opacity, icon: getComputedStyle(icon).color, outline: s.outlineStyle, canvas: getComputedStyle(document.documentElement).backgroundColor };
+        }, sel);
+        const states = {};
+        states.normal = await readCta();
+        await page.keyboard.press('Shift');
+        await btn.focus();
+        states.focus = await readCta();
+        await btn.blur();
+        await btn.hover();
+        states.hover = await readCta();
+        await page.mouse.down();
+        states.active = await readCta();
+        await page.mouse.move(0, 0);
+        await page.mouse.up();
+        for (const [state, stateName] of Object.entries(CTA_STATES)) {
+          cells++;
+          const r = states[state];
+          const label = `${title}・${stateName}`;
+          const [wantBg] = EXPECTED['filled-primary'][state === 'focus' ? 'normal' : state];
+          const bg = effectiveBg(r.layers, r.canvas);
+          const ic = contrast(parse(r.icon), bg);
+          if (own(r.layers[0]) !== own(wantBg)) failures.push(`${label}：底色 ${own(r.layers[0])}，應該是 ${own(wantBg)}`);
+          if (r.opacity !== 1) failures.push(`${label}：被淡化（透明度 ${r.opacity}），應該換底色、不淡化`);
+          if (hex(parse(r.icon)) !== W) failures.push(`${label}：圖示 ${hex(parse(r.icon))}，應該是白色`);
+          if (ic < 4.5) failures.push(`${label}：圖示對比 ${r3(ic)}，不到 4.5`);
+          if (state === 'focus' && r.outline === 'none') failures.push(`${label}：沒有焦點框`);
+          rows.push({ label, bg: own(r.layers[0]), text: hex(parse(r.icon)), textContrast: ic, keyContrast: null });
+        }
+        // 停用：底色不變、整顆淡到 40%
+        cells++;
+        const d = await page.evaluate((sel) => {
+          const b = document.querySelector(sel);
+          const s = getComputedStyle(b);
+          return { bg: s.backgroundColor, opacity: +s.opacity };
+        }, `[data-case="${name}-disabled"] button`);
+        if (own(d.bg) !== own(EXPECTED['filled-primary'].normal[0]) || d.opacity !== 0.4) failures.push(`${title}・停用：底色 ${own(d.bg)}、透明度 ${d.opacity}，應該是 #1a6489、0.4`);
+        rows.push({ label: `${title}・停用`, bg: `${own(d.bg)} ×${d.opacity}`, text: '', textContrast: null, keyContrast: null });
+      } catch (e) {
+        failures.push(`${title}：量的時候出錯（${String(e.message ?? e).split('\n')[0]}）`);
+      } finally {
+        await page.close();
+      }
+    }
+
+    // ── 強制色彩：框線、提示字看得到 ──
+    const fc = await open('button--shortcut-appearances');
+    try {
+      await fc.emulateMedia({ forcedColors: 'active' });
+      await fc.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      for (const name of Object.keys(EXPECTED)) {
+        for (const suffix of ['', '-disabled']) {
+          cells++;
+          const label = `${name}${suffix ? '・停用' : ''}・強制色彩`;
+          const r = await read(fc, `app-button[data-case="${name}${suffix}"]`);
+          const bg = effectiveBg(r.layers, r.canvas);
+          if (r.keys.length !== KEYS) { failures.push(`${label}：⌘K 應該 ${KEYS} 框，量到 ${r.keys.length}`); continue; }
+          for (const [i, k] of r.keys.entries()) {
+            const kb = over(parse(k.border), bg);
+            const kc = over(parse(k.color), bg);
+            const bc = contrast(kb, bg);
+            const tc = contrast(kc, bg);
+            if (bc < 3) failures.push(`${label}：第 ${i + 1} 框線對比 ${r3(bc)}，不到 3，看不到框`);
+            if (!suffix && tc < 4.5) failures.push(`${label}：第 ${i + 1} 框字對比 ${r3(tc)}，不到 4.5`);
+            if (i === 0) rows.push({ label, bg: hex(bg), text: hex(kc), textContrast: tc, keyContrast: bc });
+          }
+        }
+      }
+    } finally {
+      await fc.close();
+    }
+
+    // ── 報讀名稱：跟改之前的寫法一樣 ──
+    const kp = await open('button--shortcut-keys');
+    try {
+      for (const c of ['mac-2', 'mac-3', 'plus-3']) {
+        const host = kp.locator(`app-button[data-case="${c}"]`);
+        const now = await accName(host.locator('button.btn'));
+        // 改之前的寫法：文字一段、提示一段（v0.21.8 的 button.component.html），放進同一頁算名稱
+        const before = await kp.evaluate((c) => {
+          const src = document.querySelector(`app-button[data-case="${c}"]`);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.id = `before-${c}`;
+          b.style.display = 'inline-flex';
+          const t = document.createElement('span');
+          t.className = 'btn__text';
+          t.textContent = src.querySelector('.btn__text').textContent;
+          const s = document.createElement('span');
+          s.className = 'btn__shortcut';
+          s.style.cssText = 'margin-left:auto;padding-left:8px;font-size:11px;opacity:.45;flex-shrink:0';
+          s.textContent = src.querySelector('.btn__shortcut-text').textContent;
+          b.append(t, s);
+          document.body.append(b);
+        }, c);
+        const was = await accName(kp.locator(`#before-${c}`));
+        if (!now || now !== was) failures.push(`報讀名稱（${c}）：現在念「${now}」，改之前念「${was}」`);
+        rows.push({ label: `報讀名稱・${c}`, bg: '', text: `${now}`, textContrast: null, keyContrast: null });
+      }
+    } finally {
+      await kp.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  if (cells !== EXPECTED_CELLS) failures.push(`量了 ${cells} 格，應該是 ${EXPECTED_CELLS} 格`);
+  return { rows, failures, notes, cells };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const opt = (flag) => { const i = args.indexOf(flag); if (i < 0) return ''; const v = args[i + 1]; args.splice(i, 2); return v; };
+  const breakCss = opt('--break');
+  const breakJs = opt('--break-js');
+  const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const dir = args[0] ?? path.join(repo, 'storybook-static');
+  const { rows, failures, notes, cells } = await checkButtonColors(dir, { breakCss, breakJs });
+  console.log('格\t底色\t字色\t字對比\t提示對比（強制色彩時是框線對比；雙行時是說明對比）');
+  for (const r of rows) console.log(`${r.label}\t${r.bg}\t${r.text}\t${r2(r.textContrast)}\t${r2(r.keyContrast)}`);
+  if (notes.length) {
+    console.log(`既有的對比不足（${notes.length} 格，不擋）：`);
+    for (const n of notes) console.log(`  - ${n}`);
+  }
+  if (failures.length) {
+    console.error(`按鈕顏色檢查失敗（${failures.length} 項）：`);
+    for (const f of failures) console.error(`  - ${f}`);
+    process.exit(1);
+  }
+  console.log(`按鈕顏色檢查通過：${cells} 格；filled primary 文字、提示、雙行的標題和說明對比都 ≥ 4.5，新增入口兩種跟 filled primary 同色，其他外觀沒變，強制色彩下框線看得到，報讀名稱跟改之前一樣`);
+}

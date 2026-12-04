@@ -58,9 +58,11 @@
 .btn--full { width: 100%; }
 
 /* ── filled ─────────────────────────────── */
-.btn--filled-primary { background: #3a9ccd; color: #f1f3f5; }
-.btn--filled-primary:hover  { background: #2980ab; }
-.btn--filled-primary:active { background: #1a6489; }
+/* primary 是深藍底白字（calmblue/80）；滑過變淺一階（#287ea9，白字 4.52:1），按下變深一階（calmblue/90）。
+   只有這一組改深藍；--button/action token 沒改，焦點框、選中狀態還是 #3a9ccd */
+.btn--filled-primary { background: #1a6489; color: #ffffff; }
+.btn--filled-primary:hover  { background: #287ea9; }
+.btn--filled-primary:active { background: #0f4a67; }
 
 .btn--filled-success { background: #74ae3e; color: #f1f3f5; }
 .btn--filled-success:hover  { background: #5a8c2c; }
@@ -172,6 +174,13 @@
   color: inherit;
 }
 
+/* filled primary 是深藍底：雙行模式的標題和說明平常、按下也跟滑過一樣用按鈕的白字。
+   用上面預設的深色標題、灰色說明，在深藍底上不到 4.5:1。停用照舊（灰底，標題深色）。 */
+.btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
+.btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc {
+  color: inherit;
+}
+
 /* ── Loading state ── */
 .btn--loading {
   cursor: wait;
@@ -188,13 +197,61 @@
   flex-shrink: 0;
 }
 
-/* 快速鍵提示 badge（用於 action-menu 選項右側） */
+/* 快速鍵提示：每個鍵一個框，字色等於按鈕文字色，框線是文字色的 30%（filled primary 上就是白色 30%）。
+   框線跟著文字色，其他外觀才不會白框配白底。 */
 .btn__shortcut {
+  display: inline-flex;
+  align-items: center;
   margin-left: auto;
   padding-left: 8px;
   font-size: 11px;
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
-  opacity: 0.45;
   letter-spacing: 0;
   flex-shrink: 0;
+}
+
+.btn__keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 框高 16px：XS 的內容區剛好 16px（24 − 上下內距 4×2），不能再高 */
+.btn__key {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 3px;
+  line-height: 1;
+}
+
+/* 原字串：看不見，報讀照念（框是 aria-hidden） */
+.btn__shortcut-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* XXS 內容區只有 13px，放不下框：不畫框，直接顯示原字串 */
+.btn--xxs .btn__keys {
+  display: none;
+}
+
+.btn--xxs .btn__shortcut-text {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
 }
