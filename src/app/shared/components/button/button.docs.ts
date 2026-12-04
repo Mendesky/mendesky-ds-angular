@@ -73,7 +73,7 @@ export const buttonDoc: ComponentApi = {
       name: 'shortcut',
       type: 'string',
       default: "''",
-      desc: '鍵盤快速鍵提示（e.g. "⌘N"），顯示在按鈕右側，參考 Fluent UI secondaryContent 模式。只顯示提示，不綁定快速鍵行為。選單裡的選項要用 app-menu-item，它沒有這個設定。',
+      desc: '鍵盤快速鍵提示（e.g. "⌘N"、"Ctrl+Shift+P"），顯示在按鈕右側，每個鍵一個框。有「+」用「+」拆；沒有「+」時 ⌘ ⇧ ⌥ ⌃ 各自一框，其餘合成一框；其他字串整段一框。XXS 放不下框，直接顯示原字串。框只給眼睛看，報讀念原字串。只顯示提示，不綁定快速鍵行為；不傳或傳空字串就不顯示。選單裡的選項要用 app-menu-item，它沒有這個設定。',
     },
     {
       name: 'clickableWhenDisabled',

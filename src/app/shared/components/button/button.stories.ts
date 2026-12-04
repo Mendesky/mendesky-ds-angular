@@ -60,6 +60,10 @@ const meta: Meta<ButtonComponent> = {
       control: 'object',
       description: '文字之後的 app-label（null = 隱藏）。格式：{ text, color, size? }',
     },
+    shortcut: {
+      control: 'text',
+      description: '快速鍵提示：每個鍵一個框。有「+」用「+」拆；沒有「+」時 ⌘ ⇧ ⌥ ⌃ 各自一框。只顯示，不綁快速鍵',
+    },
     disabled: {
       control: 'boolean',
       table: { defaultValue: { summary: 'false' } },
@@ -189,6 +193,79 @@ export const WithAllLabels: Story = {
     text: '我的項目',
     rightLabel:  { text: '全部', color: 'GreyOutline' } satisfies BtnLabelConfig,
   },
+};
+
+// ── 快速鍵提示 ───────────────────────────────────────
+// 每個鍵一個框；框只給眼睛看，報讀念原字串。scripts/check-button-colors.mjs 用這三個範例量顏色、對比與報讀名稱。
+export const ShortcutKeys: Story = {
+  render: () => ({
+    template: `
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <app-button data-case="mac-2" variant="filled" color="primary" size="M" text="新增" shortcut="⌘N"></app-button>
+        <app-button data-case="mac-3" variant="filled" color="primary" size="M" text="開啟指令" shortcut="⌘⇧P"></app-button>
+        <app-button data-case="plus-3" variant="filled" color="primary" size="M" text="開啟指令" shortcut="Ctrl+Shift+P"></app-button>
+      </div>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
+};
+
+const SHORTCUT_APPEARANCES: Array<[string, string]> = [
+  ['filled', 'primary'], ['filled', 'success'], ['filled', 'danger'], ['filled', 'neutral'],
+  ['tonal', 'primary'], ['tonal', 'neutral'],
+  ['outlined', 'primary'], ['outlined', 'success'], ['outlined', 'neutral'],
+  ['ghost', 'primary'], ['ghost', 'neutral'], ['ghost', 'danger'],
+  ['elevated', 'primary'],
+];
+
+/** 每種外觀各一顆，再加一排停用：快速鍵提示的字色跟著按鈕文字色，框線是文字色的 30% */
+export const ShortcutAppearances: Story = {
+  render: () => ({
+    props: { rows: SHORTCUT_APPEARANCES },
+    template: `
+      <div style="display:grid;grid-template-columns:repeat(2,max-content);gap:12px 24px;align-items:center;">
+        @for (r of rows; track $index) {
+          <app-button [attr.data-case]="r[0] + '-' + r[1]" [variant]="$any(r[0])" [color]="$any(r[1])" size="M" text="新增" shortcut="⌘N"></app-button>
+          <app-button [attr.data-case]="r[0] + '-' + r[1] + '-disabled'" [variant]="$any(r[0])" [color]="$any(r[1])" size="M" text="新增" shortcut="⌘N" [disabled]="true"></app-button>
+        }
+      </div>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
+};
+
+/** 各尺寸 × 內容。XXS 放不下框，直接顯示原字串；最後一欄是固定寬度的長文字，文字變刪節號、提示完整 */
+export const ShortcutSizes: Story = {
+  render: () => ({
+    props: { sizes: ['XXS', 'XS', 'S', 'M', 'L'] },
+    template: `
+      <div style="display:grid;grid-template-columns:repeat(5,max-content);gap:12px 16px;align-items:center;">
+        @for (s of sizes; track s) {
+          <app-button [attr.data-case]="s + '-none'" variant="filled" color="primary" [size]="$any(s)" text="新增"></app-button>
+          <app-button [attr.data-case]="s + '-mac-2'" variant="filled" color="primary" [size]="$any(s)" text="新增" shortcut="⌘N"></app-button>
+          <app-button [attr.data-case]="s + '-mac-3'" variant="filled" color="primary" [size]="$any(s)" text="新增" shortcut="⌘⇧P"></app-button>
+          <app-button [attr.data-case]="s + '-plus-3'" variant="filled" color="primary" [size]="$any(s)" text="新增" shortcut="Ctrl+Shift+P"></app-button>
+          <div style="width:160px;">
+            <app-button [attr.data-case]="s + '-long'" variant="filled" color="primary" [size]="$any(s)" [fullWidth]="true" text="把所有選取的項目移到封存區" shortcut="Ctrl+Shift+P"></app-button>
+          </div>
+        }
+      </div>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
+};
+
+/** 雙行模式：快速鍵提示排在說明下面一行，框不被壓扁 */
+export const ShortcutWithDescription: Story = {
+  render: () => ({
+    template: `
+      <div style="width:240px;">
+        <app-button data-case="desc" variant="ghost" color="primary" size="M" [fullWidth]="true"
+          text="匯入資料" description="從試算表匯入，覆蓋目前的內容" shortcut="⌘⇧I"></app-button>
+      </div>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
 };
 
 // ── States ───────────────────────────────────────────
