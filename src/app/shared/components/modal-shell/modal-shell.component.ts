@@ -138,6 +138,8 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
    */
   private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    // 輸入法選字中（注音、拼音）按 Esc 是取消選字，不是關閉。Safari 選字中的 keyCode 是 229、isComposing 不一定是 true
+    if (event.isComposing || event.keyCode === 229) return;
     if (!this.isOpen) return;
     // 只有 stack 最上層的 modal 才回應 Escape
     if (!this.modalStack.isTopmost(this.modalId)) return;

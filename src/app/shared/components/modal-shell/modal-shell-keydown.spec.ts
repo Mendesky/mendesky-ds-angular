@@ -44,8 +44,8 @@ describe('ModalShellComponent — 鍵盤監聽效能（只在打開時聽、在 
   let tickSpy: jasmine.Spy;
 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  const press = (key: string): KeyboardEvent => {
-    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  const press = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
     document.dispatchEvent(e);
     return e;
   };
@@ -165,6 +165,29 @@ describe('ModalShellComponent — 鍵盤監聽效能（只在打開時聽、在 
     expect(host.log).toEqual(['upper']);
     expect(tickSpy.calls.count()).toBe(1);
   });
+
+  // 注音、拼音選字中按 Esc 是取消選字：真的 KeyboardEvent 帶 isComposing，或 Safari 的 keyCode 229
+  for (const [what, init] of [
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229，Safari', { keyCode: 229 } as KeyboardEventInit],
+  ] as Array<[string, KeyboardEventInit]>) {
+    it(`注音選字中按 Esc（${what}）：不送出 escapePress、不擋預設、不跑變更檢查；選完字再按 Esc 才關`, async () => {
+      await render({ lowerOpen: true });
+      attachToApp(fixture);
+      await settle();
+      countTicks();
+      const e = press('Escape', init);
+      expect(e.isComposing || e.keyCode === 229).withContext('前提：事件真的帶著選字中的標記').toBeTrue();
+      expect(tickSpy).withContext('選字中的 Esc 不回 zone').not.toHaveBeenCalled();
+      expect(e.defaultPrevented).toBeFalse();
+      await settle();
+      expect(host.log).toEqual([]);
+      expect(host.lowerOpen).toBeTrue();
+      press('Escape');
+      await settle();
+      expect(host.log).toEqual(['lower']);
+    });
+  }
 
   for (const upperFirst of [false, true]) {
     it(`兩層都開，按一次 Esc 只關最上層（上層${upperFirst ? '先' : '後'}建立、後打開）`, async () => {
