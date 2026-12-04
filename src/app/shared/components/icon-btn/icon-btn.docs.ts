@@ -14,7 +14,7 @@ export const iconBtnDoc: ComponentApi = {
       name: 'propClass',
       type: 'IconBtnClass',
       default: "'Normal'",
-      desc: 'Normal | Warning | CardBtn | CardBtnPdSmall | Modal | SectionBtn | Drag | Block | Block-Transparent | Icon+Text | PrimaryFilled。PrimaryFilled 是實心主色、白色圖示、圓角方形，給頁面主要的新增入口，搭配 size="12"；外觀同全域 .app-action-cta-btn（滑過 85% 不透明、停用 40% 不透明）。**沒有 Floating**（2026-08-18 撤除）：DS 外部化成 @mendesky/ds-angular 後該 variant 不存在。要「浮在 backdrop 上的白底圓鈕」請用 SectionBtn（size=24 剛好 44×44、透明底），白底圓形與落影由消費端的 wrapper 出（外包一層白底圓形容器並加落影）。',
+      desc: 'Normal | Warning | CardBtn | CardBtnPdSmall | Modal | SectionBtn | Drag | Block | Block-Transparent | Icon+Text | PrimaryFilled。PrimaryFilled 是深藍底 #1a6489 配白色圖示、圓角方形，給頁面主要的新增入口，搭配 size="12"；滑過底色變淺成 #287ea9、按下變深成 #0f4a67（跟 app-button 的 filled primary 同色），停用 40% 不透明；外觀同全域 .app-action-cta-btn。**沒有 Floating**（2026-08-18 撤除）：DS 外部化成 @mendesky/ds-angular 後該 variant 不存在。要「浮在 backdrop 上的白底圓鈕」請用 SectionBtn（size=24 剛好 44×44、透明底），白底圓形與落影由消費端的 wrapper 出（外包一層白底圓形容器並加落影）。',
     },
     {
       name: 'active',

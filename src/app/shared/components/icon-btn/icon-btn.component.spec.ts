@@ -90,11 +90,12 @@ describe('IconBtnComponent — PrimaryFilled 與 size="12"', () => {
     expect([w.width, w.height]).toEqual([12, 12]);
   });
 
-  it('主色底、白色圖示、圓角 4px', () => {
+  it('深藍底 #1a6489（跟 app-button filled primary 同色）、白色圖示、圓角 4px、平常不淡化', () => {
     const cs = getComputedStyle(btn());
-    expect(cs.backgroundColor).toBe('rgb(58, 156, 205)');
+    expect(cs.backgroundColor).toBe('rgb(26, 100, 137)');
     expect(cs.color).toBe('rgb(255, 255, 255)');
     expect(cs.borderTopLeftRadius).toBe('4px');
+    expect(cs.opacity).toBe('1');
   });
 
   it('停用時 40% 不透明，跟全域新增鈕一樣（其他外觀是 50%）', () => {
@@ -106,6 +107,56 @@ describe('IconBtnComponent — PrimaryFilled 與 size="12"', () => {
 
   it('ariaLabel 落在內層按鈕', () => {
     expect(btn().getAttribute('aria-label')).toBe('新增項目');
+  });
+});
+
+/**
+ * 全域 .app-action-cta-btn（本體 core.scss）：沒有元件可用的地方（例如空狀態裡的 [+]）用它，
+ * 外觀要跟 PrimaryFilled 一樣。Karma 量平常、停用；滑過、按下在 scripts/check-button-colors.mjs 用真的滑鼠量。
+ */
+@Component({
+  standalone: true,
+  imports: [IconBtnComponent, IconComponent],
+  template: `
+    <app-icon-btn size="12" propClass="PrimaryFilled" ariaLabel="新增" [disabled]="disabled">
+      <app-icon name="Plus" size="12"></app-icon>
+    </app-icon-btn>
+    <button type="button" class="app-action-cta-btn" aria-label="新增" [disabled]="disabled">
+      <app-icon name="Plus" size="12" style="color:#fff"></app-icon>
+    </button>
+  `,
+})
+class CtaPairHostComponent {
+  disabled = false;
+}
+
+describe('全域 .app-action-cta-btn 跟 PrimaryFilled 同一個外觀', () => {
+  let fixture: ComponentFixture<CtaPairHostComponent>;
+  const filled = () => fixture.nativeElement.querySelector('button.icon-btn') as HTMLButtonElement;
+  const cta = () => fixture.nativeElement.querySelector('button.app-action-cta-btn') as HTMLButtonElement;
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(CtaPairHostComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => fixture.destroy());
+
+  it('平常：深藍底 #1a6489、24px 高、圓角 4px、不淡化，兩種一樣', () => {
+    for (const [name, el] of [['PrimaryFilled', filled()], ['.app-action-cta-btn', cta()]] as const) {
+      const cs = getComputedStyle(el);
+      expect(cs.backgroundColor).withContext(name).toBe('rgb(26, 100, 137)');
+      expect(cs.height).withContext(name).toBe('24px');
+      expect(cs.borderTopLeftRadius).withContext(name).toBe('4px');
+      expect(cs.opacity).withContext(name).toBe('1');
+    }
+  });
+
+  it('停用：兩種都淡到 40%', () => {
+    fixture.componentInstance.disabled = true;
+    fixture.detectChanges();
+    expect(getComputedStyle(filled()).opacity).toBe('0.4');
+    expect(getComputedStyle(cta()).opacity).toBe('0.4');
   });
 });
 
