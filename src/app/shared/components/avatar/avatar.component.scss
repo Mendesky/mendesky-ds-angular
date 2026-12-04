@@ -20,12 +20,19 @@
 .avatar--240 { width: 240px; height: 240px; }
 
 /* ── Thumb ── */
+/* 照片填滿整個圓（跟文字同一個大小）。有給 text 時疊在文字上面，載完前透明（.avatar-img--pending） */
 .avatar-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
   transition: transform 0.2s var(--ease-enter);
+}
+
+.avatar-img--pending {
+  opacity: 0;
 }
 
 /* ── Inner (Text & Icon) ── */
@@ -51,14 +58,26 @@
   white-space: nowrap;
 }
 
-.avatar--28.avatar--text  .avatar-label { font-size: 1em; letter-spacing: 0.24px; }
-.avatar--36.avatar--text  .avatar-label { font-size: 16px; }
-.avatar--44.avatar--text  .avatar-label { font-size: 20px; }
-.avatar--56.avatar--text  .avatar-label { font-size: 20px; }
-.avatar--64.avatar--text  .avatar-label { font-size: 24px; }
-.avatar--96.avatar--text  .avatar-label { font-size: 36px; }
-.avatar--128.avatar--text .avatar-label { font-size: 50px; }
-.avatar--240.avatar--text .avatar-label { font-size: 75px; }
+/* 一個字的字級（Text，以及 Thumb 改顯示文字時） */
+.avatar--28  .avatar-label { font-size: 1em; letter-spacing: 0.24px; }
+.avatar--36  .avatar-label { font-size: 16px; }
+.avatar--44  .avatar-label { font-size: 20px; }
+.avatar--56  .avatar-label { font-size: 20px; }
+.avatar--64  .avatar-label { font-size: 24px; }
+.avatar--96  .avatar-label { font-size: 36px; }
+.avatar--128 .avatar-label { font-size: 50px; }
+.avatar--240 .avatar-label { font-size: 75px; }
+
+/* 兩個字（textMode="lastTwo"）：約直徑的 0.375 倍，兩個字的四個角都在圓裡（2026-12-03 使用者決定用「建議」欄，28 也顯示兩個字） */
+.avatar--two-chars .avatar-label { letter-spacing: 0; }
+.avatar--28.avatar--two-chars  .avatar-label { font-size: 11px; }
+.avatar--36.avatar--two-chars  .avatar-label { font-size: 13px; }
+.avatar--44.avatar--two-chars  .avatar-label { font-size: 16px; }
+.avatar--56.avatar--two-chars  .avatar-label { font-size: 21px; }
+.avatar--64.avatar--two-chars  .avatar-label { font-size: 24px; }
+.avatar--96.avatar--two-chars  .avatar-label { font-size: 36px; }
+.avatar--128.avatar--two-chars .avatar-label { font-size: 48px; }
+.avatar--240.avatar--two-chars .avatar-label { font-size: 90px; }
 
 /* ── Icon variant ── */
 .avatar-icon-inner {
@@ -105,6 +124,7 @@ button.avatar-root {
 }
 
 .avatar--clickable.avatar--text:hover .avatar-text-inner::after,
+.avatar--clickable.avatar--thumb:hover .avatar-text-inner::after,
 .avatar--clickable.avatar--icon:hover .avatar-icon-inner::after {
   background: rgba(0, 0, 0, 0.3);
 }
@@ -117,4 +137,14 @@ button.avatar-root {
 /* Press / Active: border */
 .avatar--clickable:active {
   border: 1px solid #e7e7e7;
+}
+
+/* 減少動態：照片放大、變暗、換底色都直接到位，不播動畫 */
+@media (prefers-reduced-motion: reduce) {
+  .avatar-img,
+  .avatar-text-inner::after,
+  .avatar-icon-inner,
+  .avatar-icon-inner::after {
+    transition: none;
+  }
 }

@@ -1,6 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { AvatarComponent, AvatarClass, AvatarSize } from '../../../../index';
 
+/** 範例用的照片：內嵌的圖，不連外部網路 */
+const PHOTO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#c9a27e"/>' +
+      '<circle cx="32" cy="25" r="12" fill="#5b4636"/><ellipse cx="32" cy="58" rx="22" ry="16" fill="#5b4636"/></svg>',
+  );
+/** 載入會失敗的照片：解不開的圖片資料（不發網路請求） */
+const BROKEN_PHOTO = 'data:image/png;base64,AAAA';
+
 const meta: Meta<AvatarComponent> = {
   title: '展示元件/Avatar',
   id: 'avatar',
@@ -22,8 +32,14 @@ const meta: Meta<AvatarComponent> = {
       control: { type: 'text' },
     },
     text: {
-      description: 'Text 模式用：顯示文字（通常取姓名第一字）',
+      description: '完整名字，依 textMode 取字顯示；Thumb 有給時，照片不在就改顯示文字',
       control: { type: 'text' },
+    },
+    textMode: {
+      description: "取哪幾個字：'first' 第一個字／'lastTwo' 最後兩個字",
+      control: { type: 'select' },
+      options: ['first', 'lastTwo'],
+      table: { defaultValue: { summary: "'first'" } },
     },
     iconName: {
       description: 'Icon 模式用：icon registry 中的 icon 名稱',
@@ -39,6 +55,7 @@ const meta: Meta<AvatarComponent> = {
     size: 44,
     src: '',
     text: '張',
+    textMode: 'first',
     iconName: 'User',
     clickable: false,
   },
@@ -133,5 +150,100 @@ export const Clickable: Story = {
       </div>
     `,
     props: {},
+  }),
+};
+
+const cell = (avatar: string, caption: string) => `
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          ${avatar}
+          <span style="font-size:11px;color:#686868;">${caption}</span>
+        </div>`;
+
+export const LastTwo: Story = {
+  name: '取最後兩個字',
+  args: {
+    propClass: 'Text',
+    size: 44,
+    text: '陳安安',
+    textMode: 'lastTwo',
+  },
+};
+
+export const LastTwoNames: Story = {
+  name: '取最後兩個字：各種名字',
+  render: () => ({
+    template: `
+      <div style="display:flex; align-items:flex-end; gap:24px; padding:24px; flex-wrap:wrap;">
+        ${[
+          ['林', '一個字'],
+          ['林一', '兩個字'],
+          ['王小明', '三個字'],
+          ['Alex Chen', '英文名'],
+          ['Alex', '一個詞的英文名'],
+          ['嘉威 Annie Chen', '中英混合'],
+          ['Annie 陳', '英文名在前'],
+          ['單位 陳安安(部門)', '有括號'],
+          ['陳安安【台北】', '方頭括號'],
+          ['(外部)', '只有括號'],
+          ['+3', '溢出計數'],
+        ]
+          .map(([name, caption]) => cell(`<app-avatar propClass="Text" [size]="44" text="${name}" textMode="lastTwo"></app-avatar>`, `${caption}：${name}`))
+          .join('')}
+      </div>
+    `,
+    props: {},
+  }),
+};
+
+export const LastTwoSizes: Story = {
+  name: '取最後兩個字：所有尺寸',
+  render: () => ({
+    template: `
+      <div style="display:flex; flex-direction:column; gap:16px; padding:24px;">
+        ${['陳安安', 'Will Moore']
+          .map(
+            (name) => `
+        <div style="display:flex; align-items:flex-end; gap:24px; flex-wrap:wrap;">
+          ${[28, 36, 44, 56, 64, 96, 128, 240]
+            .map((size) => cell(`<app-avatar propClass="Text" [size]="${size}" text="${name}" textMode="lastTwo"></app-avatar>`, `${size}`))
+            .join('')}
+        </div>`,
+          )
+          .join('')}
+      </div>
+    `,
+    props: {},
+  }),
+};
+
+export const ThumbFallback: Story = {
+  name: '照片退回文字',
+  render: () => ({
+    template: `
+      <div style="display:flex; align-items:flex-end; gap:24px; padding:24px;">
+        ${cell(`<app-avatar data-case="thumb-photo" propClass="Thumb" [size]="44" [src]="photo" text="陳安安" textMode="lastTwo"></app-avatar>`, '照片正常')}
+        ${cell(`<app-avatar data-case="thumb-nosrc" propClass="Thumb" [size]="44" src="" text="陳安安" textMode="lastTwo"></app-avatar>`, '沒有照片')}
+        ${cell(`<app-avatar data-case="thumb-failed" propClass="Thumb" [size]="44" [src]="broken" text="陳安安" textMode="lastTwo"></app-avatar>`, '照片載入失敗')}
+      </div>
+    `,
+    props: { photo: PHOTO, broken: BROKEN_PHOTO },
+  }),
+};
+
+/** 可點擊的每一種頭像：滑過、按下、鍵盤焦點、強制色彩、減少動態都在這裡量（scripts/check-avatar.mjs） */
+export const ClickableKinds: Story = {
+  name: '可點擊：各種頭像',
+  render: () => ({
+    template: `
+      <div style="display:flex; align-items:flex-end; gap:24px; padding:24px;">
+        ${cell(`<app-avatar data-case="text-first" propClass="Text" [size]="44" text="陳安安" [clickable]="true"></app-avatar>`, '文字・第一個字')}
+        ${cell(`<app-avatar data-case="text-lasttwo" propClass="Text" [size]="44" text="陳安安" textMode="lastTwo" [clickable]="true"></app-avatar>`, '文字・最後兩個字')}
+        ${cell(`<app-avatar data-case="thumb-photo" propClass="Thumb" [size]="44" [src]="photo" text="陳安安" textMode="lastTwo" [clickable]="true"></app-avatar>`, '照片')}
+        ${cell(`<app-avatar data-case="thumb-nosrc" propClass="Thumb" [size]="44" src="" text="陳安安" textMode="lastTwo" [clickable]="true"></app-avatar>`, '沒有照片')}
+        ${cell(`<app-avatar data-case="thumb-failed" propClass="Thumb" [size]="44" [src]="broken" text="陳安安" textMode="lastTwo" [clickable]="true"></app-avatar>`, '照片載入失敗')}
+        ${cell(`<app-avatar data-case="icon" propClass="Icon" [size]="44" iconName="User" ariaLabel="個人面板" [clickable]="true"></app-avatar>`, '圖示')}
+      </div>
+    `,
+    props: { photo: PHOTO, broken: BROKEN_PHOTO },
   }),
 };
