@@ -14,7 +14,7 @@ import { MenuItemComponent } from '../menu-item/menu-item.component';
  * - 圖示按鈕是正方形：S 24、M 28、L 32；槽比按鈕高 4px。
  * - 圓角型外觀不變。
  * 2026-11-24 起（本體 #59 規格「選中的顏色看用途」）：
- * - 表單型也吃 color：不設或 progress＝綠 #74ae3e（填寫進度）；primary＝深藍 #1a6489；neutral＝深灰 #686868。
+ * - 表單型也吃 color：不設或 progress＝綠（填寫進度，原本 #74ae3e，2026-12-08 改成 Green 85 #538227，白字 4.58:1）；primary＝深藍 #1a6489；neutral＝深灰 #686868。
  * - 檢視型不設 color 是深灰；progress 也是深灰（檢視型不拿來作答）。
  * - 表單型深藍、深灰選中時焦點框白色；強制色彩下表單型選中改用系統反白色（三種顏色都是）。
  * 2026-11-24 起（帶選單的選項，例：「合計｜分布 ▾｜走勢 ▾」）：
@@ -417,7 +417,7 @@ describe('ButtonGroupComponent', () => {
   });
 
   describe('表單型的選中色（看用途）', () => {
-    const GREEN = 'rgb(116, 174, 62)';
+    const GREEN = 'rgb(83, 130, 39)';
     const BLUE = 'rgb(26, 100, 137)';
     const GREY = 'rgb(104, 104, 104)';
     const WHITE = 'rgb(255, 255, 255)';
@@ -478,7 +478,7 @@ describe('ButtonGroupComponent', () => {
 
     it('有錯誤時：框變紅，選中的顏色不變', () => {
       form({ color: 'primary', errorMessage: '請選一項' });
-      expect(cs(group()).borderTopColor).toBe('rgb(204, 82, 82)');
+      expect(cs(group()).borderTopColor).toBe('rgb(201, 72, 72)');
       expect(cs(items()[1]).backgroundColor).toBe(BLUE);
     });
 

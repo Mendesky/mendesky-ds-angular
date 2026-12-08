@@ -69,7 +69,7 @@ export class LabelComponent {
     Grey16:      'text--body',    // #686868（淺灰底，深字）
     Grey25:      'text--body',    // #686868（淺灰底，深字）
     Green:       'text--body',    // #686868（白底綠框，深字）
-    Red:         'text--error',   // #cc5252（白底紅框，紅字）
+    Red:         'text--error',   // #c94848（白底紅框，紅字）
     SoftBlue:    'text--white',   // white（藍底）
     Blue:        'text--white',   // white（藍底）
     SeaGreen:    'text--white',   // white（綠底）
@@ -96,7 +96,7 @@ export class LabelComponent {
     Grey16:      'icon--body',
     Grey25:      'icon--body',
     Green:       'icon--body',
-    Red:         'icon--error',   // #cc5252
+    Red:         'icon--error',   // #c94848
     SoftBlue:    'icon--white',
     Blue:        'icon--white',
     SeaGreen:    'icon--white',

@@ -230,18 +230,18 @@ describe('MenuItemComponent', () => {
       expect(btn('delete').hasAttribute('aria-pressed')).toBeFalse();
     });
 
-    it('tone="danger" 的文字是 DS ghost 危險按鈕的紅 rgb(204, 82, 82)', () => {
-      expect(getComputedStyle(btn('delete')).color).toBe('rgb(204, 82, 82)');
+    it('tone="danger" 的文字是 DS ghost 危險按鈕的紅 rgb(201, 72, 72)', () => {
+      expect(getComputedStyle(btn('delete')).color).toBe('rgb(201, 72, 72)');
     });
 
-    it('tone="danger" 加了說明：標題和圖示都是紅字 rgb(204, 82, 82)、標題照樣粗體，說明維持淺灰 rgb(147, 147, 147)', () => {
+    it('tone="danger" 加了說明：標題和圖示都是紅字 rgb(201, 72, 72)、標題照樣粗體，說明維持淺灰 rgb(147, 147, 147)', () => {
       const b = btn('purge');
       const label = b.querySelector('.mi__label') as HTMLElement;
       const desc = b.querySelector('.mi__desc') as HTMLElement;
       const icon = b.querySelector('app-icon') as HTMLElement;
-      expect(getComputedStyle(label).color).toBe('rgb(204, 82, 82)');
+      expect(getComputedStyle(label).color).toBe('rgb(201, 72, 72)');
       expect(getComputedStyle(label).fontWeight).toBe('600');
-      expect(getComputedStyle(icon).color).toBe('rgb(204, 82, 82)');
+      expect(getComputedStyle(icon).color).toBe('rgb(201, 72, 72)');
       expect(getComputedStyle(desc).color).toBe('rgb(147, 147, 147)');
     });
 

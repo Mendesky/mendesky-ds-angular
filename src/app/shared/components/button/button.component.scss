@@ -64,12 +64,14 @@
 .btn--filled-primary:hover  { background: #287ea9; }
 .btn--filled-primary:active { background: #0f4a67; }
 
-.btn--filled-success { background: #74ae3e; color: #f1f3f5; }
-.btn--filled-success:hover  { background: #5a8c2c; }
-.btn--filled-success:active { background: #426a1c; }
+/* success 是 Green 85 底白字，對比 4.58:1；滑過、按下是 Green 85 疊 18%、36% 黑 */
+.btn--filled-success { background: #538227; color: #ffffff; }
+.btn--filled-success:hover  { background: #446b20; } /* Green 85 疊 18% 黑，白字 6.23:1 */
+.btn--filled-success:active { background: #355319; } /* Green 85 疊 36% 黑，白字 8.74:1 */
 
-.btn--filled-danger { background: #ff7373; color: #f1f3f5; }
-.btn--filled-danger:hover  { background: #cc5252; }
+/* danger 一律白字。滑過的 #c94848 配白字 4.66:1、按下的 #b22424 是 6.62:1；平常的 #ff7373 只有 2.64:1，另外處理 */
+.btn--filled-danger { background: #ff7373; color: #ffffff; }
+.btn--filled-danger:hover  { background: #c94848; }
 .btn--filled-danger:active { background: #b22424; }
 
 .btn--filled-neutral { background: #7d7d7d; color: #f1f3f5; }
@@ -98,8 +100,8 @@
   color: #686868;
   border: 1px solid #e7e7e7;
 }
-.btn--outlined-success:hover  { background: #ffffff; color: #686868; border-color: #74ae3e; }
-.btn--outlined-success:active { background: #5a8c2c; color: #f1f3f5; border-color: transparent; }
+.btn--outlined-success:hover  { background: #ffffff; color: #686868; border-color: #538227; }
+.btn--outlined-success:active { background: #355319; color: #ffffff; border-color: transparent; }
 
 .btn--outlined-neutral {
   background: rgba(255, 255, 255, 0.7);
@@ -118,9 +120,9 @@
 .btn--ghost-neutral:hover  { background: #939393; color: #f1f3f5; }
 .btn--ghost-neutral:active { background: #686868; color: #f1f3f5; }
 
-.btn--ghost-danger { background: transparent; color: #cc5252; }
-.btn--ghost-danger:hover  { background: #ff7373; color: #f1f3f5; }
-.btn--ghost-danger:active { background: #cc5252; color: #f1f3f5; }
+.btn--ghost-danger { background: transparent; color: #c94848; }
+.btn--ghost-danger:hover  { background: #ff7373; color: #ffffff; }
+.btn--ghost-danger:active { background: #c94848; color: #ffffff; }
 
 /* ── elevated ────────────────────────────── */
 .btn--elevated { background: transparent; color: #686868; }
@@ -178,10 +180,12 @@
   color: inherit;
 }
 
-/* filled primary 是深藍底：雙行模式的標題和說明平常、按下也跟滑過一樣用按鈕的白字。
-   用上面預設的深色標題、灰色說明，在深藍底上不到 4.5:1。停用照舊（灰底，標題深色）。 */
+/* filled primary 是深藍底、filled success 是深綠底：雙行模式的標題和說明平常、按下也跟滑過一樣用按鈕的白字。
+   用上面預設的深色標題、灰色說明，深藍底上不到 4.5:1；深綠 #538227 上標題只有 3.66:1、說明 1.49:1。停用照舊（灰底，標題深色）。 */
 .btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
-.btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc {
+.btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc,
+.btn--filled-success.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
+.btn--filled-success.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc {
   color: inherit;
 }
 

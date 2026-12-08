@@ -36,9 +36,9 @@
   }
 
   &--error {
-    border-color: var(--button\/error, #cc5252);
+    border-color: var(--button\/error, #c94848);
 
-    &:hover { border-color: var(--button\/error, #cc5252); }
+    &:hover { border-color: var(--button\/error, #c94848); }
   }
 
   &:not(&--open):not(&--error):hover {

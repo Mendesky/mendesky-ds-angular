@@ -70,6 +70,6 @@
 }
 
 /* 刪除（列/欄/整表）：危險色（決策 2：靠 undo、不彈 dialog，鈕加重提示） */
-.grip-item--danger { color: var(--button\/error, #cc5252); }
+.grip-item--danger { color: var(--button\/error, #c94848); }
 .grip-item--danger .grip-item__icon { color: inherit; }   /* icon 隨文字轉紅，不套 secondary */
-.grip-item--danger:hover { background: rgba(204, 82, 82, 0.1); }
+.grip-item--danger:hover { background: rgba(201, 72, 72, 0.1); }

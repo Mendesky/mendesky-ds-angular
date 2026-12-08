@@ -91,7 +91,7 @@ export const StyleInheritance: Story = {
   parameters: { controls: { disable: true } },
   render: () => ({
     template: `
-      <div style="margin:24px;padding:12px 16px;border:1px dashed #bebebe;border-radius:8px;color:#cc5252;--demo-bg:#fdecea;font-size:14px;">
+      <div style="margin:24px;padding:12px 16px;border:1px dashed #bebebe;border-radius:8px;color:#c94848;--demo-bg:#fdecea;font-size:14px;">
         祖先設定了文字顏色與 CSS 變數 --demo-bg。
         <div style="margin-top:12px;padding:8px 12px;border-radius:6px;background:var(--demo-bg, #ffffff);border:1px solid #e5e5e5;">
           留在原處：繼承到紅字與底色

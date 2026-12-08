@@ -218,7 +218,7 @@ describe('SelectComponent — 狀態標記', () => {
     const icon = trigger.querySelector('.select-status') as HTMLElement;
     expect(icon).not.toBeNull();
     expect(icon.getAttribute('aria-hidden')).toBe('true');
-    expect(getComputedStyle(icon).color).toBe('rgb(204, 82, 82)');
+    expect(getComputedStyle(icon).color).toBe('rgb(201, 72, 72)');
     const text = trigger.querySelector('.select-field__text') as HTMLElement;
     expect(text.textContent!.trim()).toBe('第一組');
     expect(icon.getBoundingClientRect().left).toBeGreaterThanOrEqual(text.getBoundingClientRect().right);
@@ -270,7 +270,7 @@ describe('SelectComponent — 狀態標記', () => {
     const marked = options[0];
     const icon = marked.querySelector('.panel-status') as HTMLElement;
     expect(icon.getAttribute('aria-hidden')).toBe('true');
-    expect(getComputedStyle(icon).color).toBe('rgb(204, 82, 82)');
+    expect(getComputedStyle(icon).color).toBe('rgb(201, 72, 72)');
     expect(marked.querySelector('.panel-sr')!.textContent).toContain('需處理');
     expect(options[1].querySelector('.panel-status')).toBeNull();
     expect(options[1].textContent!.trim()).toBe('第二組');
@@ -291,7 +291,7 @@ describe('SelectComponent — 狀態標記', () => {
     const icon = trigger.querySelector('.select-status') as HTMLElement;
     const text = trigger.querySelector('.select-field__text') as HTMLElement;
     expect(getComputedStyle(icon).color).toBe(getComputedStyle(text).color);
-    expect(getComputedStyle(icon).color).not.toBe('rgb(204, 82, 82)');
+    expect(getComputedStyle(icon).color).not.toBe('rgb(201, 72, 72)');
   });
 
   // 可輸入模式的驚嘆號在輸入框外面，不能靠繼承拿到停用的灰色；使用端頁面的字色是深色時最容易看出來
@@ -305,7 +305,7 @@ describe('SelectComponent — 狀態標記', () => {
     expect(input.disabled).toBeTrue();
     expect(icon).not.toBeNull();
     expect(getComputedStyle(icon).color).toBe(getComputedStyle(input).color);
-    expect(getComputedStyle(icon).color).not.toBe('rgb(204, 82, 82)');
+    expect(getComputedStyle(icon).color).not.toBe('rgb(201, 72, 72)');
   });
 
   it('停用的下拉選項：驚嘆號跟停用的文字一樣是灰色', () => {
@@ -319,7 +319,7 @@ describe('SelectComponent — 狀態標記', () => {
     const disabled = options[2];
     const icon = disabled.querySelector('.panel-status') as HTMLElement;
     expect(getComputedStyle(icon).color).toBe(getComputedStyle(disabled).color);
-    expect(getComputedStyle(icon).color).not.toBe('rgb(204, 82, 82)');
+    expect(getComputedStyle(icon).color).not.toBe('rgb(201, 72, 72)');
   });
 
   it('選取框的驚嘆號：滑過顯示狀態文字', fakeAsync(() => {
@@ -459,7 +459,7 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
   ];
   const MANY: SelectOption[] = Array.from({ length: 10 }, (_, i) => ({ value: i, label: `選項 ${i + 1}` }));
   const LONG: SelectOption = { value: 'long', label: '這是一個非常非常非常非常長的選項名稱，用來看放不下的時候' };
-  const RED = 'rgb(204, 82, 82)';
+  const RED = 'rgb(201, 72, 72)';
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [SelectComponent, SelectInFieldHostComponent] }).compileComponents();

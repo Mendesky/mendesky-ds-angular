@@ -127,8 +127,8 @@ describe('BadgeComponent', () => {
       fixture.detectChanges();
       // 這裡驗的是「渲染出來的顏色對不對」。token 本身定義在 DS 的 core.scss，
       // consumer 端的全域樣式來自已安裝的套件版本，未升版前讀不到新 token，
-      // 元件靠 var(--badge/unread, #cc5252) 的 fallback 仍渲染正確顏色。
-      expect(getComputedStyle(badgeEl()!).backgroundColor).toBe('rgb(204, 82, 82)');
+      // 元件靠 var(--badge/unread, #c94848) 的 fallback 仍渲染正確顏色。
+      expect(getComputedStyle(badgeEl()!).backgroundColor).toBe('rgb(201, 72, 72)');
     });
 
     it('class 有命名空間，不與 DS 全域的 .badge 標籤工具類撞名', () => {

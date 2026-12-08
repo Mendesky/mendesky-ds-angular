@@ -26,7 +26,7 @@ const ICON_NAME: Record<CheckboxState, string> = { off: 'CheckBox', on: 'CheckBo
  * 之後以呼叫端傳入的值為準。
  *
  * 顏色：沒有＝text/body；全有、部分＝Color/Green/80。
- * 不用 button/success（#74ae3e）：白色放在上面只有 2.67:1，達不到 WCAG 1.4.11 的 3:1。
+ * 不用 Color/Green/70（#74ae3e）：白色放在上面只有 2.67:1，達不到 WCAG 1.4.11 的 3:1。
  */
 @Component({
   selector: 'app-checkbox',
