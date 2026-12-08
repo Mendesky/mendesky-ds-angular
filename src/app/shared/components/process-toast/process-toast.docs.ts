@@ -15,7 +15,7 @@ export const processToastDoc: ComponentApi = {
       name: 'message',
       type: 'string',
       default: "''",
-      desc: '顯示訊息（單行）',
+      desc: '顯示訊息。最多兩行，超過的部分直接截掉；桌面（768px 以上）有 action 的 toast 最多三行',
     },
     {
       name: 'duration',
@@ -27,13 +27,13 @@ export const processToastDoc: ComponentApi = {
       name: 'size',
       type: "'S' | 'M'",
       default: "'S'",
-      desc: '尺寸：S 為預設輕量小尺寸（260×40px），M 為大尺寸（333×56px）',
+      desc: '尺寸：S 為預設輕量小尺寸（260×40px；桌面 768px 以上有 action 時寬 320px），M 為大尺寸（333×56px）',
     },
     {
       name: 'action',
       type: 'ToastAction',
       default: 'undefined',
-      desc: '選填的 undo 按鈕。提供時於右側顯示文字按鈕；按下呼叫 onClick（通常是呼叫還原 API）並關閉 toast；toast 自動消失代表使用者未反悔，不觸發 onClick',
+      desc: '選填的 undo 按鈕。提供時於右側顯示文字按鈕：延伸到 toast 右緣、上下貼齊，跟訊息之間一條直線；滑過、按下會變深，鍵盤焦點的框畫在按鈕裡面。按下呼叫 onClick（通常是呼叫還原 API）並關閉 toast；toast 自動消失代表使用者未反悔，不觸發 onClick',
     },
     {
       name: 'stackMode',

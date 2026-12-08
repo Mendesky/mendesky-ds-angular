@@ -2,6 +2,7 @@
      [ngClass]="['toast--' + displayType(), 'toast--size-' + size]"
      [class.toast--hiding]="hiding()"
      [class.toast--stack]="stackMode"
+     [class.toast--has-action]="!!action()"
      [attr.role]="displayType() === 'error' ? 'alert' : 'status'"
      [attr.aria-live]="displayType() === 'error' ? 'assertive' : 'polite'"
      aria-atomic="true">
