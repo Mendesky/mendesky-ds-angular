@@ -43,12 +43,12 @@
 }
 
 .toast--success {
-  background: #74ae3e;
+  background: var(--button\/success, #538227); /* Green 85，白字 4.58:1（原本 #74ae3e 只有 2.67:1） */
   color: #ffffff;
 }
 
 .toast--error {
-  background: #cc5252;
+  background: var(--button\/error, #c94848); /* Red 85，白字 4.66:1（原本 #cc5252 是 4.29:1） */
   color: #ffffff;
 }
 
@@ -90,7 +90,7 @@
 }
 
 .toast--congratulation {
-  background: #74ae3e;
+  background: var(--button\/success, #538227);
   color: #ffffff;
 }
 
@@ -108,32 +108,74 @@
   word-break: break-word;
 }
 
+/* 「復原」這類按鈕（2026-12-04 使用者拍板）：
+   - 按鈕延伸到 toast 右緣、上下貼齊，右上、右下跟著 toast 的圓角；跟訊息之間一條直線，顏色是按鈕字色的 25%
+     （裝飾線，按鈕靠字辨識，WCAG 1.4.11 不要求對比）。負邊距＝toast 的內距，兩種尺寸各自寫。
+   - 滑過：綠、紅 toast 疊 18% 黑（綠 #446b20 白字 6.23:1、紅 #a53b3b 6.39:1）；白底 toast 疊 18% 黑 #d1d1d1。
+     原本疊 18% 白，在新的綠底上白字只剩 3.32:1。
+   - 按下（2026-12-08 使用者選「乙 按下再深一階」）：綠、紅 toast 疊 36% 黑（綠 #355319 白字 8.74:1、紅 #812e2e 8.88:1）；
+     白底 toast 疊 26% 黑 #bdbdbd，字改 #333333（6.73:1；#535353 在 #bdbdbd 上只有 4.09:1）。原本疊 26% 白，白字只有 2.9:1、3.07:1。
+   - 白底 toast（loading、running）的按鈕字用次要字色 #535353：白底 7.69:1、滑過的 #d1d1d1 上 5.04:1（原本 #686868 只有 3.65:1）。
+   - 鍵盤焦點：框畫在按鈕裡面、離邊緣 4px。按鈕貼齊 toast 邊緣，框畫在外面會落到頁面底色上看不到。
+     綠、紅 toast：白框，底色跟滑過一樣變深（白框 6.23:1、6.39:1）。
+     白底 toast：焦點藍框，底色維持白（3.08:1）；藍框在滑過的灰底上只有 2.02:1，所以焦點和滑過同時發生時以焦點為準。 */
 .toast__action {
   flex-shrink: 0;
+  align-self: stretch;
   appearance: none;
   border: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
   background: transparent;
   color: inherit;
   font-family: 'Noto Sans TC', sans-serif;
   font-size: 14px;
   font-weight: 600;
-  padding: 4px 8px;
-  border-radius: 6px;
+  margin: -8px -12px -8px 0;
+  padding: 0 16px;
+  border-radius: 0 10px 10px 0;
   cursor: pointer;
   transition: background-color 150ms var(--ease-enter);
 
-  &:hover,
   &:focus-visible {
-    background: rgba(255, 255, 255, 0.18);
+    outline: 2px solid #ffffff;
+    outline-offset: -4px;
   }
+}
 
+.toast--success .toast__action,
+.toast--congratulation .toast__action {
+  &:hover,
+  &:focus-visible { background: var(--button\/success-dark-hover, #446b20); }
+  &:active { background: var(--button\/success-darker-actived, #355319); }
+}
+
+.toast--error .toast__action {
+  &:hover,
+  &:focus-visible { background: var(--color\/red\/90, #a53b3b); }
+  &:active { background: var(--color\/red\/100, #812e2e); }
+}
+
+.toast--loading .toast__action,
+.toast--running .toast__action {
+  color: var(--text\/secondary, #535353);
+
+  &:hover { background: #d1d1d1; } /* 白疊 18% 黑 */
+
+  /* 寫在 :hover 後面、具體度相同：焦點和滑過同時發生時以焦點為準 */
   &:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.7);
-    outline-offset: 2px;
+    background: transparent;
+    outline-color: var(--focus-ring-color, #3a9ccd);
   }
 
   &:active {
-    background: rgba(255, 255, 255, 0.26);
+    background: #bdbdbd; /* 白疊 26% 黑 */
+    color: var(--color\/grey\/100, #333333);
+  }
+
+  /* 用鍵盤按下（焦點＋按下）也以焦點為準：藍框在 #bdbdbd 上只有 1.64:1 */
+  &:focus-visible:active {
+    background: transparent;
+    color: var(--text\/secondary, #535353);
   }
 }
 
@@ -156,8 +198,24 @@
   .toast__action {
     font-size: 13px;
     line-height: 1.4;
-    padding: 2px 6px;
+    margin: -6px -10px -6px 0;
+    padding: 0 12px;
+    border-radius: 0 8px 8px 0;
   }
+}
+
+/* 桌面（768px 以上）有按鈕的 toast：S 從 260 加寬到 320，訊息最多三行（2026-12-04 使用者拍板）。
+   按鈕延伸到右緣、加上分隔線後，260 寬留給訊息的空間太窄。M 本來就是 333px，只放寬到三行。
+   手機不變：寬度照下面的 min(92vw, 400px)，訊息最多兩行。 */
+@media (min-width: bp.$bp-tablet) {
+  .toast--size-S.toast--has-action { width: 320px; }
+  .toast--has-action .toast__msg { -webkit-line-clamp: 3; }
+}
+
+/* 強制色彩（Windows 高對比）：底色換成系統的頁面底色、陰影拿掉，toast 跟頁面融在一起，看不出邊緣。
+   加一圈系統文字色的外框（outline 不佔版面，按鈕照樣貼齊邊緣）。分隔線和焦點框照樣看得到，由 check-toast-action.mjs 量。 */
+@media (forced-colors: active) {
+  .toast { outline: 1px solid CanvasText; }
 }
 
 // ── RWD：手機（<768px）────────────────────────────────────

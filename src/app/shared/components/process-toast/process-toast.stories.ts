@@ -24,7 +24,7 @@ const meta: Meta<ProcessToastComponent> = {
       table: { defaultValue: { summary: '3000 / 5000 (有 action)' } },
     },
     size: {
-      description: 'Toast 尺寸：M（333×56px）/ S（260×40px 輕量版，元件預設）。這頁範例預設用 M',
+      description: 'Toast 尺寸：M（333×56px）/ S（260×40px 輕量版，元件預設；桌面 768px 以上有 action 時寬 320px）。這頁範例預設用 M',
       control: { type: 'select' },
       options: ['M', 'S'] satisfies ToastSize[],
       table: { defaultValue: { summary: 'S' } },
@@ -114,6 +114,33 @@ export const WithUndoSmall: Story = {
   },
 };
 
+export const ActionTypes: Story = {
+  name: '含按鈕的三種 toast',
+  parameters: {
+    docs: {
+      description: {
+        story: '成功、失敗、進行中各帶一個按鈕。按鈕延伸到 toast 右緣，跟訊息之間有一條直線；桌面（768px 以上）有按鈕的 S 寬 320px，訊息最多三行。滑過、按下、用 Tab 移到按鈕上可以看各狀態的顏色。',
+      },
+    },
+  },
+  render: () => ({
+    template: `
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:12px;padding:16px;">
+        <app-process-toast type="success" message="已移除項目" size="S" [stackMode]="true" [duration]="99999" [action]="undo"></app-process-toast>
+        <app-process-toast type="error" message="儲存失敗，請稍後再試" size="S" [stackMode]="true" [duration]="99999" [action]="retry"></app-process-toast>
+        <app-process-toast type="loading" message="文件產生中" size="S" [stackMode]="true" [duration]="99999" [action]="cancel"></app-process-toast>
+        <app-process-toast type="success" message="已把三份附件移到「已封存」資料夾，原本的資料夾不會再顯示這些附件；要找回附件，請到「已封存」資料夾按「還原」，附件會回到原本的位置" size="S" [stackMode]="true" [duration]="99999" [action]="undo"></app-process-toast>
+      </div>
+    `,
+    props: {
+      undo: { label: '復原', onClick: () => action('undo-clicked')() },
+      retry: { label: '重試', onClick: () => action('retry-clicked')() },
+      cancel: { label: '取消', onClick: () => action('cancel-clicked')() },
+    },
+    moduleMetadata: { imports: [ProcessToastComponent] },
+  }),
+};
+
 export const Interactive: Story = {
   name: '互動示範（顯示 / 隱藏）',
   render: () => ({
@@ -131,7 +158,7 @@ export const Interactive: Story = {
           </button>
           <button
             (click)="showError()"
-            style="padding:8px 16px;background:#cc5252;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;"
+            style="padding:8px 16px;background:#c94848;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;"
           >
             顯示錯誤 Toast
           </button>

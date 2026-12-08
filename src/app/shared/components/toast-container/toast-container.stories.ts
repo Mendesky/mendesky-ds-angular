@@ -171,6 +171,22 @@ export const Stacked: Story = {
   }),
 };
 
+// ── 寬窄混在一起：桌面右緣對齊、手機每顆填滿容器（scripts/check-toast-action.mjs 量）────
+export const MixedWidths: Story = {
+  name: '有按鈕和沒按鈕疊在一起',
+  parameters: { controls: { disable: true } },
+  render: () => ({
+    props: {
+      toasts: [
+        { type: 'success', message: '已儲存' },
+        { type: 'success', message: '已匯入範本資料', action: { label: '復原', onClick: action('復原') } },
+      ] satisfies ToastInput[],
+    },
+    template: `<story-toast-preview [toasts]="toasts"></story-toast-preview>`,
+    moduleMetadata: { imports: [ToastPreviewComponent] },
+  }),
+};
+
 // ── 含復原（唯一可點的 toast）───────────────────────────
 export const WithUndo: Story = {
   name: '含復原（可點擊）',
