@@ -763,7 +763,7 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
   const value = (r: Rendered) => r.f.componentInstance.displayValue;
   const css = (el: Element, pseudo?: string) => getComputedStyle(el, pseudo);
   const sum = (rgb: string) => rgb.match(/\d+/g)!.slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
-  const RED = 'rgb(204, 82, 82)';
+  const RED = 'rgb(201, 72, 72)';
   const nextFrame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
   it('外框：高度 L 40、M 36（預設）、S 32，圓角 8px', () => {

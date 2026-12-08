@@ -73,7 +73,7 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  color: var(--label\/warning, #cc5252);
+  color: var(--label\/warning, #c94848);
 }
 
 /* 可輸入模式：平常佔滿；有狀態標記時依文字寬度縮起來，驚嘆號緊接在後，剩下的空間留在驚嘆號右邊 */
@@ -208,19 +208,19 @@
 
 /* Error */
 .select-wrap--error .select-box {
-  border-color: var(--border\/error, #cc5252);
+  border-color: var(--border\/error, #c94848);
 }
 
 .select-wrap--error .select-field {
-  color: var(--border\/error, #cc5252);
+  color: var(--border\/error, #c94848);
 
   &::placeholder {
-    color: var(--border\/error, #cc5252);
+    color: var(--border\/error, #c94848);
   }
 }
 
 .select-wrap--error .select-field--placeholder {
-  color: var(--border\/error, #cc5252);
+  color: var(--border\/error, #c94848);
 }
 
 /* Disabled */

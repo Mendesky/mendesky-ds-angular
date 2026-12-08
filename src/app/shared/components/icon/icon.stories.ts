@@ -82,12 +82,12 @@ export const ColorInheritance: Story = {
           <div style="font-size:11px;color:#686868;margin-top:4px;">#3a9ccd</div>
         </div>
         <div style="text-align:center;">
-          <app-icon name="Plus" size="24" style="color:#74ae3e;"></app-icon>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">#74ae3e</div>
+          <app-icon name="Plus" size="24" style="color:#538227;"></app-icon>
+          <div style="font-size:11px;color:#686868;margin-top:4px;">#538227</div>
         </div>
         <div style="text-align:center;">
-          <app-icon name="Plus" size="24" style="color:#cc5252;"></app-icon>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">#cc5252</div>
+          <app-icon name="Plus" size="24" style="color:#c94848;"></app-icon>
+          <div style="font-size:11px;color:#686868;margin-top:4px;">#c94848</div>
         </div>
         <div style="text-align:center;">
           <app-icon name="Plus" size="24" style="color:#686868;"></app-icon>

@@ -18,17 +18,17 @@
 }
 
 .po-process--success {
-  background: var(--button\/success, #74ae3e);
+  background: var(--button\/success, #538227);
   height: 72px;
 }
 
 .po-process--error {
-  background: var(--button\/error, #cc5252);
+  background: var(--button\/error, #c94848);
   height: 72px;
 }
 
 .po-process--congratulation {
-  background: var(--button\/success, #74ae3e);
+  background: var(--button\/success, #538227);
   height: 104px;
   padding-left: calc(200px + 24px);
 }

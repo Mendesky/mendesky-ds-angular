@@ -39,7 +39,7 @@
 
 .tooltip__box--default { background: var(--tooltip\/background, #ffffff); }
 .tooltip__box--grey    { background: var(--button\/neutral, #939393); }
-.tooltip__box--warning { background: var(--icon\/warning, #cc5252); }
+.tooltip__box--warning { background: var(--icon\/warning, #c94848); }
 
 /* Text */
 .tooltip__text {
@@ -71,7 +71,7 @@
 }
 .tooltip__arrow--left.arrow--default { border-right: 5px solid var(--tooltip\/background, #ffffff); }
 .tooltip__arrow--left.arrow--grey    { border-right: 5px solid var(--button\/neutral, #939393); }
-.tooltip__arrow--left.arrow--warning { border-right: 5px solid var(--icon\/warning, #cc5252); }
+.tooltip__arrow--left.arrow--warning { border-right: 5px solid var(--icon\/warning, #c94848); }
 
 /* Arrow pointing RIGHT */
 .tooltip__arrow--right {
@@ -82,7 +82,7 @@
 }
 .tooltip__arrow--right.arrow--default { border-left: 5px solid var(--tooltip\/background, #ffffff); }
 .tooltip__arrow--right.arrow--grey    { border-left: 5px solid var(--button\/neutral, #939393); }
-.tooltip__arrow--right.arrow--warning { border-left: 5px solid var(--icon\/warning, #cc5252); }
+.tooltip__arrow--right.arrow--warning { border-left: 5px solid var(--icon\/warning, #c94848); }
 
 /* Arrow pointing UP */
 .tooltip__arrow--up {
@@ -93,7 +93,7 @@
 }
 .tooltip__arrow--up.arrow--default { border-bottom: 5px solid var(--tooltip\/background, #ffffff); }
 .tooltip__arrow--up.arrow--grey    { border-bottom: 5px solid var(--button\/neutral, #939393); }
-.tooltip__arrow--up.arrow--warning { border-bottom: 5px solid var(--icon\/warning, #cc5252); }
+.tooltip__arrow--up.arrow--warning { border-bottom: 5px solid var(--icon\/warning, #c94848); }
 
 /* Arrow pointing DOWN */
 .tooltip__arrow--down {
@@ -104,7 +104,7 @@
 }
 .tooltip__arrow--down.arrow--default { border-top: 5px solid var(--tooltip\/background, #ffffff); }
 .tooltip__arrow--down.arrow--grey    { border-top: 5px solid var(--button\/neutral, #939393); }
-.tooltip__arrow--down.arrow--warning { border-top: 5px solid var(--icon\/warning, #cc5252); }
+.tooltip__arrow--down.arrow--warning { border-top: 5px solid var(--icon\/warning, #c94848); }
 
 /* ─── 觸控裝置隱藏 ───
    看「有沒有滑鼠」，不看視窗寬度：電腦視窗拉窄照樣顯示，iPad 不論直放橫放都藏。

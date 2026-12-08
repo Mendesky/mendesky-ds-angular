@@ -74,20 +74,20 @@
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--normal.icon-btn--active:hover:not(:disabled) {
-  background: var(--button\/success, #74ae3e);
+  background: var(--button\/success, #538227);
   color: var(--icon\/white, #ffffff);
 }
 
 /* ── Warning ── */
 .icon-btn--warning {
-  color: var(--icon\/warning, #cc5252);
+  color: var(--icon\/warning, #c94848);
 }
 .icon-btn--warning:hover:not(:disabled) {
   background: var(--button\/warning, #ff7373);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--warning:active:not(:disabled) {
-  background: var(--button\/error, #cc5252);
+  background: var(--button\/error, #c94848);
   color: var(--icon\/white, #ffffff);
 }
 
@@ -213,7 +213,7 @@
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--icon-text.icon-btn--active:hover:not(:disabled) {
-  background: var(--button\/success, #74ae3e);
+  background: var(--button\/success, #538227);
 }
 .icon-btn__label {
   font-family: 'Noto Sans TC', sans-serif;

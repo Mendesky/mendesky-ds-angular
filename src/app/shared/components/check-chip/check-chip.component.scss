@@ -51,7 +51,7 @@
   color: var(--text\/body, #686868);
 
   &.chip--selected {
-    background: var(--button\/success, #74ae3e);
+    background: var(--button\/success, #538227);
     border-color: transparent;
     color: #ffffff;
   }
@@ -66,7 +66,7 @@
   &.chip--selected {
     background: transparent;
     border-color: transparent;
-    color: var(--button\/success, #74ae3e);
+    color: var(--button\/success, #538227);
   }
 }
 

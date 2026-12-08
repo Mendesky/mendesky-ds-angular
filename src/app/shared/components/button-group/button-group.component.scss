@@ -48,7 +48,7 @@
   transition: border-color 0.15s;
 
   &.is-error {
-    border-color: #cc5252;
+    border-color: #c94848;
   }
 
   &.is-disabled {
@@ -69,7 +69,8 @@
     }
 
     &.is-selected {
-      background: #74ae3e;
+      // Green 85，白字對比 4.58:1
+      background: #538227;
       color: #ffffff;
     }
   }

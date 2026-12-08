@@ -129,14 +129,14 @@
 
 /* Error */
 .input-wrap--error .input-box {
-  border-color: var(--border\/error, #cc5252);
+  border-color: var(--border\/error, #c94848);
 }
 
 .input-wrap--error .input-field {
-  color: var(--border\/error, #cc5252);
+  color: var(--border\/error, #c94848);
 
   &::placeholder {
-    color: var(--border\/error, #cc5252);
+    color: var(--border\/error, #c94848);
   }
 }
 

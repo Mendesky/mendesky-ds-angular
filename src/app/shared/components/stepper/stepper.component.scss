@@ -49,7 +49,7 @@
   }
 
   .step-item--done & {
-    background: var(--button\/success, #74ae3e);
+    background: var(--button\/success, #538227);
   }
 }
 
@@ -78,7 +78,7 @@
   }
 
   .step-item--done & {
-    color: var(--button\/success, #74ae3e);
+    color: var(--button\/success, #538227);
   }
 }
 
@@ -91,7 +91,7 @@
   margin-bottom: 24px;
   transition: background 300ms var(--ease-enter);
 
-  &--done { background: var(--button\/success, #74ae3e); }
+  &--done { background: var(--button\/success, #538227); }
 }
 
 /* ── RWD：tablet-down 隱藏標籤 ── */
@@ -214,12 +214,12 @@
 
 /* Finished pill — hover/press 改變圓圈色 */
 .sn-pill:hover .sn-pill-num--complete:not(.sn-pill-num--active) {
-  background: var(--button\/success-dark-hover, #5a8c2c);
-  border-color: var(--button\/success-dark-hover, #5a8c2c);
+  background: var(--button\/success-dark-hover, #446b20);
+  border-color: var(--button\/success-dark-hover, #446b20);
 }
 .sn-pill:active:not(.sn-pill--active) .sn-pill-num--complete {
-  background: var(--button\/success-darker-actived, #426a1c);
-  border-color: var(--button\/success-darker-actived, #426a1c);
+  background: var(--button\/success-darker-actived, #355319);
+  border-color: var(--button\/success-darker-actived, #355319);
 }
 
 /* Number circle */
@@ -251,8 +251,8 @@
   }
 
   &--complete {
-    background: var(--button\/success, #74ae3e);
-    border-color: var(--button\/success, #74ae3e);
+    background: var(--button\/success, #538227);
+    border-color: var(--button\/success, #538227);
   }
 
   &--warning {
@@ -265,8 +265,8 @@
    導覽改由完成度驅動後此並存態理論上不再出現（complete → 自動解鎖）；此為安全網，防未來頁面改成
    eager 載入或切換資料的瞬態出現「白勾印白底」的隱形 bug。specificity 0,2,0 + 置於 locked 規則之後 → 勝出。 */
 .sn-pill--locked .sn-pill-num--complete {
-  background: var(--button\/success, #74ae3e);
-  border-color: var(--button\/success, #74ae3e);
+  background: var(--button\/success, #538227);
+  border-color: var(--button\/success, #538227);
   color: white;
 }
 .sn-pill--locked:has(.sn-pill-num--complete) .sn-pill-label {
@@ -375,8 +375,8 @@
   }
 
   &--complete {
-    background: var(--button\/success, #74ae3e);
-    border-color: var(--button\/success, #74ae3e);
+    background: var(--button\/success, #538227);
+    border-color: var(--button\/success, #538227);
   }
 
   &--warning {
@@ -401,12 +401,12 @@
 
 /* Complete dot hover & press */
 .sn-sub-item:hover .sn-sub-dot--complete {
-  background: var(--button\/success-dark-hover, #5a8c2c);
-  border-color: var(--button\/success-dark-hover, #5a8c2c);
+  background: var(--button\/success-dark-hover, #446b20);
+  border-color: var(--button\/success-dark-hover, #446b20);
 }
 .sn-sub-item:active .sn-sub-dot--complete {
-  background: var(--button\/success-darker-actived, #426a1c);
-  border-color: var(--button\/success-darker-actived, #426a1c);
+  background: var(--button\/success-darker-actived, #355319);
+  border-color: var(--button\/success-darker-actived, #355319);
 }
 
 .sn-sub-label {

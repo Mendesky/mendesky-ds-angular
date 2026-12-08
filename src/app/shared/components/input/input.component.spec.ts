@@ -390,7 +390,7 @@ describe('InputComponent — 規格寫明的部位與狀態', () => {
 
   const css = (el: Element, pseudo?: string) => getComputedStyle(el, pseudo);
   const sum = (rgb: string) => rgb.match(/\d+/g)!.slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
-  const RED = 'rgb(204, 82, 82)';
+  const RED = 'rgb(201, 72, 72)';
 
   it('外框：白底、1px 灰框、圓角 8px；高度 L 40、M 36（預設）、S 32', () => {
     const { box } = render();

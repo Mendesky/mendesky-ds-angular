@@ -95,8 +95,8 @@ describe('TabsComponent', () => {
     fixture.detectChanges();
     const mark = (i: number) => getComputedStyle(tabs()[i].querySelector('.tabs__status') as HTMLElement).color;
     expect(mark(2)).toBe(getComputedStyle(tabs()[2]).color);
-    expect(mark(2)).not.toBe('rgb(204, 82, 82)');
-    expect(mark(1)).toBe('rgb(204, 82, 82)');
+    expect(mark(2)).not.toBe('rgb(201, 72, 72)');
+    expect(mark(1)).toBe('rgb(201, 72, 72)');
   });
 
   it('roving tabindex：只有選中的頁籤在 Tab 順序裡', () => {
@@ -196,7 +196,7 @@ describe('TabsComponent', () => {
     const t = tabs()[1];
     const icon = t.querySelector('.tabs__status')!;
     expect(icon.getAttribute('aria-hidden')).toBe('true');
-    expect(getComputedStyle(icon).color).toBe('rgb(204, 82, 82)');
+    expect(getComputedStyle(icon).color).toBe('rgb(201, 72, 72)');
     const sr = t.querySelector('.tabs__sr') as HTMLElement;
     expect(sr.textContent).toContain('需處理');
     expect(sr.getBoundingClientRect().width).toBeLessThanOrEqual(1);

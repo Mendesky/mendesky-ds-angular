@@ -109,7 +109,7 @@
 
 // ── 危險：跟 ghost danger 按鈕一樣 ──
 .mi--danger:not(.mi--disabled) {
-  color: var(--button\/error, #cc5252);
+  color: var(--button\/error, #c94848);
 }
 .mi--danger:not(.mi--disabled):hover,
 .mi--danger.mi--panel-open:not(.mi--disabled) {
@@ -117,7 +117,7 @@
   color: var(--color\/white\/20, #f1f3f5);
 }
 .mi--danger:not(.mi--disabled):active {
-  background: var(--button\/error, #cc5252);
+  background: var(--button\/error, #c94848);
   color: var(--color\/white\/20, #f1f3f5);
 }
 

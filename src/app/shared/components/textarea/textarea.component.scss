@@ -103,14 +103,14 @@
 
 /* Error */
 .textarea-wrap--error .textarea-box {
-  border-color: var(--button\/error, #cc5252);
+  border-color: var(--button\/error, #c94848);
 }
 
 .textarea-wrap--error .textarea-field {
-  color: var(--button\/error, #cc5252);
+  color: var(--button\/error, #c94848);
 
   &::placeholder {
-    color: var(--button\/error, #cc5252);
+    color: var(--button\/error, #c94848);
   }
 }
 

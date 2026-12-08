@@ -159,14 +159,14 @@
 
 /* Error */
 .number-input-wrap--error .number-input-box {
-  border-color: var(--border\/error, #cc5252);
+  border-color: var(--border\/error, #c94848);
 }
 
 .number-input-wrap--error .number-input-field {
-  color: var(--border\/error, #cc5252);
+  color: var(--border\/error, #c94848);
 
   &::placeholder {
-    color: var(--border\/error, #cc5252);
+    color: var(--border\/error, #c94848);
   }
 }
 

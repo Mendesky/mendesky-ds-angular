@@ -197,18 +197,36 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
     });
 
     it('其他外觀的雙行模式平常狀態沒變：標題深色、說明灰色', () => {
-      for (const [variant, color] of [['tonal', 'primary'], ['ghost', 'primary'], ['filled', 'success']] as Array<[ButtonVariant, ButtonColor]>) {
+      for (const [variant, color] of [['tonal', 'primary'], ['ghost', 'primary'], ['filled', 'danger']] as Array<[ButtonVariant, ButtonColor]>) {
         render({ variant, color, description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px' });
         expect(getComputedStyle(btn().querySelector('.btn__text')!).color).withContext(`${variant} ${color} 標題`).toBe('rgb(28, 28, 46)');
         expect(getComputedStyle(btn().querySelector('.btn__desc')!).color).withContext(`${variant} ${color} 說明`).toBe('rgb(147, 147, 147)');
       }
     });
+
+    it('雙行模式 filled success 平常也用按鈕的白字（2026-12-08 換成深綠 #538227，深色標題只剩 3.66:1）', () => {
+      render({ variant: 'filled', color: 'success', description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px' });
+      const s = getComputedStyle(btn());
+      expect(s.backgroundColor).toBe('rgb(83, 130, 39)');
+      for (const sel of ['.btn__text', '.btn__desc']) {
+        const c = getComputedStyle(btn().querySelector(sel)!).color;
+        expect(c).withContext(sel).toBe('rgb(255, 255, 255)');
+        expect(contrast(c, s.backgroundColor)).withContext(sel).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it('雙行模式 filled success 停用：照舊灰底，標題深色、說明灰色', () => {
+      render({ variant: 'filled', color: 'success', description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px', disabled: true });
+      expect(getComputedStyle(btn()).backgroundColor).toBe('rgb(231, 231, 231)');
+      expect(getComputedStyle(btn().querySelector('.btn__text')!).color).toBe('rgb(28, 28, 46)');
+      expect(getComputedStyle(btn().querySelector('.btn__desc')!).color).toBe('rgb(147, 147, 147)');
+    });
   });
 
-  it('其他外觀平常狀態沒變（底色、文字色跟改之前一樣）', () => {
+  it('其他外觀平常狀態的底色、文字色（success、danger 是 2026-12-08 換過的紅綠，其餘跟改之前一樣）', () => {
     const before: Array<[ButtonVariant, ButtonColor, string, string]> = [
-      ['filled', 'success', 'rgb(116, 174, 62)', 'rgb(241, 243, 245)'],
-      ['filled', 'danger', 'rgb(255, 115, 115)', 'rgb(241, 243, 245)'],
+      ['filled', 'success', 'rgb(83, 130, 39)', 'rgb(255, 255, 255)'],
+      ['filled', 'danger', 'rgb(255, 115, 115)', 'rgb(255, 255, 255)'],
       ['filled', 'neutral', 'rgb(125, 125, 125)', 'rgb(241, 243, 245)'],
       ['tonal', 'primary', 'rgb(241, 243, 245)', 'rgb(104, 104, 104)'],
       ['tonal', 'neutral', 'rgb(241, 243, 245)', 'rgb(104, 104, 104)'],
@@ -217,7 +235,7 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
       ['outlined', 'neutral', 'rgba(255, 255, 255, 0.7)', 'rgb(104, 104, 104)'],
       ['ghost', 'primary', 'rgba(0, 0, 0, 0)', 'rgb(104, 104, 104)'],
       ['ghost', 'neutral', 'rgba(0, 0, 0, 0)', 'rgb(104, 104, 104)'],
-      ['ghost', 'danger', 'rgba(0, 0, 0, 0)', 'rgb(204, 82, 82)'],
+      ['ghost', 'danger', 'rgba(0, 0, 0, 0)', 'rgb(201, 72, 72)'],
       ['elevated', 'primary', 'rgba(0, 0, 0, 0)', 'rgb(104, 104, 104)'],
     ];
     for (const [variant, color, bg, text] of before) {

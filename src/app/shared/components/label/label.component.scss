@@ -52,7 +52,7 @@
 /* Red: white bg + red border */
 .label--red {
   background: var(--label\/secondary, #ffffff);
-  border: 1px solid var(--label\/warning, #cc5252);
+  border: 1px solid var(--label\/warning, #c94848);
 }
 
 /* Salmon */
@@ -107,7 +107,7 @@
 
 /* Error */
 .label--error {
-  background: var(--label\/warning, #cc5252);
+  background: var(--label\/warning, #c94848);
 }
 
 /* GreenAll */
@@ -150,7 +150,7 @@
 .text--light    { color: var(--text\/body-light, #939393);    font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
 .text--body     { color: var(--text\/body, #686868);          font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
 .text--white    { color: var(--text\/body-lightest, #ffffff);  font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
-.text--error    { color: var(--button\/error, #cc5252);        font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
+.text--error    { color: var(--button\/error, #c94848);        font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
 /* GreenOutline 專用：字重 600 是這一格的規格，不是呼叫端責任 */
 .text--green    { color: var(--label\/outline-green, #5a8c2c);  font-size: 1em; font-weight: 600; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
 
@@ -158,7 +158,7 @@
 .icon--body    { color: var(--text\/body, #686868);         display: flex; align-items: center; }
 .icon--white   { color: var(--text\/body-lightest, #ffffff); display: flex; align-items: center; }
 .icon--light   { color: var(--text\/body-light, #939393);   display: flex; align-items: center; }
-.icon--error   { color: var(--button\/error, #cc5252);       display: flex; align-items: center; }
+.icon--error   { color: var(--button\/error, #c94848);       display: flex; align-items: center; }
 .icon--green   { color: var(--label\/outline-green, #5a8c2c); display: flex; align-items: center; }
 
 /* ─── Wrap mode ─── */
