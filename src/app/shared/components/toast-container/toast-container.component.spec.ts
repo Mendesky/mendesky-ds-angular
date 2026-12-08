@@ -33,6 +33,25 @@ describe('ToastContainerComponent', () => {
       .toContain('第二顆');
   });
 
+  it('寬窄不同的 toast 疊在一起時靠右對齊（桌面有按鈕的 S 寬 320、沒按鈕 260）', () => {
+    toast.show({ type: 'success', message: '純通知' });
+    toast.show({ type: 'success', message: '可復原', action: { label: '復原', onClick: () => {} } });
+    fixture.detectChanges();
+
+    // 量實際位置，不比對 align-items 的字串（Chrome 新版把 flex-end 回報成 flow-end）。
+    // 兩顆直接指定不同寬度：跟視窗寬度無關，手機版 toast 會填滿容器，這裡也照樣量得出靠左還是靠右。
+    document.body.appendChild(fixture.nativeElement);
+    const toasts = Array.from(fixture.nativeElement.querySelectorAll('.toast')) as HTMLElement[];
+    toasts[0].style.width = '200px';
+    toasts[1].style.width = '300px';
+    const [a, b] = toasts.map((t) => t.getBoundingClientRect());
+    fixture.nativeElement.remove();
+    expect(Math.abs(a.right - b.right))
+      .withContext('預設 stretch 會讓窄的那顆靠左，右緣跟寬的那顆對不齊')
+      .toBeLessThan(0.5);
+    expect(a.width).toBeLessThan(b.width);
+  });
+
   it('無 action 的 toast → host pointer-events 為 none（不吃 modal 右下角的點擊）', () => {
     toast.show({ type: 'success', message: '不可點' });
     fixture.detectChanges();

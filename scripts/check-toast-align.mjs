@@ -3,7 +3,8 @@
 // 為什麼不放 Karma：Karma 沒載入 Noto Sans TC，每台機器的中文字型不同（見 src/app/shared/testing/text-layout.helpers.ts），
 // 0.5px 等級的對齊量不準。範例網站的 preview-head 有載入這個字型。
 //
-// 量法：整個 toast 截一張圖，只在訊息、按鈕各自的範圍內找跟底色差很多的像素（字的墨跡），取最上、最下列的中點，
+// 量法：整個 toast 截一張圖，只在訊息、按鈕文字各自的範圍內找跟底色差很多的像素（字的墨跡），取最上、最下列的中點，
+// （按鈕取文字本身的範圍，不取整顆按鈕：按鈕延伸到 toast 上下緣、左邊有分隔線，分隔線會被當成墨跡），
 // 算「按鈕字中線 − 訊息字中線」（正數＝按鈕比較低）。等字型載入（document.fonts.ready）和進場動畫跑完才量。
 // 字型：用訊息、按鈕實際的字重、字級、文字去載入 Noto Sans TC，確認真的載到才量；沒載到就失敗（後備字型量的數字沒有意義）。
 // 字型從 Google Fonts 載入：CI 連不上 Google Fonts 時這一步會紅，訊息會寫明是字型沒載入。
@@ -129,7 +130,11 @@ export const BREAK = {
 async function measure(page, dsf) {
   const boxes = await page.evaluate(() => {
     const R = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
-    return { toast: R(document.querySelector('.toast')), msg: R(document.querySelector('.toast__msg')), act: R(document.querySelector('.toast__action')) };
+    // 按鈕只取文字本身的範圍：按鈕延伸到 toast 上下緣，左邊還有分隔線，整個按鈕的範圍會把分隔線當成字的墨跡
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector('.toast__action'));
+    const tr = range.getBoundingClientRect();
+    return { toast: R(document.querySelector('.toast')), msg: R(document.querySelector('.toast__msg')), act: { x: tr.left, y: tr.top, w: tr.width, h: tr.height } };
   });
   const raw = await inkDiff(page, boxes, dsf);
   return raw === null ? null : +raw.toFixed(2);

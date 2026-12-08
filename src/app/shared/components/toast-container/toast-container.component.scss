@@ -8,6 +8,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* 靠右對齊：桌面有按鈕的 toast 比較寬（320 vs 260），寬窄混在一起時右緣要對齊 */
+  align-items: flex-end;
   pointer-events: none;
 
   /* ── 預設穿透，只有帶 action（「復原」鈕）的 toast 才可點 ──────────────────
