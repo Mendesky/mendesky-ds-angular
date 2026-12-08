@@ -19,6 +19,8 @@
   --border\/secondary: #74ae3e;
   --border\/teal: #098da7;
   --border\/white: #ffffff;
+  /* 欄位錯誤態（Color/Red/85）：輸入框、下拉選單的框線，以及框裡的文字和 placeholder。白底上對比 4.66:1 */
+  --border\/error: #c94848;
   /* 灰階 */
   --color\/white\/20: #f1f3f5;
   --color\/grey\/20: #e7e7e7;
@@ -39,12 +41,16 @@
   --button\/neutral-darker-hover: #686868;
   --button\/neutral-darkest-actived: #535353;
   --button\/black: #333333;
-  --button\/success-dark-hover: #5a8c2c;
-  --button\/success-darker-actived: #426a1c;
+  /* 成功綠滑過：Green 85 疊 18% 黑。配白字對比 6.23:1 */
+  --button\/success-dark-hover: #446b20;
+  /* 成功綠按下：Green 85 疊 36% 黑。配白字對比 8.74:1 */
+  --button\/success-darker-actived: #355319;
   --button\/warning: #ff7373;
-  --button\/success: #74ae3e;
+  /* 成功綠（Color/Green/85）。配白字對比 4.58:1；原本的 Green 70 #74ae3e 配白字只有 2.67:1 */
+  --button\/success: #538227;
   --button\/success-light: #8fd053;
-  --button\/error: #cc5252;
+  /* 錯誤紅（Color/Red/85）。配白字對比 4.66:1；原本的 #cc5252 配白字只有 4.29:1 */
+  --button\/error: #c94848;
   /* Label */
   --label\/secondary: #ffffff;
   --label\/secondary-dark: #f2f2f2;
@@ -58,10 +64,10 @@
   --label\/accent-blue: #14b6d4;
   --label\/accent-purple: #8b5c91; /* Color/Purple/70 — 紫色分類標籤 */
   --label\/outline-green: #5a8c2c; /* Color/Green/80 — 綠色外框標籤的框與字 */
-  --label\/warning: #cc5252;
+  --label\/warning: #c94848; /* Color/Red/85 — 錯誤標籤 */
   /* 未讀徽章專用（app-badge）。值與 --button/error 相同，但語意不同：
      未讀不是錯誤也不是警告。獨立成 token 才能日後分開調。 */
-  --badge\/unread: #cc5252;
+  --badge\/unread: #c94848;
   /* Kanban dotColor tokens（CornflowerBlue 漸層，SSOT 來自 Figma 17248:269232） */
   --label\/kanban-draft: #d3d3d3; /* Color/Grey/30 */
   --label\/kanban-opened: #bac6fd; /* CornflowerBlue/30 */
@@ -69,7 +75,7 @@
   --label\/kanban-archiving: #5866a0; /* CornflowerBlue/70 */
   --label\/kanban-archived: #333d66; /* CornflowerBlue/90 */
   /* Icon */
-  --icon\/warning: #cc5252;
+  --icon\/warning: #c94848;
   --icon\/white: #ffffff;
   --icon\/body: #686868;
   --icon\/body-darkest: #535353;
@@ -169,6 +175,11 @@
   --color\/green\/30: #d6ffb1;
   --color\/green\/20: #e7ffd1;
   --color\/green\/10: #f7fff1;
+  /* Red（只收這次需要的兩階） */
+  /* 90：85 疊 18% 黑。配白字對比 6.39:1。預留給紅底 toast 滑過，目前還沒有元件用到 */
+  --color\/red\/90: #a53b3b;
+  /* 85：錯誤紅（--button/error 等 token 的值）。配白字對比 4.66:1，過 4.5:1 */
+  --color\/red\/85: #c94848;
   /* Grey */
   --color\/grey\/100: #333333;
   --color\/grey\/90: #535353;
@@ -714,7 +725,7 @@ button {
 
 /* ── form-error-portal :host（portal component inline styles 已接管容器定位） ── */
 .form-error-tooltip__box {
-  background: #cc5252;
+  background: #c94848;
   color: #ffffff;
   font-family: "Noto Sans TC", sans-serif;
   font-size: 12px;
@@ -722,7 +733,7 @@ button {
   line-height: 1.5;
   padding: 6px 10px;
   border-radius: 4px;
-  filter: drop-shadow(0 2px 6px rgba(204, 82, 82, 0.35));
+  filter: drop-shadow(0 2px 6px rgba(201, 72, 72, 0.35));
 }
 
 /* 箭頭朝上（bottom 模式用） */
@@ -731,7 +742,7 @@ button {
   height: 0;
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
-  border-bottom: 6px solid #cc5252;
+  border-bottom: 6px solid #c94848;
   margin-left: 12px;
 }
 
@@ -741,7 +752,7 @@ button {
   height: 0;
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
-  border-top: 6px solid #cc5252;
+  border-top: 6px solid #c94848;
   margin-left: 12px;
 }
 
