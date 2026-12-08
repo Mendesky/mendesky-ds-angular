@@ -10,6 +10,8 @@
 //   長訊息在 1280、390 寬時全文要超過上限，確認截斷真的有量到。
 //   顏色（桌面 1280）：每種 toast 的平常、滑過、按下、鍵盤焦點、焦點加滑過、焦點加按下（空白鍵），按鈕底色和字色要等於 EXPECTED；
 //     字對底的對比要 ≥ 4.5:1，焦點框對按鈕底要 ≥ 3:1（按鈕底透明時拿 toast 的底色算），焦點框畫在按鈕裡面（outline-offset 負值）。
+//   強制色彩（Windows 高對比，1280 寬）：toast 外框對頁面底色 ≥ 3:1（底色、陰影被換掉後要看得出邊緣），
+//     訊息字、按鈕字 ≥ 4.5:1，分隔線、鍵盤焦點框 ≥ 3:1。
 // 滑鼠、鍵盤狀態先確認 :hover、:active、:focus-visible 真的套上才讀顏色，套不上就直接報錯，不拿錯的狀態去比。
 //
 // 自己驗自己：加 --break '<css>' 或 --break-js '<程式>' 會在量之前把範例改壞（不改原始碼），用來確認改壞時會紅。
@@ -271,9 +273,54 @@ async function checkColors(page, failures, rows, expected) {
   }
 }
 
+/** 強制色彩（Windows 高對比）：底色、陰影會被換掉，量 toast 的外框、字、分隔線、鍵盤焦點框看不看得到 */
+async function checkForced(browser, base, breakCss, breakJs, failures, forcedRows) {
+  const page = await open(browser, base, { width: 1280, height: 720 }, breakCss, breakJs);
+  try {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    for (const t of TOASTS) {
+      const tag = `${t.type}・強制色彩`;
+      const toast = page.locator('app-process-toast .toast').nth(t.index);
+      const btn = toast.locator('.toast__action');
+      const r = await toast.evaluate((el) => {
+        const ts = getComputedStyle(el); const bs = getComputedStyle(el.querySelector('.toast__action')); const ms = getComputedStyle(el.querySelector('.toast__msg'));
+        return {
+          page: getComputedStyle(document.body).backgroundColor, bg: ts.backgroundColor,
+          edge: ts.outlineStyle !== 'none' && parseFloat(ts.outlineWidth) > 0 ? ts.outlineColor : (ts.borderStyle !== 'none' && parseFloat(ts.borderTopWidth) > 0 ? ts.borderTopColor : null),
+          msg: ms.color, btn: bs.color, divider: bs.borderLeftStyle === 'solid' ? bs.borderLeftColor : null,
+        };
+      });
+      const pageBg = parseColor(r.page); const bg = parseColor(r.bg);
+      const flat = (c, under) => { const x = parseColor(c); return { r: x.r * x.a + under.r * (1 - x.a), g: x.g * x.a + under.g * (1 - x.a), b: x.b * x.a + under.b * (1 - x.a), a: 1 }; };
+      const edge = r.edge ? contrast(flat(r.edge, pageBg), pageBg) : 0;
+      const msg = contrast(flat(r.msg, bg), bg);
+      const btnText = contrast(flat(r.btn, bg), bg);
+      const divider = r.divider ? contrast(flat(r.divider, bg), bg) : 0;
+      if (edge < RING_MIN) failures.push(`${tag}：toast 的邊緣看不出來（外框對頁面底色 ${edge.toFixed(2)}:1，不到 ${RING_MIN}）`);
+      if (msg < TEXT_MIN) failures.push(`${tag}：訊息字只有 ${msg.toFixed(2)}:1`);
+      if (btnText < TEXT_MIN) failures.push(`${tag}：按鈕字只有 ${btnText.toFixed(2)}:1`);
+      if (divider < RING_MIN) failures.push(`${tag}：分隔線看不出來（${divider.toFixed(2)}:1）`);
+      let ring = 0;
+      if (!(await tabTo(page, btn))) failures.push(`${tag}：鍵盤焦點沒有套上，不讀焦點框`);
+      else {
+        const f = await btn.evaluate((el) => { const s = getComputedStyle(el); return { style: s.outlineStyle, w: parseFloat(s.outlineWidth), c: s.outlineColor, bg: s.backgroundColor }; });
+        const under = (() => { const x = parseColor(f.bg); return !x || x.a === 0 ? bg : x; })();
+        ring = f.style === 'none' ? 0 : contrast(flat(f.c, under), under);
+        if (f.style === 'none' || f.w < 2) failures.push(`${tag}：鍵盤焦點框不見了或不到 2px（${f.style} ${f.w}px）`);
+        else if (ring < RING_MIN) failures.push(`${tag}：鍵盤焦點框只有 ${ring.toFixed(2)}:1`);
+      }
+      forcedRows.push({ type: t.type, edge: +edge.toFixed(2), msg: +msg.toFixed(2), btn: +btnText.toFixed(2), divider: +divider.toFixed(2), ring: +ring.toFixed(2) });
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 export async function checkToastAction(dir, { breakCss, breakJs, expected = EXPECTED } = {}) {
   const failures = [...tableProblems(expected)];
   const rows = [];
+  const forcedRows = [];
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&id=`;
   const browser = await chromium.launch();
@@ -289,13 +336,19 @@ export async function checkToastAction(dir, { breakCss, breakJs, expected = EXPE
         await page.close();
       }
     }
+    try {
+      await checkForced(browser, base, breakCss, breakJs, failures, forcedRows);
+    } catch (e) {
+      failures.push(`強制色彩：量的時候出錯（${String(e.message ?? e).split('\n')[0]}）`);
+    }
   } finally {
     await browser.close();
     server.close();
   }
   const want = TOASTS.length * STATES.length;
   if (rows.length !== want && !failures.length) failures.push(`顏色量了 ${rows.length} 格，應該是 ${want} 格`);
-  return { rows, failures };
+  if (forcedRows.length !== TOASTS.length && !failures.length) failures.push(`強制色彩量了 ${forcedRows.length} 種 toast，應該是 ${TOASTS.length} 種`);
+  return { rows, forcedRows, failures };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -305,13 +358,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const breakJs = opt('--break-js');
   const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dir = args[0] ?? path.join(repo, 'storybook-static');
-  const { rows, failures } = await checkToastAction(dir, { breakCss, breakJs });
+  const { rows, forcedRows, failures } = await checkToastAction(dir, { breakCss, breakJs });
   console.log('類型\t狀態\t按鈕底\t字\t對比\t焦點框');
   for (const r of rows) console.log(`${r.type}\t${r.state}\t${r.bg}\t${r.fg}\t${r.ratio}\t${r.ring ?? ''}`);
+  console.log('強制色彩\t外框\t訊息字\t按鈕字\t分隔線\t焦點框');
+  for (const r of forcedRows) console.log(`${r.type}\t${r.edge}\t${r.msg}\t${r.btn}\t${r.divider}\t${r.ring}`);
   if (failures.length) {
     console.error(`toast 按鈕檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log(`toast 按鈕檢查通過：4 種寬度的版面、${rows.length} 格顏色都對，字對底 ≥ ${TEXT_MIN}:1、焦點框 ≥ ${RING_MIN}:1`);
+  console.log(`toast 按鈕檢查通過：4 種寬度的版面、${rows.length} 格顏色都對，字對底 ≥ ${TEXT_MIN}:1、焦點框 ≥ ${RING_MIN}:1；強制色彩下 ${forcedRows.length} 種 toast 的外框、字、分隔線、焦點框都看得到`);
 }

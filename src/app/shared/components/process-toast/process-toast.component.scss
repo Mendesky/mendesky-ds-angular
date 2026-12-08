@@ -212,6 +212,12 @@
   .toast--has-action .toast__msg { -webkit-line-clamp: 3; }
 }
 
+/* 強制色彩（Windows 高對比）：底色換成系統的頁面底色、陰影拿掉，toast 跟頁面融在一起，看不出邊緣。
+   加一圈系統文字色的外框（outline 不佔版面，按鈕照樣貼齊邊緣）。分隔線和焦點框照樣看得到，由 check-toast-action.mjs 量。 */
+@media (forced-colors: active) {
+  .toast { outline: 1px solid CanvasText; }
+}
+
 // ── RWD：手機（<768px）────────────────────────────────────
 @include bp.tablet-down {
   /* 手機：所有 process-toast 一律上方置中（避開底部 CTA / 鍵盤 / home indicator）。
