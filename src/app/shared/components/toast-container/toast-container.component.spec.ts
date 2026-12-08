@@ -33,23 +33,35 @@ describe('ToastContainerComponent', () => {
       .toContain('第二顆');
   });
 
-  it('寬窄不同的 toast 疊在一起時靠右對齊（桌面有按鈕的 S 寬 320、沒按鈕 260）', () => {
-    toast.show({ type: 'success', message: '純通知' });
+  it('桌面：寬窄不同的 toast 右緣對齊；手機：每顆填滿容器寬（不會縮成文字寬）', () => {
+    toast.show({ type: 'success', message: '已儲存' });
     toast.show({ type: 'success', message: '可復原', action: { label: '復原', onClick: () => {} } });
     fixture.detectChanges();
 
     // 量實際位置，不比對 align-items 的字串（Chrome 新版把 flex-end 回報成 flow-end）。
-    // 兩顆直接指定不同寬度：跟視窗寬度無關，手機版 toast 會填滿容器，這裡也照樣量得出靠左還是靠右。
+    // Karma 的視窗寬度看機器，這裡照當下的寬度選要驗哪一條；兩種寬度都由 scripts/check-toast-action.mjs 在範例網站量
     document.body.appendChild(fixture.nativeElement);
+    const container = (fixture.nativeElement.querySelector('.toast-container') as HTMLElement).getBoundingClientRect();
+    const desktop = window.matchMedia('(min-width: 768px)').matches;
     const toasts = Array.from(fixture.nativeElement.querySelectorAll('.toast')) as HTMLElement[];
-    toasts[0].style.width = '200px';
-    toasts[1].style.width = '300px';
+    if (desktop) {
+      toasts[0].style.width = '200px';
+      toasts[1].style.width = '300px';
+    }
     const [a, b] = toasts.map((t) => t.getBoundingClientRect());
     fixture.nativeElement.remove();
-    expect(Math.abs(a.right - b.right))
-      .withContext('預設 stretch 會讓窄的那顆靠左，右緣跟寬的那顆對不齊')
-      .toBeLessThan(0.5);
-    expect(a.width).toBeLessThan(b.width);
+    if (desktop) {
+      expect(Math.abs(a.right - b.right))
+        .withContext('預設 stretch 會讓窄的那顆靠左，右緣跟寬的那顆對不齊')
+        .toBeLessThan(0.5);
+      expect(a.width).toBeLessThan(b.width);
+    } else {
+      for (const r of [a, b]) {
+        expect(Math.abs(r.width - container.width))
+          .withContext('手機每顆要填滿容器；align-items 沒改回 stretch 時，「已儲存」會縮成文字寬')
+          .toBeLessThan(0.5);
+      }
+    }
   });
 
   it('無 action 的 toast → host pointer-events 為 none（不吃 modal 右下角的點擊）', () => {

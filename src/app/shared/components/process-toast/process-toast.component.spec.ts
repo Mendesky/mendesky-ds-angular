@@ -78,6 +78,7 @@ describe('ProcessToastComponent — 帶按鈕的 toast', () => {
       const cs = getComputedStyle(btn!);
       expect(cs.borderLeftWidth).toBe('1px');
       expect(cs.borderLeftStyle).toBe('solid');
+      expect(cs.paddingLeft).withContext('按鈕左右內距：S 12px、M 16px').toBe(size === 'S' ? '12px' : '16px');
     });
   }
 });
