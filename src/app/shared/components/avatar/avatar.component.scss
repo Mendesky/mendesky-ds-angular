@@ -47,7 +47,8 @@
 
 /* ── Text variant ── */
 .avatar-text-inner {
-  background: #398995;
+  /* 沒有傳 bgColor 時的預設底色。原本寫死 #398995（白字 4.05:1），改用本體 token（#2E7F8B，白字 4.64:1） */
+  background: var(--color-avatar-text-default, #2E7F8B);
 }
 
 .avatar-label {

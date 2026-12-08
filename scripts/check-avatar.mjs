@@ -7,6 +7,7 @@
 //     每種量平常、滑過、按下、鍵盤焦點、強制色彩；再量減少動態、報讀名稱。
 //   avatar--thumb-fallback：不可點擊的照片頭像三種，量畫面上顯示什麼、報讀名稱。
 //   avatar--last-two-sizes：兩個字在每個尺寸都放得進圓裡（用 Noto Sans TC 量；沒載到就失敗）。
+//   avatar--palette：預設底色、8 色色盤、沒有對應色的灰，底色要等於 PALETTE，配白字 ≥ 4.5:1。
 // 格數寫死在 EXPECTED_CELLS：組合被刪少時檢查會失敗，不會照樣通過。
 //
 // 用法：node scripts/check-avatar.mjs [storybook-static 目錄] [--break CSS] [--break-js JS]
@@ -57,8 +58,15 @@ const ICON_HOVER_BG = 'rgb(104, 104, 104)';
 const PRESS_BORDER = '1px solid rgb(231, 231, 231)';
 const FOCUS = { style: 'solid', width: '2px', color: 'rgb(58, 156, 205)' };
 const ZOOM = 'matrix(1.2, 0, 0, 1.2, 0, 0)';
-// 平常 5 種狀態 × 6 種、減少動態 4 處、報讀名稱 6 + 3、照片退回文字 3、兩個字放得下 8 尺寸 × 2 個名字
-export const EXPECTED_CELLS = 30 + 4 + 9 + 3 + 16;
+// 平常 5 種狀態 × 6 種、減少動態 4 處、報讀名稱 6 + 3、照片退回文字 3、兩個字放得下 8 尺寸 × 2 個名字、底色 10 色
+export const EXPECTED_CELLS = 30 + 4 + 9 + 3 + 16 + 10;
+/** 底色（avatar--palette）：每一格的底色，配白字都要 ≥ 4.5:1。2026-12-04 使用者拍板的新色盤 */
+export const PALETTE = {
+  'palette-default': '#2e7f8b',
+  'palette-1': '#007daf', 'palette-2': '#6a17d9', 'palette-3': '#984600', 'palette-4': '#cd339c',
+  'palette-5': '#007c54', 'palette-6': '#615eff', 'palette-7': '#9e6b00', 'palette-8': '#0c5f6e',
+  'palette-fallback': '#757575',
+};
 
 // ── 顏色 ──
 function parse(css) {
@@ -279,6 +287,27 @@ export async function checkAvatar(dir, { breakCss = '', breakJs = '' } = {}) {
       await tf.close();
     }
 
+    // ── 底色：預設、8 色、沒有對應色，配白字 ≥ 4.5 ──
+    const pal = await open('avatar--palette');
+    try {
+      for (const [c, want] of Object.entries(PALETTE)) {
+        cells++;
+        if (!(await pal.$(sel(c)))) {
+          failures.push(`${c}・底色：範例裡沒有這一格`);
+          continue;
+        }
+        const r = await read(pal, sel(c));
+        const bg = effectiveBg(r.layers, r.canvas);
+        const hexBg = '#' + bg.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+        const tc = contrast(over(parse(r.color), bg), bg);
+        if (hexBg !== want) failures.push(`${c}・底色：${hexBg}，應該是 ${want}`);
+        if (tc < 4.5) failures.push(`${c}・底色：白字對比 ${r3(tc)}，不到 4.5`);
+        rows.push({ label: `${c}・底色`, value: `${hexBg}，白字 ${r3(tc)}` });
+      }
+    } finally {
+      await pal.close();
+    }
+
     // ── 兩個字在每個尺寸都放得進圓裡（Noto Sans TC） ──
     const fit = await open('avatar--last-two-sizes');
     try {
@@ -346,5 +375,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡`);
+  console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡，預設底色、8 色、沒有對應色的灰都等於色盤且白字過 4.5`);
 }
