@@ -214,6 +214,29 @@ async function accName(locator) {
   return m ? m[1] : null;
 }
 
+/**
+ * 移到按鈕上，確認 :hover 真的套上才回 true。
+ * 按鈕移動過、或 hover 之後版面又動了，滑鼠會落在按鈕外，量到的就是平常的樣子。2026-12-08 CI 出現過一次
+ * （elevated primary 雙行的「按下」量到平常的顏色）。所以每次都先確認，沒套上就重新移過去，最多 3 次。
+ */
+async function hoverOn(btn) {
+  for (let i = 0; i < 3; i++) {
+    await btn.hover();
+    if (await btn.evaluate((el) => el.matches(':hover'))) return true;
+  }
+  return false;
+}
+/** 在按鈕上按下滑鼠，確認 :active 真的套上才回 true；沒套上就放開、重新移過去再按，最多 3 次。按下後由呼叫端放開 */
+async function pressOn(page, btn) {
+  for (let i = 0; i < 3; i++) {
+    await btn.hover();
+    await page.mouse.down();
+    if (await btn.evaluate((el) => el.matches(':active'))) return true;
+    await page.mouse.up();
+  }
+  return false;
+}
+
 export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {}) {
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&id=`;
@@ -246,9 +269,9 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
         await btn.focus();
         states.focus = await read(page, sel);
         await btn.blur();
-        await btn.hover();
+        if (!(await hoverOn(btn))) failures.push(`${sel}：滑鼠移不到按鈕上（:hover 沒有套上）`);
         states.hover = await read(page, sel);
-        await page.mouse.down();
+        if (!(await pressOn(page, btn))) failures.push(`${sel}：按下沒有套上（:active 不成立）`);
         states.active = await read(page, sel);
         await page.mouse.up();
         await page.mouse.move(0, 0);
@@ -310,9 +333,9 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
       const btn = dp.locator(`${sel} button.btn`);
       const states = {};
       states.normal = await read(dp, sel);
-      await btn.hover();
+      if (!(await hoverOn(btn))) failures.push(`${sel}：滑鼠移不到按鈕上（:hover 沒有套上）`);
       states.hover = await read(dp, sel);
-      await dp.mouse.down();
+      if (!(await pressOn(dp, btn))) failures.push(`${sel}：按下沒有套上（:active 不成立）`);
       states.active = await read(dp, sel);
       await dp.mouse.up();
       await dp.mouse.move(0, 0);
@@ -362,9 +385,9 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
       const btn = ap.locator(`${sel} button.btn`);
       const got = {};
       got.normal = await read(ap, sel);
-      await btn.hover();
+      if (!(await hoverOn(btn))) failures.push(`${sel}：滑鼠移不到按鈕上（:hover 沒有套上）`);
       got.hover = await read(ap, sel);
-      await ap.mouse.down();
+      if (!(await pressOn(ap, btn))) failures.push(`${sel}：按下沒有套上（:active 不成立）`);
       got.active = await read(ap, sel);
       await ap.mouse.up();
       await ap.mouse.move(0, 0);
@@ -403,9 +426,9 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
             return { layers, part: el ? getComputedStyle(el).color : null, canvas: getComputedStyle(document.documentElement).backgroundColor };
           }, [sel, kind]);
           const got = {};
-          await btn.hover();
+          if (!(await hoverOn(btn))) failures.push(`${sel}：滑鼠移不到按鈕上（:hover 沒有套上）`);
           got.hover = await readPart();
-          await cp.mouse.down();
+          if (!(await pressOn(cp, btn))) failures.push(`${sel}：按下沒有套上（:active 不成立）`);
           got.active = await readPart();
           await cp.mouse.up();
           await cp.mouse.move(0, 0);
@@ -450,9 +473,9 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
         await btn.focus();
         states.focus = await readCta();
         await btn.blur();
-        await btn.hover();
+        if (!(await hoverOn(btn))) failures.push(`${sel}：滑鼠移不到按鈕上（:hover 沒有套上）`);
         states.hover = await readCta();
-        await page.mouse.down();
+        if (!(await pressOn(page, btn))) failures.push(`${sel}：按下沒有套上（:active 不成立）`);
         states.active = await readCta();
         await page.mouse.move(0, 0);
         await page.mouse.up();
