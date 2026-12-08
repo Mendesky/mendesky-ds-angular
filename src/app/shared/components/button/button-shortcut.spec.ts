@@ -52,7 +52,7 @@ function effectiveOpacity(el: Element, stop: Element): number {
   template: `
     <div [style.width]="boxWidth">
       <app-button class="ctl" [variant]="variant" [color]="color" [size]="size" [text]="text"
-        [shortcut]="shortcut" [loading]="loading" [disabled]="disabled" [description]="description" [fullWidth]="fullWidth"></app-button>
+        [shortcut]="shortcut" [loading]="loading" [disabled]="disabled" [clickableWhenDisabled]="clickableWhenDisabled" [description]="description" [fullWidth]="fullWidth"></app-button>
     </div>
   `,
 })
@@ -64,6 +64,7 @@ class ShortcutHostComponent {
   shortcut = '⌘K';
   loading = false;
   disabled = false;
+  clickableWhenDisabled = false;
   description = '';
   fullWidth = false;
   boxWidth: string | null = null;
@@ -217,6 +218,15 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
 
     it('雙行模式 filled success 停用：照舊灰底，標題深色、說明灰色', () => {
       render({ variant: 'filled', color: 'success', description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px', disabled: true });
+      expect(getComputedStyle(btn()).backgroundColor).toBe('rgb(231, 231, 231)');
+      expect(getComputedStyle(btn().querySelector('.btn__text')!).color).toBe('rgb(28, 28, 46)');
+      expect(getComputedStyle(btn().querySelector('.btn__desc')!).color).toBe('rgb(147, 147, 147)');
+    });
+
+    it('雙行模式 filled success 停用但可點（aria-disabled）：一樣是灰底，標題深色、說明灰色，不套白字', () => {
+      render({ variant: 'filled', color: 'success', description: '從試算表匯入，覆蓋目前的內容', fullWidth: true, boxWidth: '240px', disabled: true, clickableWhenDisabled: true });
+      expect(btn().getAttribute('aria-disabled')).toBe('true');
+      expect(btn().disabled).toBeFalse();
       expect(getComputedStyle(btn()).backgroundColor).toBe('rgb(231, 231, 231)');
       expect(getComputedStyle(btn().querySelector('.btn__text')!).color).toBe('rgb(28, 28, 46)');
       expect(getComputedStyle(btn().querySelector('.btn__desc')!).color).toBe('rgb(147, 147, 147)');

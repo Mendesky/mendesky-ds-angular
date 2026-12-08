@@ -21,7 +21,7 @@
 //   雙行模式（13 種外觀）：平常、滑過、按下（滑鼠）、按下（鍵盤空白鍵）。
 //     字色：平常是深色標題 #1c1c2e、灰色說明 #939393（filled primary、filled success 例外，用按鈕的白字）；滑過、兩種按下，標題和說明都等於按鈕文字色。
 //     鍵盤按下的標題、說明跟滑鼠按下一樣（鍵盤按下時滑鼠不在按鈕上，只靠按下的規則）。
-//     對比：filled primary 每種狀態、次要按鈕換深藍的狀態，標題和說明各自 ≥ 4.5。其他照印、低於 4.5 記下來。
+//     對比：filled primary 每種狀態、次要按鈕換深藍的狀態（CHANGED）、紅綠換色後的狀態（RECOLORED），標題和說明各自 ≥ 4.5。其他照印、低於 4.5 記下來。
 //   雙行模式停用但可點：滑過、按下（滑鼠、鍵盤）時，標題和說明都跟平常一樣，不換成停用的灰字。
 //   圖示和自己放的內容：次要按鈕換深藍的狀態，圖示、內容都是白色，對比 ≥ 4.5。
 //   新增入口（icon-btn--primary-filled 範例的 app-icon-btn PrimaryFilled 和全域 .app-action-cta-btn）：
@@ -107,6 +107,20 @@ export const RECOLORED = {
   'outlined-success': ['active'],
   'ghost-danger': ['active'],
 };
+/**
+ * CHANGED、RECOLORED 的外觀名稱要在 EXPECTED 裡、狀態只能是 normal／hover／active。
+ * 拼錯的話 enforced() 不會報錯，只會悄悄不擋那一格，所以量之前先檢查，有錯就算失敗。
+ */
+export function tableProblems(expected = EXPECTED, tables = { CHANGED, RECOLORED }) {
+  const problems = [];
+  for (const [tableName, table] of Object.entries(tables)) {
+    for (const [name, states] of Object.entries(table)) {
+      if (!(name in expected)) problems.push(`${tableName} 的外觀「${name}」不在 EXPECTED 裡`);
+      for (const st of states) if (!['normal', 'hover', 'active'].includes(st)) problems.push(`${tableName} 的「${name}」狀態「${st}」不是 normal／hover／active`);
+    }
+  }
+  return problems;
+}
 /** 這格的對比要不要擋：filled primary 每種狀態都擋；次要按鈕只擋換深藍的狀態；紅綠只擋換色後的狀態（鍵盤按下算按下） */
 const enforced = (name, state) => {
   const s = state === 'keyActive' ? 'active' : state === 'focus' ? 'normal' : state;
@@ -117,7 +131,7 @@ const DISABLED = ['#e7e7e7', '#d3d3d3'];
 const KEYS = 2;
 /** 雙行模式量的外觀和狀態：13 種外觀都量，按下的規則每種外觀都套到。按下分滑鼠和鍵盤兩種：鍵盤按住時滑鼠不在按鈕上，滑過的規則套不到 */
 const DESC_CASES = Object.keys(EXPECTED);
-/** 雙行模式平常的標題、說明色（filled primary 例外，用按鈕的白字） */
+/** 雙行模式平常的標題、說明色（WHITE_DESC 裡的外觀例外，用按鈕的白字） */
 const DESC_NORMAL = ['#1c1c2e', '#939393'];
 /** 雙行模式平常就用按鈕白字的外觀 */
 const WHITE_DESC = ['filled-primary', 'filled-success'];
@@ -204,7 +218,7 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&id=`;
   const browser = await chromium.launch();
-  const failures = [];
+  const failures = [...tableProblems()];
   const notes = [];
   const rows = [];
   let cells = 0;
