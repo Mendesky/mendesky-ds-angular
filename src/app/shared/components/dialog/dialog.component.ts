@@ -18,6 +18,18 @@ import { ButtonComponent } from '../button/button.component';
 import { IconComponent } from '../icon/icon.component';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
 
+/** 畫面顯示用的輸入值（見 `DialogComponent.shown`） */
+interface DialogView {
+  header: string;
+  content: string;
+  propClass: 'Warning' | 'Normal';
+  confirmText: string;
+  confirmIcon: string;
+  showCancel: boolean;
+  cancelText: string;
+  loading: boolean;
+}
+
 @Component({
   selector: 'app-dialog',
   standalone: true,
@@ -50,6 +62,27 @@ export class DialogComponent implements OnChanges, OnDestroy {
   visible = signal(false);
   isClosing = signal(false);
   private closeTimer?: ReturnType<typeof setTimeout>;
+
+  /**
+   * 畫面實際顯示的值。打開中跟著輸入走；isOpen 變 false 的那一刻固定住，淡出結束前都用這份，
+   * 重新打開（含淡出中重開）才再跟著輸入。
+   * 使用端常在關閉的同一刻把綁進來的字清掉或換掉（訊息設回 null、模式切回預設），
+   * 畫面若直接讀輸入，0.25 秒的淡出期間標題、內文、按鈕就先變空或換成另一段。
+   */
+  protected readonly shown = signal<DialogView>(this.readInputs());
+
+  private readInputs(): DialogView {
+    return {
+      header: this.header,
+      content: this.content,
+      propClass: this.propClass,
+      confirmText: this.confirmText,
+      confirmIcon: this.confirmIcon,
+      showCancel: this.showCancel,
+      cancelText: this.cancelText,
+      loading: this.loading,
+    };
+  }
 
   private static counter = 0;
   private readonly dialogId = `dialog-${++DialogComponent.counter}`;
@@ -91,7 +124,12 @@ export class DialogComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (!changes['isOpen']) return;
+    if (changes['isOpen']) this.applyOpenChange();
+    // 放在開關處理之後：同一次變更裡關閉並換字時，isClosing 已是 true，畫面停在換字前
+    if (!this.isClosing()) this.shown.set(this.readInputs());
+  }
+
+  private applyOpenChange(): void {
     if (this.isOpen) {
       if (this.closeTimer) clearTimeout(this.closeTimer);
       this.visible.set(true);

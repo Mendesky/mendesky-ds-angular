@@ -8,7 +8,7 @@ export const dialogDoc: ComponentApi = {
     {
       name: 'isOpen',
       type: 'boolean',
-      desc: '控制顯示/隱藏',
+      desc: '控制顯示/隱藏。變成 false 後播淡出，淡出期間畫面停在關閉當下的標題、內文與按鈕；使用端在關閉同一刻清掉或換掉綁進來的值也不會閃。重新打開（含淡出中重開）才跟著新的值',
     },
     {
       name: 'header',
