@@ -58,6 +58,31 @@ class LoadingMenuHostComponent {
   }
 }
 
+/**
+ * 選項旁邊的面板：外框自己寫 role="dialog" 和 aria-label，裡面是一般按鈕（不是 app-menu-item），
+ * 讀取設定時設 loading
+ */
+@Component({
+  standalone: true,
+  imports: [ActionMenuComponent],
+  template: `
+    <button type="button" #trig data-testid="panel-trigger" [style.position]="'fixed'" [style.top.px]="120" [style.left.px]="40">匯出設定</button>
+    @if (open) {
+      <app-action-menu role="dialog" aria-label="匯出設定" [ariaLabel]="label" [anchorEl]="trig" [autoCloseOnAction]="false" [loading]="loading">
+        @if (!loading) {
+          <button type="button" data-testid="panel-apply">套用</button>
+        }
+      </app-action-menu>
+    }
+  `,
+})
+class DialogPanelHostComponent {
+  open = false;
+  loading = true;
+  /** 規格要旁邊面板不要用 ariaLabel；有人用了，載入完也要還原成外框原本寫的 aria-label */
+  label = '';
+}
+
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const wait = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -338,6 +363,23 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
       await wait(30);
       expect(document.activeElement).toBe(items()[0]);
     });
+
+    it('變回載入中、下一幀之前就又回來（例如離線時重試幾毫秒就失敗）：焦點移到第一項，不停在外框', async () => {
+      await openMenu();
+      finishLoading();
+      await wait(30);
+      expect(document.activeElement).toBe(items()[0]);
+
+      fixture.componentInstance.loading = true;
+      fixture.detectChanges();
+      await Promise.resolve(); // 焦點所在的選項被拿掉，補回外框（microtask）
+      expect(document.activeElement).withContext('選項被拿掉，焦點先補回外框').toBe(menu());
+
+      finishLoading(); // 還沒到下一幀
+      await nextFrame();
+      await wait(30);
+      expect(document.activeElement).withContext('內容回來，焦點到第一項').toBe(items()[0]);
+    });
   });
 
   describe('位置：觸發鈕靠近視窗底部', () => {
@@ -412,5 +454,54 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
       const m = menu().getBoundingClientRect();
       expect(m.top).toBeGreaterThanOrEqual(trigger().getBoundingClientRect().bottom);
     });
+  });
+});
+
+describe('ActionMenuComponent — 外框自己寫了 role 的旁邊面板設 loading', () => {
+  let fixture: ComponentFixture<DialogPanelHostComponent>;
+  const panel = () => document.querySelector('app-action-menu') as HTMLElement;
+
+  async function openPanel(label = ''): Promise<void> {
+    fixture = TestBed.createComponent(DialogPanelHostComponent);
+    fixture.componentInstance.label = label;
+    fixture.detectChanges();
+    fixture.componentInstance.open = true;
+    fixture.detectChanges();
+    await nextFrame();
+    await wait();
+  }
+
+  afterEach(() => {
+    fixture?.destroy();
+    document.querySelectorAll('app-action-menu').forEach(el => el.remove());
+  });
+
+  it('載入中：保留使用端的 role="dialog" 和 aria-label，加 aria-busy 和 tabindex="-1"', async () => {
+    await openPanel();
+    expect(panel().getAttribute('role')).toBe('dialog');
+    expect(panel().getAttribute('aria-label')).toBe('匯出設定');
+    expect(panel().getAttribute('aria-busy')).toBe('true');
+    expect(panel().getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('載入完：role="dialog"、aria-label 還在，tabindex 和 aria-busy 拿掉（使用端原本沒寫 tabindex）', async () => {
+    await openPanel();
+    fixture.componentInstance.loading = false;
+    fixture.detectChanges();
+    await wait(30);
+    expect(document.querySelector('[data-testid="panel-apply"]')).withContext('內容回來').not.toBeNull();
+    expect(panel().getAttribute('role')).withContext('使用端的 role 不被刪').toBe('dialog');
+    expect(panel().getAttribute('aria-label')).toBe('匯出設定');
+    expect(panel().hasAttribute('tabindex')).withContext('tabindex 還原成原本的沒有').toBeFalse();
+    expect(panel().hasAttribute('aria-busy')).toBeFalse();
+  });
+
+  it('有人設了 ariaLabel：載入中念「{ariaLabel}，載入中」，載入完 aria-label 還原成外框原本寫的', async () => {
+    await openPanel('匯出');
+    expect(panel().getAttribute('aria-label')).toBe('匯出，載入中');
+    fixture.componentInstance.loading = false;
+    fixture.detectChanges();
+    await wait(30);
+    expect(panel().getAttribute('aria-label')).withContext('還原成使用端寫的').toBe('匯出設定');
   });
 });

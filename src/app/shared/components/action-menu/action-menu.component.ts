@@ -77,9 +77,11 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
    * 使用端把 loading 設回 true 就回到骨架。
    * 載入中外框就是選單（role="menu"），加 aria-busy="true"、名稱加「，載入中」（沒設 ariaLabel 時念「載入中」），
    * 打開時焦點停在外框（報讀軟體念出名稱，Esc 關得掉）；內容回來後焦點移到第一項（焦點已經被使用者移走就不搶）。
+   * 使用端自己在外框寫了 role（例如旁邊面板的 role="dialog"）：載入中保留使用端的 role，只加 aria-busy 和 tabindex="-1"；
+   * 載入完把 tabindex 還原成使用端原本的值（原本沒有就拿掉），使用端的 role、aria-label 不動。
    * 高度從骨架補間到內容（300ms、--ease-enter），選項淡入；減少動態時直接換上。
-   * 打開時就在載入中的，上下方向先用骨架的高度決定；內容回來比骨架矮就留在這一側，比骨架高、這一側放不下才換到另一側，
-   * 不會蓋住觸發鈕。
+   * 打開時就在載入中的，上下方向先用骨架的高度決定；內容回來比骨架矮就留在這一側，比骨架高、這一側放不下、
+   * 另一側放得下才換過去，不會蓋住觸發鈕。上下兩側都放不下時留在原本這一側、夾在視窗內，這時會蓋住觸發鈕。
    */
   @Input() loading = false;
 
@@ -118,6 +120,13 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   private _menuAttrsApplied = false;
   /** aria-label 是不是由 ariaLabel 加上的；沒設 ariaLabel 時不動使用端直接寫在外框上的 aria-label */
   private _ariaLabelApplied = false;
+  /**
+   * 元件第一次改外框的 role、tabindex、aria-label 之前，使用端原本寫的值（null＝原本沒寫）。
+   * 外框不再是選單時照這裡還原，不會把使用端自己寫的屬性一起刪掉（例如旁邊面板的 role="dialog"）
+   */
+  private _ownRole: string | null = null;
+  private _ownTabindex: string | null = null;
+  private _ownAriaLabel: string | null = null;
   /** 選單模式下是不是因為點了選單外面而關閉（關閉後要再確認一次焦點） */
   private _closedByOutsideClick = false;
   /**
@@ -292,9 +301,18 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     if (!this.autoFocusFirst) return;
     const host = this.el.nativeElement as HTMLElement;
     requestAnimationFrame(() => {
-      if (this._destroyed || !this.loading) return;
+      if (this._destroyed) return;
       const active = document.activeElement;
-      const inMenuOrLost = !active || active === document.body || active === document.documentElement || host.contains(active);
+      const lost = !active || active === document.body || active === document.documentElement;
+      if (!this.loading) {
+        // 下一幀之前就回來了（例如離線時重試幾毫秒就失敗）：內容已經放回來，焦點還停在外框或掉了才移到第一項；
+        // 使用者已經移到某一項就不動
+        if (!lost && active !== host) return;
+        this._teardownFocusWatch();
+        this._focusFirstWhenReady();
+        return;
+      }
+      const inMenuOrLost = lost || host.contains(active);
       if (!inMenuOrLost) return;
       this._teardownFocusWatch();
       this._focusFirstWhenReady();
@@ -546,18 +564,25 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   /**
    * 選單模式才加 role="menu"、tabindex="-1"（點分隔線時接住焦點，但不進 Tab 順序）與 aria-label。
    * 沒設 ariaLabel、載入中：名稱退回「載入中」，骨架列不給報讀軟體念，不然外框沒有任何字可念。
-   * 使用端直接寫在外框上的 aria-label 不動
+   * 使用端直接寫在外框上的 aria-label 不動。
+   * 使用端自己寫了 role 的（例如旁邊面板的 role="dialog"）：只有放了選項才換成 menu，載入中保留使用端的 role；
+   * 外框不再是選單時，role、tabindex、aria-label 還原成使用端原本的值（原本沒寫才拿掉）
    */
   private _syncMenuAttrs(): void {
     const host = this.el.nativeElement as HTMLElement;
     if (this._isMenu) {
-      host.setAttribute('role', 'menu');
+      if (!this._menuAttrsApplied) {
+        this._ownRole = host.getAttribute('role');
+        this._ownTabindex = host.getAttribute('tabindex');
+      }
+      if (this._menuItems.size > 0 || !this._ownRole) host.setAttribute('role', 'menu');
+      else host.setAttribute('role', this._ownRole);
       host.setAttribute('tabindex', '-1');
       this._menuAttrsApplied = true;
       this._wasMenu = true;
     } else if (this._menuAttrsApplied) {
-      host.removeAttribute('role');
-      host.removeAttribute('tabindex');
+      this._restoreAttr('role', this._ownRole);
+      this._restoreAttr('tabindex', this._ownTabindex);
       this._menuAttrsApplied = false;
     }
     if (this.loading) host.setAttribute('aria-busy', 'true');
@@ -567,12 +592,20 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
       ? (this.loading ? `${this.ariaLabel}，載入中` : this.ariaLabel)
       : (this.loading && !ownLabel ? '載入中' : '');
     if (this._isMenu && label) {
+      if (!this._ariaLabelApplied) this._ownAriaLabel = host.getAttribute('aria-label');
       host.setAttribute('aria-label', label);
       this._ariaLabelApplied = true;
     } else if (this._ariaLabelApplied) {
-      host.removeAttribute('aria-label');
+      this._restoreAttr('aria-label', this._ownAriaLabel);
       this._ariaLabelApplied = false;
     }
+  }
+
+  /** 把外框的屬性還原成使用端原本的值；原本沒寫（null）就拿掉 */
+  private _restoreAttr(name: string, own: string | null): void {
+    const host = this.el.nativeElement as HTMLElement;
+    if (own === null) host.removeAttribute(name);
+    else host.setAttribute(name, own);
   }
 
   /**

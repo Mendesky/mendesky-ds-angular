@@ -81,13 +81,13 @@ export const actionMenuDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      description: '選項還在載入（例如使用者的權限還沒回來）時設 true：選單照常打開，裡面是 loadingRows 條骨架列。載入中不要放 app-menu-item；設回 false 的同一次畫面更新放進選項，至少一項。載入失敗時只放一項「重試」：description 寫「可用操作載入失敗」（標題下方顯示這行說明），並設 keepMenuOpen，按了不關選單；使用端在 itemClick 裡把 loading 設回 true，選單回到骨架，內容回來時焦點一樣移到第一項。沒設 keepMenuOpen 的話，autoCloseOnAction 預設 true，按了「重試」會發 (closeMenu)，選單就關了。載入中外框就是選單：role="menu"、aria-busy="true"，名稱是「{ariaLabel}，載入中」（沒設 ariaLabel 時是「載入中」），打開時焦點停在外框（報讀軟體念出名稱、Esc 照樣關）；骨架列 aria-hidden 不念；強制色彩模式下骨架畫成系統灰的實心條。內容回來後焦點移到第一項（有已選中的單選項時移到那一項），載入中焦點已經被移到選單外就不搶；高度從骨架補間到內容（300ms、--ease-enter），選項淡入 150ms，減少動態時直接換上；往上開的選單下緣在補間的每一幀都貼著觸發鈕。打開時就在載入中的，上下方向先用骨架的高度決定：內容回來比骨架矮就留在這一側；比骨架高、這一側放不下，就換到另一側，不會蓋住觸發鈕。DS v0.21.18 起。',
+      description: '選項還在載入（例如使用者的權限還沒回來）時設 true：選單照常打開，裡面是 loadingRows 條骨架列。載入中不要放 app-menu-item；設回 false 的同一次畫面更新放進選項，至少一項。載入失敗時只放一項「重試」：description 寫「可用操作載入失敗」（標題下方顯示這行說明），並設 keepMenuOpen，按了不關選單；使用端在 itemClick 裡把 loading 設回 true，選單回到骨架，內容回來時焦點一樣移到第一項。沒設 keepMenuOpen 的話，autoCloseOnAction 預設 true，按了「重試」會發 (closeMenu)，選單就關了。載入中外框就是選單：role="menu"、aria-busy="true"，名稱是「{ariaLabel}，載入中」（沒設 ariaLabel 時是「載入中」），打開時焦點停在外框（報讀軟體念出名稱、Esc 照樣關）；骨架列 aria-hidden 不念；強制色彩模式下骨架畫成系統灰的實心條。使用端自己在外框寫了 role（例如選項旁邊的面板寫 role="dialog"）：載入中保留使用端的 role 和 aria-label，只加 aria-busy="true" 和 tabindex="-1"，載入完 tabindex 還原成使用端原本的值（原本沒有就拿掉）。內容回來後焦點移到第一項（有已選中的單選項時移到那一項；按了「重試」、下一幀之前就又失敗回來也一樣），載入中焦點已經被移到選單外就不搶；高度從骨架補間到內容（300ms、--ease-enter），選項淡入 150ms，減少動態時直接換上；往上開的選單下緣在補間的每一幀都貼著觸發鈕。打開時就在載入中的，上下方向先用骨架的高度決定：內容回來比骨架矮就留在這一側；比骨架高、這一側放不下、另一側放得下，就換到另一側，不會蓋住觸發鈕。上下兩側都放不下時留在原本這一側、夾在視窗內，這時會蓋住觸發鈕。DS v0.21.18 起。',
     },
     {
       name: 'loadingRows',
       type: 'number',
       default: '3',
-      description: '載入中的骨架列數，至少 1。放這次最多可能出現的項數：一列骨架約等於一個單行選項（32px），帶說明（description）的選項算 2 列，分隔線不用算。算少了不會蓋住觸發鈕：內容比骨架高、這一側放不下時，選單換到另一側，只是內容回來時會換一次方向；算多了內容回來時高度往回縮。DS v0.21.18 起。',
+      description: '載入中的骨架列數，至少 1。放這次最多可能出現的項數：一列骨架約等於一個單行選項（32px），帶說明（description）的選項算 2 列，分隔線不用算。算少了通常不會蓋住觸發鈕：內容比骨架高、這一側放不下、另一側放得下時，選單換到另一側，只是內容回來時會換一次方向（上下都放不下時夾在視窗內，會蓋住觸發鈕，跟算多算少無關）；算多了內容回來時高度往回縮。DS v0.21.18 起。',
     },
     {
       name: '(closeMenu)',
@@ -151,7 +151,7 @@ export const actionMenuDoc: ComponentApi = {
     },
     {
       type: 'warn',
-      content: '選單的名稱寫成元件設定 ariaLabel。外框不是選單時（沒放 app-menu-item、也不在載入中）ariaLabel 不會輸出，元件也不會幫外框加角色。這種浮層要名稱時（例如選項旁邊的面板），外框直接寫 role="dialog" 和 aria-label 屬性；元件不會拿掉使用端自己寫的這兩個屬性。',
+      content: '選單的名稱寫成元件設定 ariaLabel。外框不是選單時（沒放 app-menu-item、也不在載入中）ariaLabel 不會輸出，元件也不會幫外框加角色。這種浮層要名稱時（例如選項旁邊的面板），外框直接寫 role="dialog" 和 aria-label 屬性；元件不會拿掉使用端自己寫的這兩個屬性，設了 loading 也一樣：載入中保留使用端的 role，載入完 role、aria-label 都還在。',
     },
     {
       type: 'info',

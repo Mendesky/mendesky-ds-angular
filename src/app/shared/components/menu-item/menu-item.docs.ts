@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const menuItemDoc: ComponentApi = {
   id: 'menu-item',
   selector: 'app-menu-item',
-  summary: "label（必填）· description · icon · tone: neutral|danger · [disabled] · [selected]: boolean|null（null＝一般動作）· opensPanel: 'dialog'|null · [panelOpen] · [keepMenuOpen]（點了不關選單） ·[details]: string[]（補充說明面板） · (itemClick) · 文字後面可投影 app-label",
+  summary: "label（必填）· description · icon · tone: neutral|danger · [disabled] · [selected]: boolean|null（null＝一般動作）· opensPanel: 'dialog'|null · [panelOpen] · [keepMenuOpen]（點了不關選單） · [details]: string[]（補充說明面板） · (itemClick) · 文字後面可投影 app-label",
   props: [
     {
       name: 'label',
