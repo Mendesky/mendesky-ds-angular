@@ -150,9 +150,12 @@ export class CommandPaletteComponent implements OnChanges, AfterViewChecked {
     if (!open) return;
     if (open.currentValue) {
       const el = document.activeElement;
-      // 退場動畫還沒跑完就重開：焦點還在自己的輸入框裡，這時沿用上一次記下的元素，不把自己記成「打開前的焦點」
+      // 退場動畫還沒跑完就重開：沿用上一次記下的元素，不把自己的輸入框、也不把 body 記成「打開前的焦點」。
+      // 外殼關閉當下會把焦點移出（淡出期間不接受鍵盤），所以這時焦點多半在 body；還在輸入框是舊版外殼的情況。
+      // this.opener 只在打開中與退場中有值（退場結束 onAfterLeave 就清掉）
       const ownInput = this.inputEl();
-      if (!(ownInput && el === ownInput && this.opener)) {
+      const focusLeftNowhere = !el || el === document.body || (!!ownInput && el === ownInput);
+      if (!(this.opener && focusLeftNowhere)) {
         this.opener = el instanceof HTMLElement && el !== document.body && el !== ownInput ? el : null;
       }
       this.focusPending = true;

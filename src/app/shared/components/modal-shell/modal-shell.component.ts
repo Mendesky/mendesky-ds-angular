@@ -198,12 +198,27 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.teardownHeightObserver();
       // 觸發 leave 動畫，450ms 後移除 DOM
       this.isClosing.set(true);
+      this.releaseFocus();
       this.closeTimer = setTimeout(() => {
         this.visible.set(false);
         this.isClosing.set(false);
         this.closeTimer = null;
         this.afterLeave.emit();
       }, 450);
+    }
+  }
+
+  /**
+   * 關閉當下把焦點移出外殼，淡出期間卡片也設成 inert（見 template）。
+   * 淡出的 0.45 秒裡卡片還在畫面上、內容停在關閉當下；焦點若留在裡面，按 Enter、空白鍵
+   * 還會送出表單、按到按鈕（例如按 Esc 取消後馬上按 Enter，又把剛取消的東西送出）。
+   * pointer-events:none 只擋得住滑鼠，擋不住鍵盤，所以要另外處理。
+   * 只在焦點還在外殼裡時才動：父層若已經把焦點移到別處（例如還給開窗的按鈕），不搶回來。
+   */
+  private releaseFocus(): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && (this.elRef.nativeElement as HTMLElement).contains(active)) {
+      active.blur();
     }
   }
 

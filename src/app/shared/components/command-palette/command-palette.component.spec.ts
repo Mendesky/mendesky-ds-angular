@@ -428,7 +428,8 @@ describe('CommandPaletteComponent', () => {
       host.open = false;
       fixture.detectChanges();
       await wait(200);
-      // 這時焦點還在退場中的輸入框裡
+      // 退場中：外殼關閉當下已把焦點移出輸入框（淡出期間不接受鍵盤），焦點在 body
+      expect(document.activeElement).toBe(document.body);
       host.open = true;
       fixture.detectChanges();
       await wait(500);

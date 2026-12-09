@@ -9,7 +9,7 @@ export const modalShellDoc: ComponentApi = {
       name: 'isOpen',
       type: 'boolean',
       default: 'false',
-      desc: '控制顯示 / 隱藏；false 時觸發 leave 動畫後移除 DOM',
+      desc: '控制顯示 / 隱藏；false 時觸發 leave 動畫後移除 DOM。淡出期間卡片不接受滑鼠與鍵盤：焦點若還在卡片裡會被移出（落到 body），卡片設成 inert，按 Enter、空白鍵不會再送出裡面的表單或按鈕',
     },
     {
       name: 'width',
