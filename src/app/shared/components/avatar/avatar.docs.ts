@@ -52,7 +52,7 @@ export const avatarDoc: ComponentApi = {
       name: 'bgColor',
       type: 'string',
       default: "''",
-      desc: '自訂背景色（Text／Icon 模式，以及 Thumb 改顯示文字時）；有值時覆蓋預設底色',
+      desc: '自訂背景色（Text／Icon 模式，以及 Thumb 改顯示文字時）；有值時覆蓋預設底色（Text 預設 --color-avatar-text-default #2E7F8B）。依人選色用本體 @mendesky/ds 的 getAvatarColorByUserId(userId)（回傳 --color-avatar-1～8；沒有 id 時回傳 AVATAR_COLOR_FALLBACK，即 --color-avatar-fallback），配白字都過 4.5:1',
     },
   ],
   usage: [
