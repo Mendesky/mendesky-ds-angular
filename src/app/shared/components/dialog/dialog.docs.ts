@@ -8,7 +8,7 @@ export const dialogDoc: ComponentApi = {
     {
       name: 'isOpen',
       type: 'boolean',
-      desc: '控制顯示/隱藏。變成 false 後播淡出，淡出期間畫面停在關閉當下的標題、內文與按鈕；使用端在關閉同一刻清掉或換掉綁進來的值也不會閃。重新打開（含淡出中重開）才跟著新的值',
+      desc: '控制顯示/隱藏。變成 false 後播淡出，淡出期間畫面停在關閉當下的標題、內文與按鈕；使用端在關閉同一刻清掉或換掉綁進來的值也不會閃。重新打開（含淡出中重開）才跟著新的值。淡出期間按確認鈕、取消鈕都不送出事件',
     },
     {
       name: 'header',
@@ -57,13 +57,13 @@ export const dialogDoc: ComponentApi = {
     {
       name: '(cancel)',
       type: 'EventEmitter<void>',
-      desc: '取消/關閉事件',
+      desc: '取消/關閉事件（取消鈕、Esc）。淡出期間不送出',
       isOutput: true,
     },
     {
       name: '(confirm)',
       type: 'EventEmitter<void>',
-      desc: '確認事件',
+      desc: '確認事件。淡出期間不送出',
       isOutput: true,
     },
   ],

@@ -131,6 +131,46 @@ describe('DialogComponent — 淡出期間畫面停在關閉當下', () => {
     expect(confirmBtn().disabled).withContext('仍是讀取中').toBeTrue();
   });
 
+  it('關閉後、淡出中的下一次變更偵測才換字：畫面仍是關閉當下的字', async () => {
+    host.open = true;
+    await settle();
+    host.open = false;
+    render();
+    expectLeaving();
+    host.header = '刪除整串留言';
+    host.content = '新的內文';
+    host.confirmText = '刪除整串留言';
+    render();
+    expectLeaving();
+    expect(title()).toBe('移除標註');
+    expect(body()).toBe('這個標註底下有 2 則留言。');
+    expect(buttonTexts()).toEqual(['保留', '確認移除']);
+  });
+
+  // 按 Enter／空白鍵：app-button 是原生 <button>，瀏覽器把按鍵轉成 click，走的是同一個 onClick → btnClick。
+  // 合成的 keydown 事件不會觸發這個轉換，所以這裡用 click 驗，涵蓋按鍵送出的路徑。
+  it('淡出中點確認鈕、取消鈕（Enter／空白鍵也是這條路）：都不送出', async () => {
+    host.open = true;
+    await settle();
+    const dlg = fixture.debugElement.query((d) => d.componentInstance instanceof DialogComponent).componentInstance as DialogComponent;
+    let confirms = 0;
+    let cancels = 0;
+    dlg.confirm.subscribe(() => confirms++);
+    dlg.cancel.subscribe(() => cancels++);
+    // 對照：打開中按得到、會送出（證明下面的「不送出」不是因為點不到）
+    confirmBtn().click();
+    buttons()[0].querySelector('button')!.click();
+    expect([confirms, cancels]).withContext('打開中確認、取消各送出一次').toEqual([1, 1]);
+    host.open = false;
+    render();
+    expectLeaving();
+    confirmBtn().click();
+    buttons()[0].querySelector('button')!.click();
+    render();
+    expect(confirms).withContext('淡出中確認不送出').toBe(1);
+    expect(cancels).withContext('淡出中取消不送出').toBe(1);
+  });
+
   it('淡出中重新打開並帶新的字：立刻顯示新的字', async () => {
     host.open = true;
     await settle();
@@ -140,10 +180,21 @@ describe('DialogComponent — 淡出期間畫面停在關閉當下', () => {
     host.open = true;
     host.header = '刪除整串留言';
     host.content = '新的內文';
+    host.propClass = 'Normal';
+    host.showCancel = false;
+    host.loading = true;
     render();
     expect(card()!.classList.contains('dialog-card--leaving')).toBeFalse();
     expect(title()).toBe('刪除整串留言');
     expect(body()).toBe('新的內文');
+    expect(warningIcon()).withContext('換成 Normal').toBeNull();
+    expect(buttons().length).withContext('取消鈕拿掉').toBe(1);
+    expect(confirmBtn().disabled).withContext('讀取中').toBeTrue();
+    // 等過原本那次關閉的 250ms 計時器：重開時已取消，卡片不能被移除
+    await wait(300);
+    await settle();
+    expect(card()).withContext('重開後卡片留著').not.toBeNull();
+    expect(title()).toBe('刪除整串留言');
   });
 
   it('打開中改字：畫面立刻跟著更新', async () => {

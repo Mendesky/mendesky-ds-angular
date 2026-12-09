@@ -160,11 +160,14 @@ export class DialogComponent implements OnChanges, OnDestroy {
     }
   }
 
+  /** 淡出中（isClosing）不送出：畫面停在關閉當下，按鈕看起來還能按，但這時按下去的動作已經不屬於這次開窗 */
   onCancel(): void {
+    if (this.isClosing()) return;
     this.cancel.emit();
   }
 
   onConfirm(): void {
+    if (this.isClosing()) return;
     this.confirm.emit();
   }
 }
