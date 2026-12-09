@@ -230,6 +230,58 @@ export const ThumbFallback: Story = {
   }),
 };
 
+/** 底色：沒傳 bgColor 的預設色、8 色色盤、沒有對應色時的灰。可點擊，平常、滑過、按下、鍵盤焦點的白字都要過 4.5:1（scripts/check-avatar.mjs 量） */
+export const Palette: Story = {
+  name: '底色',
+  parameters: {
+    docs: {
+      description: {
+        story: '沒傳 `bgColor` 時是預設的藍綠 `--color-avatar-text-default`。依人選色時用本體的 `getAvatarColorByUserId(userId)`（`@mendesky/ds`），同一個人每次拿到同一色（`--color-avatar-1`～`8`），沒有 id 時拿到 `AVATAR_COLOR_FALLBACK`（`--color-avatar-fallback`）。每一色配白字都過 4.5:1；滑過時只有底色變暗，字維持白色。',
+      },
+    },
+  },
+  render: () => ({
+    template: `
+      <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:24px; padding:24px;">
+        ${cell(`<app-avatar data-case="palette-default" propClass="Text" [size]="44" text="王小明" [clickable]="true"></app-avatar>`, '預設')}
+        ${[1, 2, 3, 4, 5, 6, 7, 8]
+          .map((n) => cell(`<app-avatar data-case="palette-${n}" propClass="Text" [size]="44" text="王小明" bgColor="var(--color-avatar-${n})" [clickable]="true"></app-avatar>`, `色 ${n}`))
+          .join('')}
+        ${cell(`<app-avatar data-case="palette-fallback" propClass="Text" [size]="44" text="王小明" bgColor="var(--color-avatar-fallback)" [clickable]="true"></app-avatar>`, '沒有對應色')}
+      </div>
+    `,
+  }),
+};
+
+/** 使用端在頭像上疊一個沒設 z-index 的元素（徽章、浮層）：要蓋得住頭像的字和圖示（scripts/check-avatar.mjs 量） */
+export const Overlap: Story = {
+  name: '疊在頭像上的元素',
+  parameters: {
+    docs: {
+      description: {
+        story: '使用端把徽章、浮層疊在頭像上，而且沒有設 `z-index` 時，徽章要蓋在字和圖示上面。頭像的字、圖示在自己那一層裡畫在滑過的黑色層上面，不會跑到外面的元素上。',
+      },
+    },
+  },
+  render: () => ({
+    template: `
+      <div style="display:flex; gap:32px; padding:24px;">
+        ${['text', 'icon']
+          .map(
+            (k) => `
+          <div data-case="overlap-${k}" style="position:relative; display:inline-block;">
+            ${k === 'text'
+              ? '<app-avatar propClass="Text" [size]="44" text="王小明"></app-avatar>'
+              : '<app-avatar propClass="Icon" [size]="44" iconName="User"></app-avatar>'}
+            <span data-overlap style="position:absolute; left:12px; top:12px; width:20px; height:20px; background:#7a3e9d;"></span>
+          </div>`,
+          )
+          .join('')}
+      </div>
+    `,
+  }),
+};
+
 /** 可點擊的每一種頭像：滑過、按下、鍵盤焦點、強制色彩、減少動態都在這裡量（scripts/check-avatar.mjs） */
 export const ClickableKinds: Story = {
   name: '可點擊：各種頭像',
