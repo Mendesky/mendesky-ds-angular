@@ -137,4 +137,10 @@
   .am-details {
     border-color: CanvasText;
   }
+
+  // 骨架的閃光是背景漸層，強制色彩模式會拿掉，選單看起來是一個空框；改畫系統灰的實心條
+  .am-skeleton-row__bar {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
 }

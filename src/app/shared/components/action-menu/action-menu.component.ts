@@ -8,7 +8,7 @@ import { CloseReason, Placement, PortalOverlayRef, PortalPositioningService } fr
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import {
   MENU_CONTEXT, MenuContext, MenuItemDetails, WIDGET_ROLES, expandedMenuTrigger, initialMenuItem, isFormFieldTarget, isInteractiveTarget,
-  menuItemsIn,
+  menuItemsIn, KEEP_MENU_OPEN_ATTR,
 } from './menu-context';
 
 @Component({
@@ -65,28 +65,34 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   @Input() autoFocusFirst = true;
 
   /**
-   * 選單的名稱，選單模式（放了 app-menu-item）才輸出成外框的 aria-label。
-   * 用畫面上看得到的字，例如「排序」「每頁顯示筆數」。
+   * 選單的名稱，外框是選單時輸出成外框的 aria-label：放了 app-menu-item，或在載入中（loading）。
+   * 用畫面上看得到的字，例如「排序」「每頁顯示筆數」。選單一定要設；沒設時載入中退回念「載入中」，內容回來後沒有名稱。
    */
   @Input() ariaLabel = '';
 
   /**
-   * 選項還在載入（例如這張卡的權限還沒回來）：先打開選單、顯示 loadingRows 條骨架列，內容回來再換上選項。
-   * 用法：載入中不放 app-menu-item，loading 變 false 的同一次畫面更新放進選項（至少一項；失敗時只放一項「重試」，description 寫失敗原因）。
-   * 載入中外框就是選單（role="menu"），加 aria-busy="true"、名稱加「，載入中」，打開時焦點停在外框（報讀軟體念出名稱，Esc 關得掉）；
-   * 內容回來後焦點移到第一項（焦點已經被使用者移走就不搶）。高度從骨架補間到內容（300ms、--ease-enter），選項淡入；
-   * 減少動態時直接換上。打開時就在載入中的，上下翻轉用骨架的高度決定、之後內容變短也不換方向，所以 loadingRows
-   * 要放「這次最多可能出現的項數」，內容只會比骨架短、不會更長。
+   * 選項還在載入（例如使用者的權限還沒回來）：先打開選單、顯示 loadingRows 條骨架列，內容回來再換上選項。
+   * 用法：載入中不放 app-menu-item，loading 變 false 的同一次畫面更新放進選項（至少一項）。
+   * 載入失敗時只放一項「重試」，description 寫失敗原因，並設 app-menu-item 的 keepMenuOpen：按了不關選單，
+   * 使用端把 loading 設回 true 就回到骨架。
+   * 載入中外框就是選單（role="menu"），加 aria-busy="true"、名稱加「，載入中」（沒設 ariaLabel 時念「載入中」），
+   * 打開時焦點停在外框（報讀軟體念出名稱，Esc 關得掉）；內容回來後焦點移到第一項（焦點已經被使用者移走就不搶）。
+   * 高度從骨架補間到內容（300ms、--ease-enter），選項淡入；減少動態時直接換上。
+   * 打開時就在載入中的，上下方向先用骨架的高度決定；內容回來比骨架矮就留在這一側，比骨架高、這一側放不下才換到另一側，
+   * 不會蓋住觸發鈕。
    */
   @Input() loading = false;
 
-  /** 載入中的骨架列數。放這次最多可能出現的項數（見 loading） */
+  /**
+   * 載入中的骨架列數。放這次最多可能出現的項數，帶說明（description）的選項算 2 列，分隔線不用算。
+   * 算少了不會壞：內容比骨架高、這一側放不下時選單會換到另一側，只是內容回來時會換一次方向（見 loading）
+   */
   @Input() loadingRows = 3;
 
   /** 模板用：骨架列 */
   skeletonRows: number[] = [0, 1, 2];
 
-  /** 應關閉選單時發射（點擊外部 或 autoCloseOnAction=true 時點擊內部）。 */
+  /** 應關閉選單時發射（點擊外部 或 autoCloseOnAction=true 時點擊內部；點到設了 keepMenuOpen 的選項不發）。 */
   @Output() closeMenu = new EventEmitter<void>();
 
   private _overlayRef: PortalOverlayRef | null = null;
@@ -127,7 +133,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
    * 點擊剛傳進外框、還沒到選項自己的點擊監聽之前，按到的是哪個選單項目、它當時停用沒、會不會在旁邊打開面板。
    * 選項的 itemClick 跑完後畫面會先更新一次，外框收到這次點擊時，那一項可能已經停用、被重建或換掉了圖示
    */
-  private _clickSnapshot: { event: Event; item: HTMLElement | null; disabled: boolean; opensPanel: boolean } | null = null;
+  private _clickSnapshot: { event: Event; item: HTMLElement | null; disabled: boolean; opensPanel: boolean; keepOpen: boolean } | null = null;
   /** 選單模式下最後拿到焦點的選單項目和它的位置：那一項在選單開著時被拿掉，才知道焦點要補到哪 */
   private _focusedItem: HTMLElement | null = null;
   private _focusedIndex = -1;
@@ -179,6 +185,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
       item,
       disabled: item?.getAttribute('aria-disabled') === 'true',
       opensPanel: !!item?.hasAttribute('aria-haspopup'),
+      keepOpen: !!item?.hasAttribute(KEEP_MENU_OPEN_ATTR),
     };
   };
 
@@ -229,7 +236,10 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     const from = host.offsetHeight;
     this._stopHeightTween();
     this.zone.runOutsideAngular(() => queueMicrotask(() => {
-      if (this._destroyed || this.loading || prefersReducedMotion()) return;
+      if (this._destroyed || this.loading) return;
+      // 選項放進來了：先照內容的高度重算一次位置（比骨架高、這一側放不下就換到另一側），補間從換好的位置開始
+      this._overlayRef?.reposition();
+      if (prefersReducedMotion()) return;
       host.classList.add('am-revealing');
       if (this._revealTimer !== null) clearTimeout(this._revealTimer);
       this._revealTimer = setTimeout(() => {
@@ -526,14 +536,18 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   }
 
   /**
-   * 打開時就在載入中：上下翻轉改用骨架的高度決定（定位服務的 stableFlipHeight）。
-   * 骨架放的是最多可能出現的項數，內容回來只會變短；不固定的話，變短後下面放得下了會從上方翻回下方
+   * 打開時就在載入中：上下方向先用骨架的高度決定（定位服務的 stableFlipHeight）。
+   * 內容回來比骨架矮：定位服務只看到面板變大小，留在這一側；比骨架高、這一側放不下：定位服務改用實際高度、換到另一側
    */
   private _loadingFlipHeight(host: HTMLElement): number | undefined {
     return this.loading ? host.offsetHeight || undefined : undefined;
   }
 
-  /** 選單模式才加 role="menu"、tabindex="-1"（點分隔線時接住焦點，但不進 Tab 順序）與 aria-label */
+  /**
+   * 選單模式才加 role="menu"、tabindex="-1"（點分隔線時接住焦點，但不進 Tab 順序）與 aria-label。
+   * 沒設 ariaLabel、載入中：名稱退回「載入中」，骨架列不給報讀軟體念，不然外框沒有任何字可念。
+   * 使用端直接寫在外框上的 aria-label 不動
+   */
   private _syncMenuAttrs(): void {
     const host = this.el.nativeElement as HTMLElement;
     if (this._isMenu) {
@@ -548,8 +562,12 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     }
     if (this.loading) host.setAttribute('aria-busy', 'true');
     else host.removeAttribute('aria-busy');
-    if (this._isMenu && this.ariaLabel) {
-      host.setAttribute('aria-label', this.loading ? `${this.ariaLabel}，載入中` : this.ariaLabel);
+    const ownLabel = !this._ariaLabelApplied && host.hasAttribute('aria-label');
+    const label = this.ariaLabel
+      ? (this.loading ? `${this.ariaLabel}，載入中` : this.ariaLabel)
+      : (this.loading && !ownLabel ? '載入中' : '');
+    if (this._isMenu && label) {
+      host.setAttribute('aria-label', label);
       this._ariaLabelApplied = true;
     } else if (this._ariaLabelApplied) {
       host.removeAttribute('aria-label');
@@ -654,6 +672,9 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
       return;
     }
     if (snap ? snap.opensPanel : item.hasAttribute('aria-haspopup')) return;
+    // 設了 keepMenuOpen 的項目（例如載入失敗的「重試」）點了不關。看按下那一刻記下的：那一項的點擊處理可能已經把選單
+    // 變回載入中、畫面也更新過了，這時那一項已經被拿掉，查不到了
+    if (snap ? snap.keepOpen : item.hasAttribute(KEEP_MENU_OPEN_ATTR)) return;
     if (this.autoCloseOnAction) this.closeMenu.emit();
   }
 
@@ -715,7 +736,8 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
 
   /**
    * 焦點所在的選單項目被拿掉、焦點掉回 body 時：補到同一個位置現在的那一項。
-   * 項目全沒了，外框就不是選單了（tabindex 也拿掉了、接不住焦點），焦點改還給觸發鈕
+   * 項目全沒了、也不在載入中，外框就不是選單了（tabindex 也拿掉了、接不住焦點），焦點改還給觸發鈕。
+   * 在載入中（例如按了「重試」）外框還是選單，焦點補回外框，等內容回來再移到第一項（見 _awaitContentAgain）
    */
   private _refocusAfterItemRemoved(): void {
     const host = this.el.nativeElement as HTMLElement;

@@ -54,6 +54,7 @@ export interface AttachOptions {
   /**
    * 翻轉方向判斷用的「穩定高度」（opt-in）。有值時，上下翻轉決策改用此固定高度而非
    * 即時 panel 高度 → panel 內容筆數變化時不再反覆翻面跳動（autocomplete 手機打字時）。
+   * 面板實際比它高時改用實際高度判斷：這一側放不下就換邊，不會被夾邊界推上去蓋住觸發鈕。
    */
   stableFlipHeight?: number;
   /**
@@ -129,6 +130,13 @@ class InternalOverlayRef implements PortalOverlayRef {
   private onResize = () => this.scheduleReposition();
   private detached = false;
   private lastEffectivePlacement: Placement | null = null;
+  /**
+   * 上一次定位時觸發鈕的位置與視窗大小。這次跟上次一樣，代表只有面板自己變了大小（篩選後變矮、日期格換成年份格、
+   * 選單內容晚到）：留在現在這一側，這一側放不下才換邊。不然面板一變矮就從預設方向重判，會在觸發鈕上下來回跳
+   */
+  private lastLayoutKey: string | null = null;
+  /** 使用端改了方向（updatePlacement）：下一次照新方向重判，不沿用現在這一側 */
+  private placementChanged = false;
 
   /** 開啟時的 ModalStack stackSize；closeOnModalOpen 用此判斷是否要關閉 */
   readonly openedAtStackSize: number;
@@ -183,6 +191,7 @@ class InternalOverlayRef implements PortalOverlayRef {
 
   updatePlacement(placement: Placement): void {
     this.placement = placement;
+    this.placementChanged = true;
     this.scheduleReposition();
   }
 
@@ -191,7 +200,10 @@ class InternalOverlayRef implements PortalOverlayRef {
     // 以下所有運算都在 **visual viewport 座標**（anchorRect 來自 getBoundingClientRect，
     // 與 vw/vh 同框；可視區間就是 [0, vh]）。寫入 style.top/left 前再換算成 fixed 座標，
     // 見本函式末端的座標換算註解。
-    const vw = window.innerWidth;
+    // 寬度扣掉頁面佔寬度的捲軸（Windows、整頁捲動的頁面）：用 innerWidth（含捲軸）夾右邊界，
+    // 沒固定寬度的面板會被捲軸擠窄；面板變窄又觸發重算，會一幀一幀一路縮下去。
+    // 取兩者較小的：手機縮放時 innerWidth 是可視區的寬度，比 clientWidth 小
+    const vw = Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
     const vvp = window.visualViewport;
     const vh = (vvp?.height ?? window.innerHeight);
 
@@ -228,28 +240,40 @@ class InternalOverlayRef implements PortalOverlayRef {
     const panelW = this.panelEl.offsetWidth || 0;
     let panelH = this.panelEl.offsetHeight || 0;
     const gap = this.options.gap;
-    // 翻轉決策改用「穩定高度」（opt-in）：panel 內容筆數變化時不重算翻面，消除跳動
-    const flipH = this.options.stableFlipHeight ?? panelH;
+    // 翻轉決策改用「穩定高度」（opt-in）：panel 內容筆數變化時不重算翻面，消除跳動。
+    // 實際內容比穩定高度高（例如選單的骨架少算了列數）時改用實際高度，不然放不下也不換邊，會被下面夾邊界推上去蓋住觸發鈕
+    const flipH = Math.max(this.options.stableFlipHeight ?? 0, panelH);
+
+    const fitsBelow = anchorRect.bottom + gap + flipH <= vh;
+    const fitsAbove = anchorRect.top - gap - flipH >= 0;
+    const fitsRight = anchorRect.right + gap + panelW <= vw;
+    const fitsLeft = anchorRect.left - gap - panelW >= 0;
+
+    // 只有面板自己變了大小（觸發鈕、視窗都沒變、方向也沒改）：從現在這一側判斷（見 lastLayoutKey）
+    const layoutKey = `${anchorRect.top},${anchorRect.left},${anchorRect.right},${anchorRect.bottom},${vw},${vh}`;
+    const keepSide = this.lastEffectivePlacement !== null && !this.placementChanged && layoutKey === this.lastLayoutKey;
+    this.lastLayoutKey = layoutKey;
+    this.placementChanged = false;
 
     // viewport flip：根據 placement 計算 base，空間不足時翻轉。
     // disableFlip 時整段跳過、維持原 placement（autocomplete 手機打字：強制向下開，
     // 避免翻上去後面板高度隨結果筆數變動而近輸入框那側位移）。
-    let placement = this.placement;
+    let placement = keepSide ? this.lastEffectivePlacement! : this.placement;
     if (!this.options.disableFlip) {
       if (placement === 'bottom' || placement === 'bottom-start' || placement === 'bottom-end') {
-        if (anchorRect.bottom + gap + flipH > vh && anchorRect.top - gap - flipH >= 0) {
+        if (!fitsBelow && fitsAbove) {
           placement = placement.replace('bottom', 'top') as Placement;
         }
       } else if (placement === 'top' || placement === 'top-start' || placement === 'top-end') {
-        if (anchorRect.top - gap - flipH < 0 && anchorRect.bottom + gap + flipH <= vh) {
+        if (!fitsAbove && fitsBelow) {
           placement = placement.replace('top', 'bottom') as Placement;
         }
       } else if (placement === 'left') {
-        if (anchorRect.left - gap - panelW < 0 && anchorRect.right + gap + panelW <= vw) {
+        if (!fitsLeft && fitsRight) {
           placement = 'right';
         }
       } else if (placement === 'right') {
-        if (anchorRect.right + gap + panelW > vw && anchorRect.left - gap - panelW >= 0) {
+        if (!fitsRight && fitsLeft) {
           placement = 'left';
         }
       }
@@ -363,8 +387,10 @@ class InternalOverlayRef implements PortalOverlayRef {
   private attachObservers(): void {
     // ResizeObserver：面板自己或觸發鈕的大小改變 → 下一幀重算位置與翻轉。
     // 面板：內容晚到（例如選單打開後權限才回來、多出幾項）會讓面板撐高，不重算的話撐出視窗底部也不會翻上去。
-    // 兩種錨點都要看面板，座標錨點（attachAtPoint）也一樣會撐高。
-    // 重算只改 top／left，不改大小，所以不會自己觸發下一次；boundMaxHeight 設了 maxHeight 頂多再一次就穩定。
+    // 兩種錨點都要看面板，座標錨點（attachAtPoint）也一樣會撐高。只有面板變大小時留在現在這一側（見 lastLayoutKey），
+    // 篩選變矮、日期格切換不會上下來回跳。
+    // 重算只改 top／left。沒固定寬度的面板寬度會跟著 left 變，所以右邊界用扣掉捲軸的寬度夾（見 reposition 的 vw），
+    // 面板放得進去就不會被擠窄、不會再觸發下一次；boundMaxHeight 設了 maxHeight 頂多再一次就穩定。
     // 觸發鈕：尺寸變化（如 autocomplete chips 增減）。
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.scheduleReposition());

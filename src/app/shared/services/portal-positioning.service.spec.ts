@@ -834,6 +834,97 @@ describe('PortalPositioningService', () => {
       expect(resizeObserverCreatedInZone.every(inZone => !inZone)).toBeTrue();
     });
 
+    describe('只有面板變大小、觸發鈕沒動：留在現在這一側，這一側放不下才換邊', () => {
+      function setTriggerRect(el: HTMLElement, top: number, bottom: number): void {
+        (el.getBoundingClientRect as jasmine.Spy).and.returnValue({
+          top, bottom, left: 50, right: 250, width: 200, height: bottom - top, x: 0, y: 0, toJSON: () => ({}),
+        } as DOMRect);
+      }
+
+      it('可搜尋下拉：打開在上方，篩選後變矮、下面放得下了也留在上方，下緣貼著觸發鈕', () => {
+        const vh = viewportHeight();
+        const triggerEl = track(makeTriggerEl({ top: vh - 120, bottom: vh - 100 }));
+        const panelEl = panelOfHeight(200);
+        service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), { placement: 'bottom-start' });
+        flushRaf();
+        expect(panelEl.style.top).withContext('打開時下面放不下 → 上方').toBe(`${vh - 120 - 4 - 200}px`);
+
+        panelEl.style.height = '48px';
+        fireResize(panelEl);
+        flushRaf();
+        expect(panelEl.style.top).withContext('變矮：留在上方，下緣貼著觸發鈕').toBe(`${vh - 120 - 4 - 48}px`);
+
+        panelEl.style.height = '200px';
+        fireResize(panelEl);
+        flushRaf();
+        expect(panelEl.style.top).withContext('清空篩選又變高：還是上方').toBe(`${vh - 120 - 4 - 200}px`);
+      });
+
+      it('日期選擇器：月份格在下方，切到比較高的年份格放不下 → 翻上去；切回月份格留在上方，不來回跳', () => {
+        const vh = viewportHeight();
+        // Karma 視窗只有約 413px 高：觸發鈕下方留 120px，月份格（100）放得下、年份格（140）放不下；上方約 265px 放得下年份格
+        const triggerEl = track(makeTriggerEl({ top: vh - 144, bottom: vh - 124 }));
+        const panelEl = panelOfHeight(100);
+        service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), { placement: 'bottom-start' });
+        flushRaf();
+        expect(panelEl.style.top).withContext('月份格放得下 → 下方').toBe(`${vh - 124 + 4}px`);
+
+        panelEl.style.height = '140px';
+        fireResize(panelEl);
+        flushRaf();
+        expect(panelEl.style.top).withContext('年份格下面放不下 → 上方').toBe(`${vh - 144 - 4 - 140}px`);
+
+        panelEl.style.height = '100px';
+        fireResize(panelEl);
+        flushRaf();
+        expect(panelEl.style.top).withContext('切回月份格：留在上方').toBe(`${vh - 144 - 4 - 100}px`);
+      });
+
+      it('觸發鈕移動了（捲動）：照原本的方向重新判斷', () => {
+        const vh = viewportHeight();
+        const triggerEl = track(makeTriggerEl({ top: vh - 120, bottom: vh - 100 }));
+        const panelEl = panelOfHeight(200);
+        const ref = service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), { placement: 'bottom-start' });
+        flushRaf();
+        panelEl.style.height = '48px';
+        fireResize(panelEl);
+        flushRaf();
+
+        const mid = Math.floor(vh / 2);
+        setTriggerRect(triggerEl, mid - 20, mid);
+        ref.reposition();
+        expect(panelEl.style.top).withContext('上下都放得下 → 回到原本的下方').toBe(`${mid + 4}px`);
+      });
+
+      it('改了方向（updatePlacement）：照新的方向重新判斷', () => {
+        const vh = viewportHeight();
+        const mid = Math.floor(vh / 2);
+        const triggerEl = track(makeTriggerEl({ top: mid - 20, bottom: mid }));
+        const panelEl = panelOfHeight(100);
+        const ref = service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), { placement: 'bottom-start' });
+        flushRaf();
+        expect(panelEl.style.top).toBe(`${mid + 4}px`);
+
+        ref.updatePlacement('top-start');
+        flushRaf();
+        expect(panelEl.style.top).toBe(`${mid - 20 - 4 - 100}px`);
+      });
+
+      it('stableFlipHeight 比實際內容矮（骨架少算了）：內容放不下這一側就換邊，不會被夾邊界推上去蓋住觸發鈕', () => {
+        const vh = viewportHeight();
+        const triggerEl = track(makeTriggerEl({ top: vh - 84, bottom: vh - 60 }));
+        const panelEl = panelOfHeight(44);
+        service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), { placement: 'bottom-end', stableFlipHeight: 44 });
+        flushRaf();
+        expect(panelEl.style.top).withContext('骨架放得下 → 下方').toBe(`${vh - 60 + 4}px`);
+
+        panelEl.style.height = '70px';
+        fireResize(panelEl);
+        flushRaf();
+        expect(panelEl.style.top).withContext('內容比骨架高、下面放不下 → 上方').toBe(`${vh - 84 - 4 - 70}px`);
+      });
+    });
+
     it('真的 ResizeObserver：撐高一次後重算會停下來，不會因為改了位置又一直重算', async () => {
       window.ResizeObserver = REAL_RESIZE_OBSERVER;
       const vh = viewportHeight();
@@ -1437,6 +1528,23 @@ describe('PortalPositioningService', () => {
 
       expect(panelEl.style.left).toBe('4px');
       ref.detach();
+    });
+
+    it('頁面有佔寬度的捲軸：右邊界用扣掉捲軸的寬度夾，面板不會被捲軸擠窄（沒固定寬度的面板會一路縮）', () => {
+      const scrollbar = 15;
+      const docEl = document.documentElement;
+      Object.defineProperty(docEl, 'clientWidth', { configurable: true, get: () => window.innerWidth - scrollbar });
+      try {
+        const panelEl = track(makePanelEl());
+        panelEl.style.width = '120px';
+        panelEl.style.height = '20px';
+        const ref = service.attachAtPoint(window.innerWidth - 10, 200, new ElementRef(panelEl));
+        flushRaf();
+        expect(panelEl.style.left).toBe(`${window.innerWidth - scrollbar - 120 - 4}px`);
+        ref.detach();
+      } finally {
+        delete (docEl as unknown as Record<string, unknown>)['clientWidth'];
+      }
     });
 
     it('accepts custom placement override', () => {

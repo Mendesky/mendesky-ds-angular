@@ -1,11 +1,12 @@
 import { Component } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { ActionMenuComponent } from './action-menu.component';
 import { MenuItemComponent } from '../menu-item/menu-item.component';
 
 /**
- * 選單打開時內容還在載入（例如這張卡的權限還沒回來）：先顯示骨架列，內容回來再換上選項。
+ * 選單打開時內容還在載入（例如使用者的權限還沒回來）：先顯示骨架列，內容回來再換上選項。
  * 使用端照規格：載入中不放選項，loading 變 false 的同一次畫面更新放進選項。
+ * 載入失敗時只放一項「重試」（設 keepMenuOpen），按了變回載入中、選單不關。
  */
 @Component({
   standalone: true,
@@ -16,11 +17,16 @@ import { MenuItemComponent } from '../menu-item/menu-item.component';
     </div>
     <button type="button" data-testid="elsewhere" [style.position]="'fixed'" [style.top.px]="10" [style.left.px]="10">別處</button>
     @if (open) {
-      <app-action-menu ariaLabel="更多操作" [anchorEl]="trig" [align]="'right'"
+      <app-action-menu [ariaLabel]="label" [anchorEl]="trig" [align]="'right'"
         [loading]="loading" [loadingRows]="rows" (closeMenu)="onClose()">
         @if (!loading) {
-          @for (o of options; track o) {
-            <app-menu-item [label]="o" (itemClick)="picks.push(o)"></app-menu-item>
+          @if (failed) {
+            <app-menu-item label="重試" description="可用操作載入失敗" [keepMenuOpen]="retryKeepsOpen"
+              (itemClick)="retry()"></app-menu-item>
+          } @else {
+            @for (o of options; track o) {
+              <app-menu-item [label]="o" (itemClick)="picks.push(o)"></app-menu-item>
+            }
           }
         }
       </app-action-menu>
@@ -30,15 +36,25 @@ import { MenuItemComponent } from '../menu-item/menu-item.component';
 class LoadingMenuHostComponent {
   open = false;
   loading = true;
+  failed = false;
+  retryKeepsOpen = true;
+  label = '更多操作';
   rows = 6;
-  options = ['檢視', '下載報價單', '共用'];
+  options = ['開啟', '複製連結', '共用'];
   triggerTop = 200;
   picks: string[] = [];
   closeCount = 0;
+  retries = 0;
 
   onClose(): void {
     this.closeCount++;
     this.open = false;
+  }
+
+  retry(): void {
+    this.retries++;
+    this.failed = false;
+    this.loading = true;
   }
 }
 
@@ -109,6 +125,16 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
       expect(menu().getAttribute('tabindex')).toBe('-1');
       expect(menu().getAttribute('aria-busy')).toBe('true');
       expect(menu().getAttribute('aria-label')).toBe('更多操作，載入中');
+    });
+
+    it('沒設 ariaLabel：外框名稱退回「載入中」，報讀軟體還是念得出在載入', async () => {
+      await openMenu({ label: '' });
+      expect(menu().getAttribute('role')).toBe('menu');
+      expect(menu().getAttribute('aria-label')).toBe('載入中');
+
+      finishLoading();
+      await wait(30);
+      expect(menu().hasAttribute('aria-label')).withContext('內容回來後不留「載入中」').toBeFalse();
     });
 
     it('打開時焦點移到外框（報讀軟體念出「更多操作，載入中」，Esc 也收得到）', async () => {
@@ -232,6 +258,50 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
     });
   });
 
+  describe('載入失敗的「重試」（keepMenuOpen）：每次事件後都更新畫面，跟真的 App 一樣', () => {
+    beforeEach(() => {
+      TestBed.configureTestingModule({ providers: [{ provide: ComponentFixtureAutoDetect, useValue: true }] });
+    });
+
+    async function openFailed(patch: Partial<LoadingMenuHostComponent> = {}): Promise<void> {
+      await openMenu({ failed: true, ...patch });
+      finishLoading();
+      await wait(30);
+      expect(items().length).toBe(1);
+    }
+
+    it('滑鼠點「重試」：選單不關，回到骨架、aria-busy 回來', async () => {
+      await openFailed();
+      items()[0].click();
+      await nextFrame();
+      await wait(30);
+      expect(fixture.componentInstance.retries).toBe(1);
+      expect(fixture.componentInstance.closeCount).withContext('選單不關').toBe(0);
+      expect(menu()).withContext('選單還在').not.toBeNull();
+      expect(skeletonRows().length).toBe(6);
+      expect(menu().getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('鍵盤 Enter 按「重試」：選單不關，焦點留在外框', async () => {
+      await openFailed();
+      expect(document.activeElement).toBe(items()[0]);
+      press('Enter');
+      await nextFrame();
+      await wait(30);
+      expect(fixture.componentInstance.retries).toBe(1);
+      expect(fixture.componentInstance.closeCount).toBe(0);
+      expect(document.activeElement).toBe(menu());
+    });
+
+    it('沒設 keepMenuOpen 的項目照預設：點了關選單', async () => {
+      await openFailed({ retryKeepsOpen: false });
+      items()[0].click();
+      await wait(30);
+      expect(fixture.componentInstance.retries).toBe(1);
+      expect(fixture.componentInstance.closeCount).toBe(1);
+    });
+  });
+
   describe('重試：內容回來後又變回載入中', () => {
     it('變回載入中後使用者把焦點移到選單外：內容回來不搶回焦點', async () => {
       await openMenu();
@@ -270,7 +340,24 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
     });
   });
 
-  describe('位置：最後一張卡（觸發鈕靠近視窗底部）', () => {
+  describe('位置：觸發鈕靠近視窗底部', () => {
+    it('內容比骨架高（帶說明的「重試」、骨架只算 1 列）、下面放不下 → 換到上方，不蓋住觸發鈕', async () => {
+      // 觸發鈕下方剩約 55px：1 列骨架（約 44px）放得下，帶說明的「重試」（約 70px）放不下
+      await openMenu({ triggerTop: viewportHeight() - 76, rows: 1, failed: true });
+      await wait(ENTER_SETTLED_MS);
+      await nextFrame();
+      const t = trigger().getBoundingClientRect();
+      expect(menu().getBoundingClientRect().top).withContext('骨架時在下方').toBeGreaterThanOrEqual(t.bottom);
+
+      finishLoading();
+      await wait(400);
+      await nextFrame();
+      await nextFrame();
+      const m = menu().getBoundingClientRect();
+      expect(m.height).withContext('內容真的比骨架高').toBeGreaterThan(60);
+      expect(m.bottom).withContext('換到觸發鈕上方，沒有蓋住').toBeLessThanOrEqual(t.top + 0.5);
+    });
+
     const GAP = 6;
 
     it('骨架放不下 → 打開時就在觸發鈕上方；內容變短、下面放得下了也不翻回下方', async () => {
@@ -318,7 +405,7 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
       expect(Math.max(...gaps)).withContext(`每幀下緣誤差 ${gaps.map(g => g.toFixed(1)).join(',')}`).toBeLessThanOrEqual(1);
     });
 
-    it('畫面中間的卡：往下開，上緣在觸發鈕下緣之下', async () => {
+    it('觸發鈕在畫面中間：往下開，上緣在觸發鈕下緣之下', async () => {
       await openMenu({ triggerTop: 120 });
       await wait(ENTER_SETTLED_MS);
       await nextFrame();
