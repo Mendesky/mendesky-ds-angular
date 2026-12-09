@@ -230,24 +230,24 @@ export const ThumbFallback: Story = {
   }),
 };
 
-/** 底色：沒傳 bgColor 的預設色、8 色色盤、沒有對應色時的灰，配白字都要過 4.5:1（scripts/check-avatar.mjs 量） */
+/** 底色：沒傳 bgColor 的預設色、8 色色盤、沒有對應色時的灰。可點擊，平常、滑過、按下、鍵盤焦點的白字都要過 4.5:1（scripts/check-avatar.mjs 量） */
 export const Palette: Story = {
   name: '底色',
   parameters: {
     docs: {
       description: {
-        story: '沒傳 `bgColor` 時是預設的藍綠 `--color-avatar-text-default`。使用端依人選色時用本體的 `--color-avatar-1`～`8`，沒有對應色時用 `--color-avatar-fallback`。每一色配白字都過 4.5:1。',
+        story: '沒傳 `bgColor` 時是預設的藍綠 `--color-avatar-text-default`。依人選色時用本體的 `getAvatarColorByUserId(userId)`（`@mendesky/ds`），同一個人每次拿到同一色（`--color-avatar-1`～`8`），沒有 id 時拿到 `AVATAR_COLOR_FALLBACK`（`--color-avatar-fallback`）。每一色配白字都過 4.5:1；滑過時只有底色變暗，字維持白色。',
       },
     },
   },
   render: () => ({
     template: `
       <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:24px; padding:24px;">
-        ${cell(`<app-avatar data-case="palette-default" propClass="Text" [size]="44" text="王小明"></app-avatar>`, '預設')}
+        ${cell(`<app-avatar data-case="palette-default" propClass="Text" [size]="44" text="王小明" [clickable]="true"></app-avatar>`, '預設')}
         ${[1, 2, 3, 4, 5, 6, 7, 8]
-          .map((n) => cell(`<app-avatar data-case="palette-${n}" propClass="Text" [size]="44" text="王小明" bgColor="var(--color-avatar-${n})"></app-avatar>`, `色 ${n}`))
+          .map((n) => cell(`<app-avatar data-case="palette-${n}" propClass="Text" [size]="44" text="王小明" bgColor="var(--color-avatar-${n})" [clickable]="true"></app-avatar>`, `色 ${n}`))
           .join('')}
-        ${cell(`<app-avatar data-case="palette-fallback" propClass="Text" [size]="44" text="王小明" bgColor="var(--color-avatar-fallback)"></app-avatar>`, '沒有對應色')}
+        ${cell(`<app-avatar data-case="palette-fallback" propClass="Text" [size]="44" text="王小明" bgColor="var(--color-avatar-fallback)" [clickable]="true"></app-avatar>`, '沒有對應色')}
       </div>
     `,
   }),
