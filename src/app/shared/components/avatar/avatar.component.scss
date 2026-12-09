@@ -90,6 +90,14 @@
 .avatar-icon-inner {
   background: #939393;
   transition: background 0.15s;
+  /* 圖示的 z-index 只在這一層裡比 */
+  isolation: isolate;
+}
+
+/* 圖示畫在滑過的變暗層（::after）上面：只有底色變暗，圖示維持白色（跟文字頭像一樣） */
+.avatar-icon-inner > app-icon {
+  position: relative;
+  z-index: 1;
 }
 
 /* ── Clickable ── */

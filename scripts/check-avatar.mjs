@@ -9,6 +9,7 @@
 //   avatar--last-two-sizes：兩個字在每個尺寸都放得進圓裡（用 Noto Sans TC 量；沒載到就失敗）。
 //   avatar--palette：預設底色、8 色色盤、沒有對應色的灰（都可點擊）× 平常、滑過、按下、鍵盤焦點。
 //     字和底讀截圖的像素：字要是白、底要等於 PALETTE（滑過、按下是疊 30% 黑後的色），對比 ≥ 4.5:1。
+//   avatar--clickable-kinds 的圖示頭像：平常、滑過、按下、鍵盤焦點的圖示要是白、底色對，對比 ≥ 3:1（非文字）。
 // 格數寫死在 EXPECTED_CELLS：組合被刪少時檢查會失敗，不會照樣通過。
 //
 // 用法：node scripts/check-avatar.mjs [storybook-static 目錄] [--break CSS] [--break-js JS]
@@ -56,11 +57,13 @@ const NAMES = { 'text-first': '陳安安', 'text-lasttwo': '陳安安', 'thumb-p
 const SIZES = [28, 36, 44, 56, 64, 96, 128, 240];
 const OVERLAY = 'rgba(0, 0, 0, 0.3)';
 const ICON_HOVER_BG = 'rgb(104, 104, 104)';
+/** 圖示頭像平常的底色、滑過時畫面上的底色（#686868 疊 30% 黑） */
+const ICON_BG = '#939393';
 const PRESS_BORDER = '1px solid rgb(231, 231, 231)';
 const FOCUS = { style: 'solid', width: '2px', color: 'rgb(58, 156, 205)' };
 const ZOOM = 'matrix(1.2, 0, 0, 1.2, 0, 0)';
-// 平常 5 種狀態 × 6 種、減少動態 4 處、報讀名稱 6 + 3、照片退回文字 3、兩個字放得下 8 尺寸 × 2 個名字、底色 10 色 × 平常／滑過／按下／鍵盤焦點
-export const EXPECTED_CELLS = 30 + 4 + 9 + 3 + 16 + 10 * 4;
+// 平常 5 種狀態 × 6 種、減少動態 4 處、報讀名稱 6 + 3、照片退回文字 3、兩個字放得下 8 尺寸 × 2 個名字、圖示頭像的像素 4 種狀態、底色 10 色 × 平常／滑過／按下／鍵盤焦點
+export const EXPECTED_CELLS = 30 + 4 + 9 + 3 + 16 + 4 + 10 * 4;
 /** 底色（avatar--palette）：每一格的底色，配白字都要 ≥ 4.5:1。2026-12-04 使用者拍板的新色盤 */
 export const PALETTE = {
   'palette-default': '#2e7f8b',
@@ -147,13 +150,14 @@ function showsRight(r, want) {
 export const PALETTE_STATES = ['平常', '滑過', '按下', '鍵盤焦點'];
 /** 滑過、按下時底色疊 30% 黑（OVERLAY）後的顏色 */
 const darken = (h) => hex(over(parse(OVERLAY), parse(rgbOf(h))));
+const ICON_HOVER_PX = '#494949';
 const rgbOf = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`;
 const hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
 
-/** 截一格頭像的字的範圍，回傳最亮（字）和最暗（底）的像素 */
-async function pixels(page, sel) {
-  const label = page.locator(`${sel} .avatar-label`);
+/** 截一格頭像的字（或圖示）的範圍，回傳最亮（字、圖示）和最暗（底）的像素 */
+async function pixels(page, sel, inner = '.avatar-label') {
+  const label = page.locator(`${sel} ${inner}`);
   const box = await label.boundingBox();
   const png = await page.screenshot({ clip: box, animations: 'disabled', caret: 'hide' });
   return page.evaluate(async (b64) => {
@@ -184,12 +188,12 @@ export async function checkAvatar(dir, { breakCss = '', breakJs = '' } = {}) {
   const rows = [];
   let cells = 0;
   /** 畫面上的字要是白、底要等於期望值，對比 ≥ 4.5 */
-  const checkPixels = (c, state, px, wantBg) => {
+  const checkPixels = (c, state, px, wantBg, { what = '字', min = 4.5 } = {}) => {
     const tc = contrast(px.text, px.bg);
-    if (!near(px.text, [255, 255, 255])) failures.push(`${c}・${state}：字是 ${hex(px.text)}，應該是白色 #ffffff（被什麼蓋住了）`);
+    if (!near(px.text, [255, 255, 255])) failures.push(`${c}・${state}：${what}是 ${hex(px.text)}，應該是白色 #ffffff（被什麼蓋住了）`);
     if (!near(px.bg, parse(rgbOf(wantBg)))) failures.push(`${c}・${state}：底是 ${hex(px.bg)}，應該是 ${wantBg}`);
-    if (tc < 4.5) failures.push(`${c}・${state}：白字對比 ${r3(tc)}，不到 4.5`);
-    rows.push({ label: `${c}・${state}`, value: `底 ${hex(px.bg)}、字 ${hex(px.text)}，對比 ${r3(tc)}` });
+    if (tc < min) failures.push(`${c}・${state}：白${what}對比 ${r3(tc)}，不到 ${min}`);
+    rows.push({ label: `${c}・${state}`, value: `底 ${hex(px.bg)}、${what} ${hex(px.text)}，對比 ${r3(tc)}` });
   };
   const open = async (story, opts = {}, { stillTransitions = false } = {}) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...opts });
@@ -329,6 +333,44 @@ export async function checkAvatar(dir, { breakCss = '', breakJs = '' } = {}) {
       await tf.close();
     }
 
+    // ── 圖示頭像的圖示和底：平常、滑過、按下、鍵盤焦點（讀像素；圖示是非文字，門檻 3:1） ──
+    // 滑過、按下時底色變深成 #686868 再疊 30% 黑，圖示要畫在黑色層上面、維持白色。
+    const ic = await open('avatar--clickable-kinds', { deviceScaleFactor: 2 });
+    try {
+      const icSel = sel('icon');
+      const btn = ic.locator(`${icSel} button.avatar-root`);
+      const opt = { what: '圖示', min: 3 };
+      cells++;
+      await ic.mouse.move(0, 0);
+      checkPixels('icon', '平常', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_BG, opt);
+      cells++;
+      const box = await btn.boundingBox();
+      await ic.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      if (!(await btn.evaluate((b) => b.matches(':hover')))) failures.push('icon・滑過：:hover 沒有套上');
+      else checkPixels('icon', '滑過', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_HOVER_PX, opt);
+      cells++;
+      await ic.mouse.down();
+      if (!(await btn.evaluate((b) => b.matches(':active')))) failures.push('icon・按下：:active 沒有套上');
+      else checkPixels('icon', '按下', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_HOVER_PX, opt);
+      await ic.mouse.move(0, 0);
+      await ic.mouse.up();
+      cells++;
+      await btn.focus();
+      if (!(await btn.evaluate((b) => b === document.activeElement && b.matches(':focus-visible')))) {
+        // 程式 focus 不一定算鍵盤焦點：改從前一個可聚焦元素按 Tab 過來
+        await ic.evaluate((s) => {
+          const all = [...document.querySelectorAll('button.avatar-root')];
+          const i = all.indexOf(document.querySelector(`${s} button.avatar-root`));
+          (all[i - 1] ?? document.body).focus();
+        }, icSel);
+        await ic.keyboard.press('Tab');
+      }
+      if (!(await btn.evaluate((b) => b === document.activeElement && b.matches(':focus-visible')))) failures.push('icon・鍵盤焦點：沒有停在圖示頭像上');
+      else checkPixels('icon', '鍵盤焦點', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_BG, opt);
+    } finally {
+      await ic.close();
+    }
+
     // ── 底色：預設、8 色、沒有對應色 × 平常、滑過、按下、鍵盤焦點 ──
     // 字和底的顏色讀畫面上的像素，不讀樣式：滑過的變暗層（::after）畫在字上面還是下面，只有像素看得出來。
     // 字＝字的範圍裡最亮的像素，底＝最暗的像素；兩倍解析度截圖，字的筆畫中間才有完整的白。
@@ -461,5 +503,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡，預設底色、8 色、沒有對應色的灰在平常、滑過、按下、鍵盤焦點都是白字、底色對，對比過 4.5`);
+  console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡，圖示頭像四種狀態的圖示是白色、對比過 3，預設底色、8 色、沒有對應色的灰在平常、滑過、按下、鍵盤焦點都是白字、底色對，對比過 4.5`);
 }
