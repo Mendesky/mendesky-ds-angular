@@ -47,10 +47,17 @@
 
 /* ── Text variant ── */
 .avatar-text-inner {
-  background: #398995;
+  /* 沒有傳 bgColor 時的預設底色。原本寫死 #398995（白字 4.05:1），改用本體 token（#2E7F8B，白字 4.64:1） */
+  background: var(--color-avatar-text-default, #2E7F8B);
+  /* 字的 z-index 只在這一層裡比，不會蓋到疊在上面的照片 */
+  isolation: isolate;
 }
 
 .avatar-label {
+  /* 字畫在滑過的變暗層（::after）上面：只有底色變暗，字維持白色。
+     沒有這兩行時變暗層蓋住字，字被壓成 #b3b3b3，色盤 10 色滑過的對比只剩 3.7 左右 */
+  position: relative;
+  z-index: 1;
   color: #ffffff;
   font-family: 'Noto Sans TC', sans-serif;
   font-weight: 400;
@@ -83,6 +90,14 @@
 .avatar-icon-inner {
   background: #939393;
   transition: background 0.15s;
+  /* 圖示的 z-index 只在這一層裡比 */
+  isolation: isolate;
+}
+
+/* 圖示畫在滑過的變暗層（::after）上面：只有底色變暗，圖示維持白色（跟文字頭像一樣） */
+.avatar-icon-inner > app-icon {
+  position: relative;
+  z-index: 1;
 }
 
 /* ── Clickable ── */

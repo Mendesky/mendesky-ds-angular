@@ -7,6 +7,10 @@
 //     每種量平常、滑過、按下、鍵盤焦點、強制色彩；再量減少動態、報讀名稱。
 //   avatar--thumb-fallback：不可點擊的照片頭像三種，量畫面上顯示什麼、報讀名稱。
 //   avatar--last-two-sizes：兩個字在每個尺寸都放得進圓裡（用 Noto Sans TC 量；沒載到就失敗）。
+//   avatar--palette：預設底色、8 色色盤、沒有對應色的灰（都可點擊）× 平常、滑過、按下、鍵盤焦點。
+//     字和底讀截圖的像素：字要是白、底要等於 PALETTE（滑過、按下是疊 30% 黑後的色），對比 ≥ 4.5:1。
+//   avatar--clickable-kinds 的圖示頭像：平常、滑過、按下、鍵盤焦點的圖示要是白、底色對，對比 ≥ 3:1（非文字）。
+//   avatar--overlap：文字頭像、圖示頭像上疊一個沒設 z-index 的方塊，方塊範圍裡不能有白色像素（字、圖示不能跑到外面的元素上）。
 // 格數寫死在 EXPECTED_CELLS：組合被刪少時檢查會失敗，不會照樣通過。
 //
 // 用法：node scripts/check-avatar.mjs [storybook-static 目錄] [--break CSS] [--break-js JS]
@@ -54,11 +58,20 @@ const NAMES = { 'text-first': '陳安安', 'text-lasttwo': '陳安安', 'thumb-p
 const SIZES = [28, 36, 44, 56, 64, 96, 128, 240];
 const OVERLAY = 'rgba(0, 0, 0, 0.3)';
 const ICON_HOVER_BG = 'rgb(104, 104, 104)';
+/** 圖示頭像平常的底色（滑過時畫面上的底色是 ICON_HOVER_PX） */
+const ICON_BG = '#939393';
 const PRESS_BORDER = '1px solid rgb(231, 231, 231)';
 const FOCUS = { style: 'solid', width: '2px', color: 'rgb(58, 156, 205)' };
 const ZOOM = 'matrix(1.2, 0, 0, 1.2, 0, 0)';
-// 平常 5 種狀態 × 6 種、減少動態 4 處、報讀名稱 6 + 3、照片退回文字 3、兩個字放得下 8 尺寸 × 2 個名字
-export const EXPECTED_CELLS = 30 + 4 + 9 + 3 + 16;
+// 平常 5 種狀態 × 6 種、減少動態 4 處、報讀名稱 6 + 3、照片退回文字 3、兩個字放得下 8 尺寸 × 2 個名字、圖示頭像的像素 4 種狀態、底色 10 色 × 平常／滑過／按下／鍵盤焦點、疊在頭像上的元素 2 種
+export const EXPECTED_CELLS = 30 + 4 + 9 + 3 + 16 + 4 + 10 * 4 + 2;
+/** 底色（avatar--palette）：每一格的底色，配白字都要 ≥ 4.5:1。2026-12-04 使用者拍板的新色盤 */
+export const PALETTE = {
+  'palette-default': '#2e7f8b',
+  'palette-1': '#007daf', 'palette-2': '#6a17d9', 'palette-3': '#984600', 'palette-4': '#cd339c',
+  'palette-5': '#007c54', 'palette-6': '#615eff', 'palette-7': '#9e6b00', 'palette-8': '#0c5f6e',
+  'palette-fallback': '#757575',
+};
 
 // ── 顏色 ──
 function parse(css) {
@@ -134,6 +147,41 @@ function showsRight(r, want) {
   return r.icon;
 }
 
+/** 色盤每一格量的狀態 */
+export const PALETTE_STATES = ['平常', '滑過', '按下', '鍵盤焦點'];
+/** 滑過、按下時底色疊 30% 黑（OVERLAY）後的顏色 */
+const darken = (h) => hex(over(parse(OVERLAY), parse(rgbOf(h))));
+/** 圖示頭像滑過、按下時畫面上的底色：#686868 疊 30% 黑 */
+const ICON_HOVER_PX = '#494949';
+const rgbOf = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`;
+const hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+
+/** 截一格頭像的字（或圖示）的範圍，回傳最亮（字、圖示）和最暗（底）的像素 */
+async function pixels(page, sel, inner = '.avatar-label') {
+  const label = page.locator(`${sel} ${inner}`);
+  const box = await label.boundingBox();
+  const png = await page.screenshot({ clip: box, animations: 'disabled', caret: 'hide' });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const cv = document.createElement('canvas');
+    cv.width = img.width;
+    cv.height = img.height;
+    const ctx = cv.getContext('2d', { colorSpace: 'srgb' });
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    const l = (i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    let hi = 0, lo = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (l(i) > l(hi)) hi = i;
+      if (l(i) < l(lo)) lo = i;
+    }
+    return { text: [d[hi], d[hi + 1], d[hi + 2]], bg: [d[lo], d[lo + 1], d[lo + 2]] };
+  }, png.toString('base64'));
+}
+
 export async function checkAvatar(dir, { breakCss = '', breakJs = '' } = {}) {
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&id=`;
@@ -141,6 +189,14 @@ export async function checkAvatar(dir, { breakCss = '', breakJs = '' } = {}) {
   const failures = [];
   const rows = [];
   let cells = 0;
+  /** 畫面上的字（或圖示）要是白、底要等於期望值，對比 ≥ min（字 4.5、圖示 3） */
+  const checkPixels = (c, state, px, wantBg, { what = '字', min = 4.5 } = {}) => {
+    const tc = contrast(px.text, px.bg);
+    if (!near(px.text, [255, 255, 255])) failures.push(`${c}・${state}：${what}是 ${hex(px.text)}，應該是白色 #ffffff（被什麼蓋住了）`);
+    if (!near(px.bg, parse(rgbOf(wantBg)))) failures.push(`${c}・${state}：底是 ${hex(px.bg)}，應該是 ${wantBg}`);
+    if (tc < min) failures.push(`${c}・${state}：白${what}對比 ${r3(tc)}，不到 ${min}`);
+    rows.push({ label: `${c}・${state}`, value: `底 ${hex(px.bg)}、${what} ${hex(px.text)}，對比 ${r3(tc)}` });
+  };
   const open = async (story, opts = {}, { stillTransitions = false } = {}) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...opts });
     await page.goto(`${base}${story}`);
@@ -279,6 +335,143 @@ export async function checkAvatar(dir, { breakCss = '', breakJs = '' } = {}) {
       await tf.close();
     }
 
+    // ── 圖示頭像的圖示和底：平常、滑過、按下、鍵盤焦點（讀像素；圖示是非文字，門檻 3:1） ──
+    // 滑過、按下時底色變深成 #686868 再疊 30% 黑，圖示要畫在黑色層上面、維持白色。
+    const ic = await open('avatar--clickable-kinds', { deviceScaleFactor: 2 });
+    try {
+      const icSel = sel('icon');
+      const btn = ic.locator(`${icSel} button.avatar-root`);
+      const opt = { what: '圖示', min: 3 };
+      cells++;
+      await ic.mouse.move(0, 0);
+      checkPixels('icon', '平常', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_BG, opt);
+      cells++;
+      const box = await btn.boundingBox();
+      await ic.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      if (!(await btn.evaluate((b) => b.matches(':hover')))) failures.push('icon・滑過：:hover 沒有套上');
+      else checkPixels('icon', '滑過', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_HOVER_PX, opt);
+      cells++;
+      await ic.mouse.down();
+      if (!(await btn.evaluate((b) => b.matches(':active')))) failures.push('icon・按下：:active 沒有套上');
+      else checkPixels('icon', '按下', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_HOVER_PX, opt);
+      await ic.mouse.move(0, 0);
+      await ic.mouse.up();
+      cells++;
+      await btn.focus();
+      if (!(await btn.evaluate((b) => b === document.activeElement && b.matches(':focus-visible')))) {
+        // 程式 focus 不一定算鍵盤焦點：改從前一個可聚焦元素按 Tab 過來
+        await ic.evaluate((s) => {
+          const all = [...document.querySelectorAll('button.avatar-root')];
+          const i = all.indexOf(document.querySelector(`${s} button.avatar-root`));
+          (all[i - 1] ?? document.body).focus();
+        }, icSel);
+        await ic.keyboard.press('Tab');
+      }
+      if (!(await btn.evaluate((b) => b === document.activeElement && b.matches(':focus-visible')))) failures.push('icon・鍵盤焦點：沒有停在圖示頭像上');
+      else checkPixels('icon', '鍵盤焦點', await pixels(ic, icSel, '.avatar-icon-inner > app-icon'), ICON_BG, opt);
+    } finally {
+      await ic.close();
+    }
+
+    // ── 疊在頭像上的元素：使用端疊一個沒設 z-index 的方塊，字、圖示不能跑到方塊上面 ──
+    // 字和圖示用 z-index:1 畫在滑過的黑色層上面；這個 z-index 要被頭像裡那一層（isolation）關住，否則會蓋過外面的元素。
+    const ov = await open('avatar--overlap', { deviceScaleFactor: 2 });
+    try {
+      for (const k of ['text', 'icon']) {
+        cells++;
+        const c = `overlap-${k}`;
+        const block = ov.locator(`[data-case="${c}"] [data-overlap]`);
+        if (!(await block.count())) { failures.push(`${c}：範例裡沒有疊在上面的方塊`); continue; }
+        const box = await block.boundingBox();
+        // 往內縮 1px，避開方塊邊緣的反鋸齒
+        const clip = { x: box.x + 1, y: box.y + 1, width: box.width - 2, height: box.height - 2 };
+        const png = await ov.screenshot({ clip, animations: 'disabled', caret: 'hide' });
+        const white = await ov.evaluate(async (b64) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${b64}`;
+          await img.decode();
+          const cv = document.createElement('canvas');
+          cv.width = img.width;
+          cv.height = img.height;
+          const ctx = cv.getContext('2d', { colorSpace: 'srgb' });
+          ctx.drawImage(img, 0, 0);
+          const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) n++;
+          return n;
+        }, png.toString('base64'));
+        if (white > 0) failures.push(`${c}：疊在上面的方塊裡有 ${white} 個白色像素，頭像的${k === 'text' ? '字' : '圖示'}跑到外面的元素上了`);
+        rows.push({ label: `${c}・疊在上面的方塊`, value: `白色像素 ${white} 個` });
+      }
+    } finally {
+      await ov.close();
+    }
+
+    // ── 底色：預設、8 色、沒有對應色 × 平常、滑過、按下、鍵盤焦點 ──
+    // 字和底的顏色讀畫面上的像素，不讀樣式：滑過的變暗層（::after）畫在字上面還是下面，只有像素看得出來。
+    // 字＝字的範圍裡最亮的像素，底＝最暗的像素；兩倍解析度截圖，字的筆畫中間才有完整的白。
+    const pal = await open('avatar--palette', { deviceScaleFactor: 2 });
+    try {
+      const present = {};
+      for (const c of Object.keys(PALETTE)) present[c] = !!(await pal.$(sel(c)));
+      for (const [c, want] of Object.entries(PALETTE)) {
+        cells++;
+        if (!present[c]) {
+          failures.push(`${c}・平常：範例裡沒有這一格`);
+          cells += PALETTE_STATES.length - 1;
+          continue;
+        }
+        // 平常：樣式上的底色要等於色盤（確認元件真的吃到 token），像素也要對
+        const r = await read(pal, sel(c));
+        const bg = effectiveBg(r.layers, r.canvas);
+        const hexBg = hex(bg);
+        if (hexBg !== want) failures.push(`${c}・平常：底色 ${hexBg}，應該是 ${want}`);
+        await pal.mouse.move(0, 0);
+        checkPixels(c, '平常', await pixels(pal, sel(c)), want);
+
+        // 滑過：確認 :hover 真的套上才讀
+        cells++;
+        const btn = pal.locator(`${sel(c)} button.avatar-root`);
+        if (!(await btn.count())) {
+          failures.push(`${c}・滑過：不是可點擊的頭像，量不到滑過、按下`);
+          cells++;
+          continue;
+        }
+        const box = await btn.boundingBox();
+        await pal.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        if (!(await btn.evaluate((b) => b.matches(':hover')))) failures.push(`${c}・滑過：:hover 沒有套上`);
+        else checkPixels(c, '滑過', await pixels(pal, sel(c)), darken(want));
+
+        // 按下：滑鼠還在上面，所以同時是滑過
+        cells++;
+        await pal.mouse.down();
+        if (!(await btn.evaluate((b) => b.matches(':active')))) failures.push(`${c}・按下：:active 沒有套上`);
+        else checkPixels(c, '按下', await pixels(pal, sel(c)), darken(want));
+        await pal.mouse.move(0, 0);
+        await pal.mouse.up();
+      }
+
+      // 鍵盤焦點：從頁面最前面按 Tab，依序停在每一格上
+      await pal.evaluate(() => { document.activeElement?.blur(); window.getSelection()?.removeAllRanges(); });
+      await pal.mouse.click(2, 2);
+      await pal.mouse.move(0, 0);
+      for (const [c, want] of Object.entries(PALETTE)) {
+        if (!present[c]) continue;
+        cells++;
+        const btn = pal.locator(`${sel(c)} button.avatar-root`);
+        // 不能點的那一格滑過時已經報過；Tab 也不會停在它上面，不按 Tab，後面的格子才不會錯開
+        if (!(await btn.count())) continue;
+        await pal.keyboard.press('Tab');
+        if (!(await btn.evaluate((b) => b === document.activeElement && b.matches(':focus-visible')))) {
+          failures.push(`${c}・鍵盤焦點：按 Tab 沒停在這一格上`);
+          continue;
+        }
+        checkPixels(c, '鍵盤焦點', await pixels(pal, sel(c)), want);
+      }
+    } finally {
+      await pal.close();
+    }
+
     // ── 兩個字在每個尺寸都放得進圓裡（Noto Sans TC） ──
     const fit = await open('avatar--last-two-sizes');
     try {
@@ -346,5 +539,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡`);
+  console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡，圖示頭像四種狀態的圖示是白色、對比過 3，預設底色、8 色、沒有對應色的灰在平常、滑過、按下、鍵盤焦點都是白字、底色對，對比過 4.5，疊在頭像上的元素蓋得住字和圖示`);
 }
