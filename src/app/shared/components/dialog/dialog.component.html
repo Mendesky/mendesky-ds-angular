@@ -14,14 +14,14 @@
         <div class="dialog-header-row">
           <span class="dialog-header-icon">
             <!-- Warning：圓圈驚嘆號（registry 的 Alert-Info）；Normal：圓圈 i -->
-            <app-icon *ngIf="propClass === 'Warning'" name="Alert-Info" size="24"></app-icon>
-            <svg *ngIf="propClass !== 'Warning'" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <app-icon *ngIf="shown().propClass === 'Warning'" name="Alert-Info" size="24"></app-icon>
+            <svg *ngIf="shown().propClass !== 'Warning'" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/>
               <path d="M12 8.5v1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <path d="M12 12.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             </svg>
           </span>
-          <span class="dialog-header-title">{{ header }}</span>
+          <span class="dialog-header-title">{{ shown().header }}</span>
         </div>
 
         <!-- Divider -->
@@ -29,38 +29,38 @@
       </div>
 
       <!-- Content Text -->
-      <div class="dialog-content">{{ content }}</div>
+      <div class="dialog-content">{{ shown().content }}</div>
 
       <!-- Action Buttons -->
       <div class="dialog-actions">
         <!-- Cancel Button -->
-        <app-button *ngIf="showCancel"
+        <app-button *ngIf="shown().showCancel"
                     variant="elevated"
-                    [text]="cancelText"
+                    [text]="shown().cancelText"
                     [fullWidth]="true"
                     style="flex: 1;"
                     (btnClick)="onCancel()">
         </app-button>
 
         <!-- Warning: danger confirm button -->
-        <app-button *ngIf="propClass === 'Warning'"
-                    [text]="confirmText"
+        <app-button *ngIf="shown().propClass === 'Warning'"
+                    [text]="shown().confirmText"
                     variant="filled"
                     color="danger"
-                    [leftIcon]="confirmIcon"
+                    [leftIcon]="shown().confirmIcon"
                     [fullWidth]="true"
-                    [loading]="loading"
+                    [loading]="shown().loading"
                     style="flex: 1;"
                     (btnClick)="onConfirm()">
         </app-button>
 
         <!-- Normal: primary confirm button -->
-        <app-button *ngIf="propClass === 'Normal'"
-                    [text]="confirmText"
+        <app-button *ngIf="shown().propClass === 'Normal'"
+                    [text]="shown().confirmText"
                     variant="filled"
                     color="primary"
                     [fullWidth]="true"
-                    [loading]="loading"
+                    [loading]="shown().loading"
                     style="flex: 1;"
                     (btnClick)="onConfirm()">
         </app-button>
