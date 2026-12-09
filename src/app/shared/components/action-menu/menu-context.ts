@@ -64,6 +64,12 @@ const INTERACTIVE_SELECTOR = [
 /** 輸入框、下拉、多行輸入框、可編輯區：自己要用方向鍵、空白鍵、Enter，點了也要拿到焦點 */
 const FORM_FIELD_SELECTOR = 'input, select, textarea, [contenteditable]:not([contenteditable="false"])';
 
+/**
+ * app-menu-item 設了 keepMenuOpen 時，內層按鈕帶的屬性。動作選單在點擊剛傳進外框時讀它（見 action-menu 的 _clickSnapshot）：
+ * 按了以後這一項可能已經被拿掉（例如「重試」把選單變回載入中），之後就查不到了
+ */
+export const KEEP_MENU_OPEN_ATTR = 'data-menu-keep-open';
+
 /** 選單外框裡的選單項目，依畫面順序 */
 export function menuItemsIn(host: HTMLElement): HTMLElement[] {
   return Array.from(host.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR));

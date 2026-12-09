@@ -1,3 +1,11 @@
+<!-- 載入中（loading）：骨架列，列高跟 app-menu-item 一樣。只是佔位，不給報讀軟體念（外框的 aria-busy 與名稱會念「載入中」） -->
+@if (loading) {
+  @for (r of skeletonRows; track $index) {
+    <div class="am-skeleton-row" aria-hidden="true" data-testid="action-menu-skeleton-row">
+      <span class="am-skeleton-row__bar sk-shimmer"></span>
+    </div>
+  }
+}
 <ng-content></ng-content>
 <!-- 補充說明面板：選項設了 details 才有。搬到 body（不放在選單裡），選單的 backdrop-filter 才不會讓它的模糊失效、
      position: fixed 也才以視窗為準。只用來看：aria-hidden（報讀軟體由選項的 aria-describedby 念）；點它算點在選單裡 -->

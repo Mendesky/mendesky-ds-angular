@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const menuItemDoc: ComponentApi = {
   id: 'menu-item',
   selector: 'app-menu-item',
-  summary: "label（必填）· description · icon · tone: neutral|danger · [disabled] · [selected]: boolean|null（null＝一般動作）· opensPanel: 'dialog'|null · [panelOpen] · [details]: string[]（補充說明面板） · (itemClick) · 文字後面可投影 app-label",
+  summary: "label（必填）· description · icon · tone: neutral|danger · [disabled] · [selected]: boolean|null（null＝一般動作）· opensPanel: 'dialog'|null · [panelOpen] · [keepMenuOpen]（點了不關選單） · [details]: string[]（補充說明面板） · (itemClick) · 文字後面可投影 app-label",
   props: [
     {
       name: 'label',
@@ -51,6 +51,12 @@ export const menuItemDoc: ComponentApi = {
       type: 'boolean',
       default: 'false',
       desc: '旁邊的面板開著沒。設了 opensPanel 才有作用：輸出成 aria-expanded，true 時跟滑過一樣亮著（危險項目是淺紅底）。面板開關由使用端自己管。',
+    },
+    {
+      name: 'keepMenuOpen',
+      type: 'boolean',
+      default: 'false',
+      desc: '放在 app-action-menu 裡時，點了（或按 Enter、空白鍵）不關選單。用在按了之後選單內容會換掉、要留在選單裡的項目，例如載入失敗時的「重試」：使用端在 itemClick 裡把動作選單的 loading 設回 true，選單回到骨架。一般動作不要設，執行完就該關。放在選單外沒有作用。DS v0.21.18 起。',
     },
     {
       name: 'details',

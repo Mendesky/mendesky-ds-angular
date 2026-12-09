@@ -3,13 +3,13 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const actionMenuDoc: ComponentApi = {
   id: 'action-menu',
   selector: 'app-action-menu',
-  summary: '<ng-content> 直接放 app-menu-item 就是選單（要寫在同一個範本；ariaLabel 取名、選單的鍵盤與焦點規則）；篩選面板放 app-button、app-check-chip。點外面會發 (closeMenu)，由父層關閉',
+  summary: '<ng-content> 直接放 app-menu-item 就是選單（要寫在同一個範本；ariaLabel 取名、選單的鍵盤與焦點規則）；選項還在載入時設 loading，載入中外框也是選單；篩選面板放 app-button、app-check-chip。點外面會發 (closeMenu)，由父層關閉',
   props: [
     {
       name: 'autoCloseOnAction',
       type: 'boolean',
       default: 'true',
-      description: '點擊選單內部子元素時是否自動 emit closeMenu。簡單操作選單用預設 true；含輸入欄或多選的複雜篩選面板設 false。放了 app-menu-item 時，只有點到可以用的選項才發，點到分隔線、空白處或停用的選項都不發；設了 opensPanel 的選項（點了在旁邊打開面板）也不發。',
+      description: '點擊選單內部子元素時是否自動 emit closeMenu。簡單操作選單用預設 true；含輸入欄或多選的複雜篩選面板設 false。放了 app-menu-item 時，只有點到可以用的選項才發，點到分隔線、空白處或停用的選項都不發；設了 opensPanel 的選項（點了在旁邊打開面板）、設了 keepMenuOpen 的選項（例如載入失敗時的「重試」）也不發。',
     },
     {
       name: 'align',
@@ -75,12 +75,24 @@ export const actionMenuDoc: ComponentApi = {
       name: 'ariaLabel',
       type: 'string',
       default: "''",
-      description: '選單的名稱。放了 app-menu-item 時輸出成外框的 aria-label，報讀軟體打開選單會先念它；用畫面上看得到的字，例如「排序」「每頁顯示筆數」。沒放 app-menu-item 時不輸出：拿 app-action-menu 當選項旁邊的面板時，外框直接寫 role="dialog" 和 aria-label 屬性取名，不要用 ariaLabel。',
+      description: '選單的名稱。外框是選單時（放了 app-menu-item，或 loading 為 true）輸出成外框的 aria-label，報讀軟體打開選單會先念它；用畫面上看得到的字，例如「排序」「每頁顯示筆數」。選單一定要設：沒設時載入中退回念「載入中」，內容回來後選單沒有名稱。外框不是選單時不輸出：拿 app-action-menu 當選項旁邊的面板時，外框直接寫 role="dialog" 和 aria-label 屬性取名，不要用 ariaLabel。',
+    },
+    {
+      name: 'loading',
+      type: 'boolean',
+      default: 'false',
+      description: '選項還在載入（例如使用者的權限還沒回來）時設 true：選單照常打開，裡面是 loadingRows 條骨架列。載入中不要放 app-menu-item；設回 false 的同一次畫面更新放進選項，至少一項。載入失敗時只放一項「重試」：description 寫「可用操作載入失敗」（標題下方顯示這行說明），並設 keepMenuOpen，按了不關選單；使用端在 itemClick 裡把 loading 設回 true，選單回到骨架，內容回來時焦點一樣移到第一項。沒設 keepMenuOpen 的話，autoCloseOnAction 預設 true，按了「重試」會發 (closeMenu)，選單就關了。載入中外框就是選單：role="menu"、aria-busy="true"，名稱是「{ariaLabel}，載入中」（沒設 ariaLabel 時是「載入中」），打開時焦點停在外框（報讀軟體念出名稱、Esc 照樣關）；骨架列 aria-hidden 不念；強制色彩模式下骨架畫成系統灰的實心條。使用端自己在外框寫了 role（例如選項旁邊的面板寫 role="dialog"）：載入中保留使用端的 role，只加 aria-busy="true" 和 tabindex="-1"，載入完 tabindex 還原成使用端原本的值（原本沒有就拿掉）；使用端自己寫的 aria-label 也保留，但設了 ariaLabel 時載入中名稱一樣是「{ariaLabel}，載入中」，載入完才還原成使用端原本的值。內容回來後焦點移到第一項（有已選中的單選項時移到那一項；按了「重試」、下一幀之前就又失敗回來也一樣），載入中焦點已經被移到選單外就不搶；高度從骨架補間到內容（300ms、--ease-enter），選項淡入 150ms，減少動態時直接換上；往上開的選單下緣在補間的每一幀都貼著觸發鈕。打開時就在載入中的，上下方向先用骨架的高度決定：內容回來比骨架矮就留在這一側；比骨架高、這一側放不下、另一側放得下，就換到另一側，不會蓋住觸發鈕。上下兩側都放不下時會夾在視窗內、蓋住觸發鈕：減少動態時留在原本這一側；有補間時每一幀都用當下的高度重新判斷，另一側的空間比這一側大的話，高度長到這一側放不下、另一側還放得下時會先換過去，最後停在那一側夾住，補間途中方向會跳一次。DS v0.21.18 起。',
+    },
+    {
+      name: 'loadingRows',
+      type: 'number',
+      default: '3',
+      description: '載入中的骨架列數，至少 1。放這次最多可能出現的項數：一列骨架約等於一個單行選項（32px），帶說明（description）的選項算 2 列，分隔線不用算。算少了通常不會蓋住觸發鈕：內容比骨架高、這一側放不下、另一側放得下時，選單換到另一側，只是內容回來時會換一次方向（上下都放不下時夾在視窗內，會蓋住觸發鈕，跟算多算少無關）；算多了內容回來時高度往回縮。DS v0.21.18 起。',
     },
     {
       name: '(closeMenu)',
       type: 'EventEmitter<void>',
-      desc: '應關閉選單時觸發：點選單外面、按 Esc，或 autoCloseOnAction=true 時點選單內部。放了 app-menu-item 時，按 Tab 也會觸發，點內部則只有點到可以用的選項才算，設了 opensPanel 的選項不算。',
+      desc: '應關閉選單時觸發：點選單外面、按 Esc，或 autoCloseOnAction=true 時點選單內部。放了 app-menu-item 時，按 Tab 也會觸發，點內部則只有點到可以用的選項才算，設了 opensPanel 或 keepMenuOpen 的選項不算。',
       isOutput: true,
     },
   ],
@@ -132,14 +144,14 @@ export const actionMenuDoc: ComponentApi = {
     '本體說明裡負責 anchor 追蹤與 z-index 遞增的「浮層定位服務」，在 Angular 是 PortalPositioningService；app-action-menu 內部用它做定位與 anchor 追蹤。',
     '父層不需要額外寫 @HostListener 處理 click-outside：PortalPositioningService 在 document 上以 capture-phase pointerdown 偵測外部點擊，點到外部時 app-action-menu emit (closeMenu)。',
     'z-index 的下限是 PortalPositioningService 裡的常數 Z_INDEX_FLOOR（9999），每開一個 portal +1。',
-    '「是不是選單」不用另外設定：app-menu-item 透過注入（MENU_CONTEXT）向外層的 app-action-menu 登記，有一個登記就進選單模式。哪些 app-menu-item 登記得到，見下一條。',
+    '「是不是選單」不用另外設定：app-menu-item 透過注入（MENU_CONTEXT）向外層的 app-action-menu 登記，有一個登記就進選單模式；loading 為 true 時還沒有選項，外框也先當選單。哪些 app-menu-item 登記得到，見下一條。',
     {
       type: 'warn',
       content: '只有跟 app-action-menu 寫在同一個範本、包在它標籤裡面的 app-menu-item 才會登記（包在 @if、@for、*ngFor 裡也算）。下面三種不會登記，app-menu-item 會變回選單外的按鈕，外框也不會變成選單：寫在你自己元件的範本裡、再把那個元件放進 app-action-menu；用 ng-template 宣告在 app-action-menu 外面、再用 ngTemplateOutlet 插進去；用 ViewContainerRef.createComponent 或 NgComponentOutlet 動態建立。要做選單時，app-menu-item 直接寫在 app-action-menu 裡。',
     },
     {
       type: 'warn',
-      content: '選單的名稱寫成元件設定 ariaLabel。沒放 app-menu-item 時 ariaLabel 不會輸出，元件也不會幫外框加角色。這種浮層要名稱時（例如選項旁邊的面板），外框直接寫 role="dialog" 和 aria-label 屬性；元件不會拿掉使用端自己寫的這兩個屬性。',
+      content: '選單的名稱寫成元件設定 ariaLabel。外框不是選單時（沒放 app-menu-item、也不在載入中）ariaLabel 不會輸出，元件也不會幫外框加角色。這種浮層要名稱時（例如選項旁邊的面板），外框直接寫 role="dialog" 和 aria-label 屬性；元件不會拿掉使用端自己寫的這兩個屬性，設了 loading 也一樣：載入中保留使用端的 role，載入完 role、aria-label 都還在（外框同時設了 ariaLabel 時，載入中名稱是「{ariaLabel}，載入中」，載入完還原成使用端寫的 aria-label）。',
     },
     {
       type: 'info',
