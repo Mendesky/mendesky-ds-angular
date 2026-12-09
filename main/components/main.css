@@ -290,15 +290,22 @@
   --color-not-success: #E07090;
   --color-not-success-light: #FDF2F5;
   /* ── Avatar 配色 Palette ── */
-  --color-avatar-1: #3A9CCD;
-  --color-avatar-2: #8B5CF6;
-  --color-avatar-3: #E88C3C;
-  --color-avatar-4: #D946A8;
-  --color-avatar-5: #10B981;
-  --color-avatar-6: #6366F1;
-  --color-avatar-7: #F59E0B;
-  --color-avatar-8: #06B6D4;
-  --color-avatar-fallback: #9CA3AF;
+  /* 2026-12-04 使用者看過新舊並排圖與色盲模擬後拍板：每一色在原本的色相上調深，白字都過 4.5:1（原本 9 色全部不到，2.15～4.47）。
+     沒採用的做法：只從 DS 現有色票挑（有的近黑、桃紅和黃會變深褐）。
+     8 色之間最小色差 ΔE00：一般視覺 15.48；色盲模擬（Machado 2009，嚴重度 1，超出 sRGB 的截掉）紅色盲 8.73、綠色盲 8.50、藍色盲 8.32。
+     文字頭像預設色（text-default）跟 8 色的最小色差：一般視覺 11.54（色 8），藍色盲模擬 3.40（色 1），比 8 色之間低。
+     餘裕很薄：改任一色都要重算白字對比和色差，scripts/avatar-palette.test.mjs 會核對這段的數字。 */
+  --color-avatar-1: #007DAF; /* 白字 4.61:1 */
+  --color-avatar-2: #6A17D9; /* 白字 7.67:1 */
+  --color-avatar-3: #984600; /* 白字 6.54:1 */
+  --color-avatar-4: #CD339C; /* 白字 4.62:1 */
+  --color-avatar-5: #007C54; /* 白字 5.24:1 */
+  --color-avatar-6: #615EFF; /* 白字 4.61:1 */
+  --color-avatar-7: #9E6B00; /* 白字 4.61:1 */
+  --color-avatar-8: #0C5F6E; /* 白字 7.30:1 */
+  --color-avatar-fallback: #757575; /* 白字 4.61:1 */
+  /* 文字頭像沒有指定色時的預設底色。原本元件寫死 #398995（白字 4.05:1） */
+  --color-avatar-text-default: #2E7F8B; /* 白字 4.64:1 */
   --sidebar-width: 64px;
   --header-height: 56px;
   --filter-height: 44px;
