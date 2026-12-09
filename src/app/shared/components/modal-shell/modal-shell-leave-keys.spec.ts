@@ -1,44 +1,56 @@
-import { Component } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalShellComponent } from './modal-shell.component';
+import { SelectComponent } from '../select/select.component';
 
 /**
- * 淡出期間不接受鍵盤（2026-12-09）。
+ * 淡出期間攔下卡片裡的鍵盤（2026-12-09）。
  *
- * Bug：關閉後卡片還要淡出 0.45 秒，內容停在關閉當下。退場 class 只有 pointer-events:none，
- * 擋得住滑鼠、擋不住鍵盤：焦點若還在卡片裡的輸入框，按 Esc 取消後馬上按 Enter，
- * 輸入框的 Enter 處理照樣跑，把剛取消的東西又送出（平台的分享視窗、拆分視窗都會）。
+ * Bug：關閉後卡片還要淡出 0.45 秒，內容停在關閉當下、焦點也還在卡片裡。退場 class 只有 pointer-events:none，
+ * 擋得住滑鼠、擋不住鍵盤：按 Esc 取消後馬上按 Enter，卡片裡的 Enter 處理照樣送出（平台的分享視窗、拆分視窗），
+ * 冒泡到頁面還會觸發頁面的單鍵快速鍵（平台看板選到卡片時，Enter 打開卡片選單）。
  *
- * 修法：關閉當下焦點若還在外殼裡就移出，淡出期間卡片設成 inert。
+ * 修法：淡出期間在外殼 host 的 capture 階段攔下按鍵。焦點不動（不觸發 blur），淡出結束時照 cdkTrapFocus 原本的方式還焦點。
  */
 @Component({
   standalone: true,
-  imports: [ModalShellComponent],
+  imports: [ModalShellComponent, SelectComponent],
   template: `
-    <button class="outside" type="button">外面的按鈕</button>
+    <button class="opener" type="button">開窗</button>
+    <button class="outside" type="button" (keydown)="outsideKeys.push($event.key)">頁面上的按鈕</button>
     <app-modal-shell [isOpen]="open" ariaLabel="測試視窗" (escapePress)="open = false">
-      <input class="field" (keydown.enter)="submits = submits + 1" />
-      <button class="inside" type="button">裡面的按鈕</button>
+      <input class="field" (keydown)="fieldKeys.push($event.key)" (blur)="blurs = blurs + 1" />
+      <button class="inside" type="button" (keyup)="insideKeyups.push($event.key)">裡面的按鈕</button>
+      <app-select class="sel" [options]="options"></app-select>
     </app-modal-shell>
   `,
 })
 class LeaveKeysHostComponent {
+  @ViewChild(SelectComponent) select!: SelectComponent;
   open = false;
-  submits = 0;
+  fieldKeys: string[] = [];
+  outsideKeys: string[] = [];
+  insideKeyups: string[] = [];
+  blurs = 0;
+  options = [{ value: 'a', label: '選項甲' }, { value: 'b', label: '選項乙' }];
 }
 
-describe('ModalShellComponent — 淡出期間不接受鍵盤', () => {
+describe('ModalShellComponent — 淡出期間攔下卡片裡的鍵盤', () => {
   let fixture: ComponentFixture<LeaveKeysHostComponent>;
   let host: LeaveKeysHostComponent;
+  /** 頁面層級的快速鍵（掛在 document、冒泡階段，跟平台的快速鍵一樣） */
+  let documentKeys: string[];
+  const onDocumentKey = (e: KeyboardEvent) => documentKeys.push(e.key);
 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
   const card = () => document.querySelector('.modal-card') as HTMLElement | null;
-  const field = () => document.querySelector('.field') as HTMLInputElement;
 
-  /** 對目前有焦點的元素按一個鍵（跟真的鍵盤一樣，送到 document.activeElement） */
-  function pressOnFocused(key: string): void {
-    const target = (document.activeElement ?? document.body) as HTMLElement;
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  /** 對目前有焦點的元素按一個鍵（跟真的鍵盤一樣，送到 document.activeElement），回傳事件 */
+  function press(key: string, init: KeyboardEventInit = {}, type: 'keydown' | 'keyup' = 'keydown'): KeyboardEvent {
+    const e = new KeyboardEvent(type, { key, bubbles: true, cancelable: true, ...init });
+    ((document.activeElement ?? document.body) as HTMLElement).dispatchEvent(e);
+    return e;
   }
 
   function setOpen(open: boolean): void {
@@ -46,68 +58,229 @@ describe('ModalShellComponent — 淡出期間不接受鍵盤', () => {
     fixture.detectChanges();
   }
 
+  /** 焦點在開窗鈕上打開，等滿 0.45 秒（cdkTrapFocus 記下開窗鈕），再把焦點放進輸入框 */
+  async function openFully(): Promise<void> {
+    $('.opener').focus();
+    setOpen(true);
+    await wait(500);
+    fixture.detectChanges();
+    $<HTMLInputElement>('.field').focus();
+    expect(document.activeElement).withContext('前提：焦點在卡片裡的輸入框').toBe($('.field'));
+  }
+
+  /** 關閉，並確認卡片還在、帶退場 class（不然後面在比對空畫面） */
+  function closeAndExpectLeaving(): void {
+    setOpen(false);
+    expect(card()).withContext('淡出期間卡片要還在').not.toBeNull();
+    expect(card()!.classList).toContain('modal-card--leaving');
+  }
+
   beforeEach(async () => {
+    documentKeys = [];
+    document.addEventListener('keydown', onDocumentKey);
     await TestBed.configureTestingModule({ imports: [LeaveKeysHostComponent] }).compileComponents();
     fixture = TestBed.createComponent(LeaveKeysHostComponent);
     host = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    document.removeEventListener('keydown', onDocumentKey);
+    fixture.destroy();
+    fixture.nativeElement.remove();
+  });
+
+  it('前提：開著時，輸入框和頁面都收得到按鍵', async () => {
+    await openFully();
+    const e = press('Enter');
+    expect(host.fieldKeys).toEqual(['Enter']);
+    expect(documentKeys).toEqual(['Enter']);
+    expect(e.defaultPrevented).toBeFalse();
+  });
+
+  it('淡出中：Enter、空白、Tab、字元、方向鍵、Esc、Backspace 都到不了輸入框和頁面，也不生效', async () => {
+    await openFully();
+    closeAndExpectLeaving();
+    for (const [key, init] of [
+      ['Enter', {}], [' ', {}], ['Tab', {}], ['Tab', { shiftKey: true }], ['a', {}],
+      ['ArrowDown', {}], ['Escape', {}], ['Backspace', {}], ['Delete', {}],
+    ] as const) {
+      const e = press(key, init);
+      expect(e.defaultPrevented).withContext(`${key} 不生效`).toBeTrue();
+    }
+    expect(host.fieldKeys).withContext('輸入框收不到').toEqual([]);
+    expect(documentKeys).withContext('頁面的快速鍵收不到').toEqual([]);
+  });
+
+  it('淡出中：焦點留在原位，不觸發欄位的 blur', async () => {
+    await openFully();
+    closeAndExpectLeaving();
+    press('Tab');
+    await wait(100);
+    expect(document.activeElement).toBe($('.field'));
+    expect(host.blurs).toBe(0);
+  });
+
+  it('淡出中：Ctrl／Cmd 組合鍵頁面收不到；會改內容的擋下，其他留給瀏覽器', async () => {
+    await openFully();
+    closeAndExpectLeaving();
+    for (const [key, init] of [
+      ['v', { metaKey: true }], ['x', { ctrlKey: true }], ['z', { metaKey: true }],
+      ['Z', { metaKey: true, shiftKey: true }], ['y', { ctrlKey: true }],
+      ['Backspace', { metaKey: true }], ['Delete', { ctrlKey: true }],
+    ] as const) {
+      expect(press(key, init).defaultPrevented).withContext(`${key} 改內容，要擋`).toBeTrue();
+    }
+    for (const [key, init] of [['c', { metaKey: true }], ['r', { ctrlKey: true }], ['k', { metaKey: true }]] as const) {
+      expect(press(key, init).defaultPrevented).withContext(`${key} 留給瀏覽器`).toBeFalse();
+    }
+    expect(host.fieldKeys).toEqual([]);
+    expect(documentKeys).toEqual([]);
+  });
+
+  it('淡出中：卡片裡的按鈕收不到 keyup（原生按鈕的空白鍵在 keyup 才按下去）', async () => {
+    await openFully();
+    $('.inside').focus();
+    closeAndExpectLeaving();
+    const up = press(' ', {}, 'keyup');
+    expect(up.defaultPrevented).toBeTrue();
+    expect(host.insideKeyups).toEqual([]);
+  });
+
+  it('淡出結束：焦點回到開窗鈕，按鍵恢復正常', async () => {
+    await openFully();
+    setOpen(false);
+    await wait(500);
+    fixture.detectChanges();
+    expect(card()).withContext('淡出結束要移除').toBeNull();
+    expect(document.activeElement).withContext('cdkTrapFocus 還給開窗鈕').toBe($('.opener'));
+    const e = press('Enter');
+    expect(e.defaultPrevented).toBeFalse();
+    expect(documentKeys).toEqual(['Enter']);
+  });
+
+  it('開不到 0.45 秒就關：淡出結束後焦點在 body', async () => {
+    $('.opener').focus();
     setOpen(true);
-    field().focus();
-  });
-
-  afterEach(() => fixture.destroy());
-
-  it('前提：開著時焦點在輸入框，按 Enter 會送出', () => {
-    expect(document.activeElement).toBe(field());
-    pressOnFocused('Enter');
-    expect(host.submits).toBe(1);
-    expect(card()!.hasAttribute('inert')).toBeFalse();
-  });
-
-  it('關閉後、淡出中：焦點已不在卡片裡，按 Enter 不會送出', () => {
+    await wait(100);
+    $<HTMLInputElement>('.field').focus();
     setOpen(false);
-    // 前提：卡片還在、帶退場 class，不然這條在比對空畫面
-    expect(card()).not.toBeNull();
-    expect(card()!.classList).toContain('modal-card--leaving');
-
-    expect(card()!.contains(document.activeElement)).toBeFalse();
-    pressOnFocused('Enter');
-    expect(host.submits).toBe(0);
-  });
-
-  it('按 Esc 取消後馬上按 Enter：不會送出', () => {
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await wait(500);
     fixture.detectChanges();
-    expect(host.open).toBeFalse();
-    expect(card()!.classList).toContain('modal-card--leaving');
-
-    pressOnFocused('Enter');
-    expect(host.submits).toBe(0);
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
   });
 
-  it('淡出中卡片是 inert：鍵盤、Tab 都進不去', () => {
-    setOpen(false);
-    expect(card()!.hasAttribute('inert')).toBeTrue();
-    // 淡出中程式把焦點放回卡片裡的按鈕：inert 讓它拿不到焦點
-    (document.querySelector('.inside') as HTMLButtonElement).focus();
-    expect(card()!.contains(document.activeElement)).toBeFalse();
+  it('關閉前焦點已在頁面上：頁面上的元素照常收到按鍵', async () => {
+    await openFully();
+    $('.outside').focus();
+    closeAndExpectLeaving();
+    const e = press('Enter');
+    expect(e.defaultPrevented).toBeFalse();
+    expect(host.outsideKeys).toEqual(['Enter']);
+    expect(documentKeys).toEqual(['Enter']);
   });
 
-  it('父層在關閉前已把焦點移到別處：不搶回來、也不丟到 body', () => {
-    const outside = document.querySelector('.outside') as HTMLButtonElement;
-    outside.focus();
-    setOpen(false);
-    expect(document.activeElement).toBe(outside);
-  });
-
-  it('淡出中又打開：卡片不再是 inert，輸入框可以重新聚焦、按 Enter 會送出', async () => {
+  it('淡出中又打開：輸入框又收得到按鍵', async () => {
+    await openFully();
     setOpen(false);
     await wait(100);
     setOpen(true);
-    expect(card()!.hasAttribute('inert')).toBeFalse();
-    field().focus();
-    expect(document.activeElement).toBe(field());
-    pressOnFocused('Enter');
-    expect(host.submits).toBe(1);
+    $<HTMLInputElement>('.field').focus();
+    const e = press('Enter');
+    expect(e.defaultPrevented).toBeFalse();
+    expect(host.fieldKeys).toEqual(['Enter']);
+    await wait(600);
+    fixture.detectChanges();
+    expect(card()).withContext('重開後過了舊的 0.45 秒，卡片還在').not.toBeNull();
+    press('a');
+    expect(host.fieldKeys).toEqual(['Enter', 'a']);
+  });
+
+  it('卡片裡的下拉開著時關閉：關閉當下下拉就關掉，淡出結束後也不留在畫面上', async () => {
+    await openFully();
+    host.select.open();
+    fixture.detectChanges();
+    await wait(50);
+    expect(document.querySelector('.panel-option')).withContext('前提：下拉打開了').not.toBeNull();
+    setOpen(false);
+    await wait(50);
+    fixture.detectChanges();
+    expect(card()).withContext('還在淡出').not.toBeNull();
+    expect(document.querySelector('.panel-option')).withContext('關閉當下就關掉').toBeNull();
+    await wait(650);
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+    expect(document.querySelector('.panel-option')).withContext('淡出結束後下拉不留在畫面上').toBeNull();
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [ModalShellComponent],
+  template: `
+    <app-modal-shell [isOpen]="outer" ariaLabel="外層視窗" (escapePress)="outer = false">
+      <button class="inner-opener" type="button">開內層</button>
+      <input class="outer-field" (keydown)="outerKeys.push($event.key)" />
+    </app-modal-shell>
+    <app-modal-shell [isOpen]="inner" ariaLabel="內層視窗" (escapePress)="inner = false">
+      <input class="inner-field" (blur)="innerBlurs = innerBlurs + 1" />
+    </app-modal-shell>
+  `,
+})
+class NestedHostComponent {
+  outer = false;
+  inner = false;
+  outerKeys: string[] = [];
+  innerBlurs = 0;
+}
+
+describe('ModalShellComponent — 巢狀視窗：內層淡出', () => {
+  let fixture: ComponentFixture<NestedHostComponent>;
+  let host: NestedHostComponent;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [NestedHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(NestedHostComponent);
+    host = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    fixture.nativeElement.remove();
+  });
+
+  it('內層關閉：淡出中焦點留在內層、不 blur、Esc 不會順便關掉外層；淡出結束焦點回到外層的開窗鈕', async () => {
+    host.outer = true;
+    fixture.detectChanges();
+    await wait(500);
+    $('.inner-opener').focus();
+    host.inner = true;
+    fixture.detectChanges();
+    await wait(500);
+    fixture.detectChanges();
+    $<HTMLInputElement>('.inner-field').focus();
+
+    host.inner = false;
+    fixture.detectChanges();
+    expect(document.activeElement).withContext('淡出中焦點留在內層').toBe($('.inner-field'));
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(host.outer).withContext('內層淡出中的 Esc 攔在內層，外層還開著').toBeTrue();
+    expect(host.innerBlurs).toBe(0);
+
+    await wait(500);
+    fixture.detectChanges();
+    expect(document.activeElement).withContext('焦點回到外層卡片裡的開窗鈕').toBe($('.inner-opener'));
+    $<HTMLInputElement>('.outer-field').focus();
+    const k = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+    $('.outer-field').dispatchEvent(k);
+    expect(host.outerKeys).withContext('外層照常收到按鍵').toEqual(['a']);
+    expect(k.defaultPrevented).toBeFalse();
   });
 });

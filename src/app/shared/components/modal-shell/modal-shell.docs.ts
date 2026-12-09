@@ -9,7 +9,7 @@ export const modalShellDoc: ComponentApi = {
       name: 'isOpen',
       type: 'boolean',
       default: 'false',
-      desc: '控制顯示 / 隱藏；false 時觸發 leave 動畫後移除 DOM。淡出期間卡片不接受滑鼠與鍵盤：焦點若還在卡片裡會被移出（落到 body），卡片設成 inert，按 Enter、空白鍵不會再送出裡面的表單或按鈕',
+      desc: '控制顯示 / 隱藏；false 時觸發 leave 動畫（0.45 秒）後移除 DOM。淡出期間：焦點留在原位；卡片裡的按鍵全部攔下，卡片裡的處理收不到，也不會冒泡到頁面的快速鍵。會攔的：一般按鍵（Enter、空白、Tab、方向鍵、字元、Esc、Backspace、Delete）不送出也不生效；Ctrl／Cmd＋V、X、Z、Shift＋Z、Y、Backspace、Delete 不生效。放行的：其他 Ctrl／Cmd 組合鍵照樣是瀏覽器的快速鍵（頁面收不到）。焦點已經在頁面上時不攔。輸入法選字中的按鍵攔不住。關閉後焦點：回到開窗滿 0.45 秒那一刻的焦點元素（通常是開窗按鈕）；不滿 0.45 秒就關、或那時焦點已在卡片裡，落在 body。父層在淡出中把焦點移到別處，淡出結束時仍會被拉回那個元素（cdkTrapFocus 的現有行為）',
     },
     {
       name: 'width',

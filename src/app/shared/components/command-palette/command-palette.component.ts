@@ -150,12 +150,9 @@ export class CommandPaletteComponent implements OnChanges, AfterViewChecked {
     if (!open) return;
     if (open.currentValue) {
       const el = document.activeElement;
-      // 退場動畫還沒跑完就重開：沿用上一次記下的元素，不把自己的輸入框、也不把 body 記成「打開前的焦點」。
-      // 外殼關閉當下會把焦點移出（淡出期間不接受鍵盤），所以這時焦點多半在 body；還在輸入框是舊版外殼的情況。
-      // this.opener 只在打開中與退場中有值（退場結束 onAfterLeave 就清掉）
+      // 退場動畫還沒跑完就重開：焦點還在自己的輸入框裡，這時沿用上一次記下的元素，不把自己記成「打開前的焦點」
       const ownInput = this.inputEl();
-      const focusLeftNowhere = !el || el === document.body || (!!ownInput && el === ownInput);
-      if (!(this.opener && focusLeftNowhere)) {
+      if (!(ownInput && el === ownInput && this.opener)) {
         this.opener = el instanceof HTMLElement && el !== document.body && el !== ownInput ? el : null;
       }
       this.focusPending = true;
@@ -190,7 +187,7 @@ export class CommandPaletteComponent implements OnChanges, AfterViewChecked {
   }
 
   protected onQuery(value: string): void {
-    // 退場動畫（約 0.45 秒）期間焦點還在輸入框，鍵盤還打得進來：關了就不再收
+    // 退場動畫（約 0.45 秒）期間焦點還在輸入框。外殼會攔下按鍵，但輸入法選字送進來的字攔不住：關了就不再收
     if (!this.isOpen) {
       // 不收，而且把剛打進去的字拿掉：不然它留在輸入框裡，重開時看得到字、清單卻是空字串的結果
       this.searchField?.setValue(this.current);

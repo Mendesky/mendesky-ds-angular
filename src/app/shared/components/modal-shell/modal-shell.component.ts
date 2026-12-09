@@ -17,6 +17,7 @@ import {
  ChangeDetectionStrategy, } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
+import { PortalPositioningService } from '../../services/portal-positioning.service';
 import { CommonModule } from '@angular/common';
 
 /** appModalTitle 向外殼登記時交出的標題 */
@@ -127,6 +128,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   private renderer = inject(Renderer2);
   private elRef = inject(ElementRef);
   private modalStack = inject(ModalStackService);
+  private portals = inject(PortalPositioningService);
   private zone = inject(NgZone);
 
   /**
@@ -150,6 +152,46 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   };
   private listening = false;
 
+  /**
+   * 淡出期間攔下卡片裡的鍵盤（2026-12-09，Mendesky/mendesky-web#434 審查）。
+   * 關閉後卡片還要淡出 0.45 秒，內容停在關閉當下、焦點也還在卡片裡；退場 class 只有 pointer-events:none，
+   * 擋得住滑鼠、擋不住鍵盤：按 Esc 取消後馬上按 Enter，卡片裡的 Enter 處理照樣送出，
+   * 冒泡到頁面還會觸發頁面的單鍵快速鍵。
+   * 做法：掛在 host 的 capture 階段（host 已搬到 body，卡片內容都在底下），所有按鍵都 stopPropagation，
+   * 卡片裡的處理和頁面的快速鍵都收不到；焦點不動，不會觸發欄位的 blur。
+   * - 一般按鍵（含 Enter、空白、Tab、方向鍵、字元、Esc）同時 preventDefault：不打字、不按到按鈕、焦點不在卡片裡移動。
+   * - Ctrl／Cmd 組合鍵只 stopPropagation，瀏覽器自己的快速鍵（重新整理、關分頁、複製）照常；
+   *   但會改動輸入框內容的 V、X、Z（含 Shift）、Y、Backspace、Delete 也 preventDefault。
+   * - keyup 同樣處理：原生按鈕的空白鍵在 keyup 才觸發 click。
+   * 只有焦點在卡片裡的按鍵會經過這裡；焦點已經移到頁面上時，頁面照常收到。
+   */
+  private static readonly EDITING_COMBO_KEYS = new Set(['v', 'x', 'z', 'y', 'backspace', 'delete']);
+  private readonly onLeavingKey = (event: KeyboardEvent): void => {
+    event.stopPropagation();
+    const combo = event.ctrlKey || event.metaKey;
+    if (combo && !ModalShellComponent.EDITING_COMBO_KEYS.has(event.key.toLowerCase())) return;
+    event.preventDefault();
+  };
+  private blockingKeys = false;
+
+  private blockKeys(): void {
+    if (this.blockingKeys) return;
+    this.blockingKeys = true;
+    const host = this.elRef.nativeElement as HTMLElement;
+    this.zone.runOutsideAngular(() => {
+      host.addEventListener('keydown', this.onLeavingKey, true);
+      host.addEventListener('keyup', this.onLeavingKey, true);
+    });
+  }
+
+  private unblockKeys(): void {
+    if (!this.blockingKeys) return;
+    this.blockingKeys = false;
+    const host = this.elRef.nativeElement as HTMLElement;
+    host.removeEventListener('keydown', this.onLeavingKey, true);
+    host.removeEventListener('keyup', this.onLeavingKey, true);
+  }
+
   private listenKeydown(): void {
     if (this.listening) return;
     this.listening = true;
@@ -172,6 +214,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       if (this.closeTimer) { clearTimeout(this.closeTimer); this.closeTimer = null; }
       if (this.trapTimer) { clearTimeout(this.trapTimer); this.trapTimer = null; }
       this.isClosing.set(false);
+      this.unblockKeys();
       this.trapAutoCapture.set(false);
       this.visible.set(true);
       // 把 host element 移到 document.body 根層，
@@ -198,8 +241,14 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.teardownHeightObserver();
       // 觸發 leave 動畫，450ms 後移除 DOM
       this.isClosing.set(true);
-      this.releaseFocus();
+      // 一建立時 isOpen 的初始值 false 也會走到這裡，那時卡片沒畫出來，不用攔鍵盤、也沒有浮層要關
+      if (this.visible()) {
+        this.blockKeys();
+        // 錨在卡片裡的下拉、選單當場關掉：卡片拿掉時投影的元件不會被銷毀，浮層會一直留在畫面上
+        this.portals.closeAnchoredWithin(this.elRef.nativeElement);
+      }
       this.closeTimer = setTimeout(() => {
+        this.unblockKeys();
         this.visible.set(false);
         this.isClosing.set(false);
         this.closeTimer = null;
@@ -208,25 +257,12 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
     }
   }
 
-  /**
-   * 關閉當下把焦點移出外殼，淡出期間卡片也設成 inert（見 template）。
-   * 淡出的 0.45 秒裡卡片還在畫面上、內容停在關閉當下；焦點若留在裡面，按 Enter、空白鍵
-   * 還會送出表單、按到按鈕（例如按 Esc 取消後馬上按 Enter，又把剛取消的東西送出）。
-   * pointer-events:none 只擋得住滑鼠，擋不住鍵盤，所以要另外處理。
-   * 只在焦點還在外殼裡時才動：父層若已經把焦點移到別處（例如還給開窗的按鈕），不搶回來。
-   */
-  private releaseFocus(): void {
-    const active = document.activeElement as HTMLElement | null;
-    if (active && active !== document.body && (this.elRef.nativeElement as HTMLElement).contains(active)) {
-      active.blur();
-    }
-  }
-
   ngOnDestroy(): void {
     if (this.closeTimer) clearTimeout(this.closeTimer);
     if (this.trapTimer) clearTimeout(this.trapTimer);
     this.teardownHeightObserver();
     this.unlistenKeydown();
+    this.unblockKeys();
     this.modalStack.unregister(this.modalId);
     const host = this.elRef.nativeElement as HTMLElement;
     if (host.parentNode === document.body) {
