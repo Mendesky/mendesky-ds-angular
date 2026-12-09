@@ -2,7 +2,7 @@ import {
   Component, Input, Output, EventEmitter,
   HostListener, ElementRef, AfterViewInit, OnChanges, OnDestroy,
   NgZone, inject, forwardRef, signal, ViewChild,
- ChangeDetectionStrategy, } from '@angular/core';
+ ChangeDetectionStrategy, SimpleChanges, } from '@angular/core';
 import { PortalTeleportDirective } from '../../directives/portal-teleport.directive';
 import { CloseReason, Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
@@ -70,6 +70,22 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
    */
   @Input() ariaLabel = '';
 
+  /**
+   * 選項還在載入（例如這張卡的權限還沒回來）：先打開選單、顯示 loadingRows 條骨架列，內容回來再換上選項。
+   * 用法：載入中不放 app-menu-item，loading 變 false 的同一次畫面更新放進選項（至少一項；失敗時只放一項「重試」，description 寫失敗原因）。
+   * 載入中外框就是選單（role="menu"），加 aria-busy="true"、名稱加「，載入中」，打開時焦點停在外框（報讀軟體念出名稱，Esc 關得掉）；
+   * 內容回來後焦點移到第一項（焦點已經被使用者移走就不搶）。高度從骨架補間到內容（300ms、--ease-enter），選項淡入；
+   * 減少動態時直接換上。打開時就在載入中的，上下翻轉用骨架的高度決定、之後內容變短也不換方向，所以 loadingRows
+   * 要放「這次最多可能出現的項數」，內容只會比骨架短、不會更長。
+   */
+  @Input() loading = false;
+
+  /** 載入中的骨架列數。放這次最多可能出現的項數（見 loading） */
+  @Input() loadingRows = 3;
+
+  /** 模板用：骨架列 */
+  skeletonRows: number[] = [0, 1, 2];
+
   /** 應關閉選單時發射（點擊外部 或 autoCloseOnAction=true 時點擊內部）。 */
   @Output() closeMenu = new EventEmitter<void>();
 
@@ -116,6 +132,16 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   private _focusedItem: HTMLElement | null = null;
   private _focusedIndex = -1;
   private _destroyed = false;
+  private _viewInit = false;
+  /** 載入完成後的高度補間（WAAPI）與每一幀跟著重算位置的 requestAnimationFrame */
+  private _heightAnim: Animation | null = null;
+  private _tweenFrame: number | null = null;
+  private _revealTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * loading 剛變 false、這次畫面更新還沒跑完：使用端的選項要等同一次更新稍後才登記進來。
+   * 這段期間外框維持選單（role、tabindex 不拿掉），焦點停在外框上才不會因為外框暫時不能聚焦而掉到 body
+   */
+  private _awaitingContent = false;
 
   /** 補充說明面板目前顯示的內容與座標；null＝沒有面板 */
   readonly detailsPanel = signal<DetailsPanelState | null>(null);
@@ -172,8 +198,97 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     if (this._focusedItem) queueMicrotask(() => this._refocusAfterItemRemoved());
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges = {}): void {
+    if (changes['loadingRows']) {
+      const n = Math.max(1, Math.floor(Number(this.loadingRows)) || 1);
+      this.skeletonRows = Array.from({ length: n }, (_, i) => i);
+    }
+    const loadingChange = changes['loading'];
+    if (loadingChange && !loadingChange.firstChange && this._viewInit && !this._destroyed) {
+      if (loadingChange.previousValue && !loadingChange.currentValue) {
+        this._awaitingContent = true;
+        this.zone.runOutsideAngular(() => queueMicrotask(() => {
+          this._awaitingContent = false;
+          if (!this._destroyed) this._syncMenuAttrs();
+        }));
+        this._revealAfterLoading();
+      } else if (!loadingChange.previousValue && loadingChange.currentValue) {
+        this._awaitContentAgain();
+      }
+    }
     this._syncMenuAttrs();
+  }
+
+  /**
+   * 載入完成：高度從骨架補間到內容，選項淡入。這時（ngOnChanges）畫面還沒更新，量到的是骨架的高度；
+   * 這次畫面更新跑完（選項已經放進來）再量內容的高度，在下一次繪製前開始補間。
+   * 補間期間每一幀自己重算一次位置：往上開時下緣才會每一幀都貼著觸發鈕，不會晚一幀
+   */
+  private _revealAfterLoading(): void {
+    const host = this.el.nativeElement as HTMLElement;
+    const from = host.offsetHeight;
+    this._stopHeightTween();
+    this.zone.runOutsideAngular(() => queueMicrotask(() => {
+      if (this._destroyed || this.loading || prefersReducedMotion()) return;
+      host.classList.add('am-revealing');
+      if (this._revealTimer !== null) clearTimeout(this._revealTimer);
+      this._revealTimer = setTimeout(() => {
+        this._revealTimer = null;
+        host.classList.remove('am-revealing');
+      }, REVEAL_MS);
+      const to = host.offsetHeight;
+      if (!from || from === to || typeof host.animate !== 'function') return;
+      host.style.overflow = 'hidden';
+      const anim = host.animate(
+        [{ height: `${from}px` }, { height: `${to}px` }],
+        { duration: HEIGHT_TWEEN_MS, easing: easeEnter() },
+      );
+      this._heightAnim = anim;
+      const follow = (): void => {
+        if (this._heightAnim !== anim) return;
+        this._overlayRef?.reposition();
+        this._tweenFrame = requestAnimationFrame(follow);
+      };
+      this._tweenFrame = requestAnimationFrame(follow);
+      const end = (): void => {
+        if (this._heightAnim !== anim) return;
+        this._stopHeightTween();
+        this._overlayRef?.reposition();
+      };
+      anim.onfinish = end;
+      anim.oncancel = end;
+    }));
+  }
+
+  private _stopHeightTween(): void {
+    const anim = this._heightAnim;
+    this._heightAnim = null;
+    if (this._tweenFrame !== null) {
+      cancelAnimationFrame(this._tweenFrame);
+      this._tweenFrame = null;
+    }
+    if (anim) {
+      anim.cancel();
+      (this.el.nativeElement as HTMLElement).style.overflow = '';
+    }
+  }
+
+  /**
+   * 內容回來後又變回載入中（例如按了「重試」）：焦點所在的選項被拿掉、補回外框後（見 _refocusAfterItemRemoved），
+   * 再等一次內容出現、把焦點移到第一項。焦點已經被使用者移到選單外就不管
+   */
+  private _awaitContentAgain(): void {
+    this._stopHeightTween();
+    if (!this.autoFocusFirst) return;
+    const host = this.el.nativeElement as HTMLElement;
+    requestAnimationFrame(() => {
+      if (this._destroyed || !this.loading) return;
+      const active = document.activeElement;
+      const inMenuOrLost = !active || active === document.body || active === document.documentElement || host.contains(active);
+      if (!inMenuOrLost) return;
+      this._teardownFocusWatch();
+      this._focusFirstWhenReady();
+    });
   }
 
   /** MenuContext：滑過、或用鍵盤移到某一項時，顯示它的補充說明；那一項沒有說明（null）就收起來 */
@@ -216,6 +331,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   }
 
   ngAfterViewInit(): void {
+    this._viewInit = true;
     this._triggerEl = document.activeElement as HTMLElement | null;
     const host = this.el.nativeElement as HTMLElement;
     this._originParent = host.parentElement;
@@ -239,6 +355,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     // Element-anchored：搬到 body → service 接管定位、scroll/resize、click-outside
     const anchorEl = this.anchorEl ?? (host.parentElement as HTMLElement);
     document.body.appendChild(host);
+    const stableFlipHeight = this._loadingFlipHeight(host);
     this._overlayRef = this.positioning.attach(
       new ElementRef(anchorEl),
       this.el,
@@ -252,6 +369,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
         companionEls: this._detailsCompanions,
         onClose: (reason) => this._onOverlayClose(reason),
         originAtAnchor: true,
+        stableFlipHeight,
       },
     );
     // 服務下一幀才定位；先同步算一次，進場動畫第一幀就在對的位置、原點就在觸發點那一側
@@ -261,6 +379,8 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
 
   ngOnDestroy(): void {
     this._destroyed = true;
+    this._stopHeightTween();
+    if (this._revealTimer !== null) clearTimeout(this._revealTimer);
     this._hideDetails();
     sidePanels.delete(this);
     const host = this.el.nativeElement as HTMLElement;
@@ -402,7 +522,15 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   }
 
   private get _isMenu(): boolean {
-    return this._menuItems.size > 0;
+    return this._menuItems.size > 0 || this.loading || this._awaitingContent;
+  }
+
+  /**
+   * 打開時就在載入中：上下翻轉改用骨架的高度決定（定位服務的 stableFlipHeight）。
+   * 骨架放的是最多可能出現的項數，內容回來只會變短；不固定的話，變短後下面放得下了會從上方翻回下方
+   */
+  private _loadingFlipHeight(host: HTMLElement): number | undefined {
+    return this.loading ? host.offsetHeight || undefined : undefined;
   }
 
   /** 選單模式才加 role="menu"、tabindex="-1"（點分隔線時接住焦點，但不進 Tab 順序）與 aria-label */
@@ -412,13 +540,16 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
       host.setAttribute('role', 'menu');
       host.setAttribute('tabindex', '-1');
       this._menuAttrsApplied = true;
+      this._wasMenu = true;
     } else if (this._menuAttrsApplied) {
       host.removeAttribute('role');
       host.removeAttribute('tabindex');
       this._menuAttrsApplied = false;
     }
+    if (this.loading) host.setAttribute('aria-busy', 'true');
+    else host.removeAttribute('aria-busy');
     if (this._isMenu && this.ariaLabel) {
-      host.setAttribute('aria-label', this.ariaLabel);
+      host.setAttribute('aria-label', this.loading ? `${this.ariaLabel}，載入中` : this.ariaLabel);
       this._ariaLabelApplied = true;
     } else if (this._ariaLabelApplied) {
       host.removeAttribute('aria-label');
@@ -639,9 +770,12 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   private _focusFirstWhenReady(): void {
     if (this._focusFirst()) return;
     const host = this.el.nativeElement as HTMLElement;
+    // 載入中（見 loading）：焦點先停在外框，報讀軟體念出「…，載入中」，Esc 也收得到
+    if (this.loading && host.getAttribute('tabindex') === '-1') host.focus({ preventScroll: true });
     const waitingOn = document.activeElement;
     this._focusObserver = new MutationObserver(() => {
       const active = document.activeElement;
+      // 載入中焦點停在外框（上面那行），waitingOn 就是外框；使用者把焦點移到選單外才不搶
       const stillWaiting = !active || active === waitingOn || active === document.body || active === document.documentElement;
       if (!stillWaiting || this._focusFirst()) this._teardownFocusWatch();
     });
@@ -766,6 +900,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     else if (this.fixedRight  !== null)                             placement = 'bottom-end';
 
     if (this.ancestorAnchorEl) sidePanels.add(this);
+    const stableFlipHeight = this._loadingFlipHeight(host);
     this._overlayRef = this.positioning.attachAtPoint(x, y, this.el, {
       placement,
       gap: 0,
@@ -776,10 +911,28 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
       companionEls: this._detailsCompanions,
       onClose: (reason) => this._onOverlayClose(reason),
       originAtAnchor: true,
+      stableFlipHeight,
     });
     this._overlayRef.reposition();
     if (this.autoFocusFirst) requestAnimationFrame(() => this._focusFirstWhenReady());
   }
+}
+
+/** 載入完成的高度補間：DS Component 等級 300ms、--ease-enter（同 appAutoHeight） */
+const HEIGHT_TWEEN_MS = 300;
+/** 選項淡入：Micro 等級 150ms（樣式裡的 am-reveal）；類別多留一點時間再拿掉 */
+const REVEAL_MS = 200;
+
+let easeEnterCache: string | null = null;
+/** --ease-enter 是 :root 的靜態 token，讀一次就好 */
+function easeEnter(): string {
+  return (easeEnterCache ??=
+    getComputedStyle(document.documentElement).getPropertyValue('--ease-enter').trim()
+    || 'cubic-bezier(0.215, 0.61, 0.355, 1)');
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /** 補充說明面板：寬度、跟選單的距離、離視窗邊緣至少留多少 */

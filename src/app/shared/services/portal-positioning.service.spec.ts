@@ -19,9 +19,12 @@ const intersectCbMap = new Map<Element, IntersectionObserverCallback>();
 const REAL_RESIZE_OBSERVER = window.ResizeObserver;
 const REAL_INTERSECTION_OBSERVER = window.IntersectionObserver;
 
+/** 每個 fake ResizeObserver 建立當下是不是在 Angular zone 裡（Pattern 39：觀察器要建在 zone 外） */
+const resizeObserverCreatedInZone: boolean[] = [];
+
 class FakeResizeObserver {
   private observed: Element[] = [];
-  constructor(private cb: ResizeObserverCallback) {}
+  constructor(private cb: ResizeObserverCallback) { resizeObserverCreatedInZone.push(NgZone.isInAngularZone()); }
   observe(el: Element): void { this.observed.push(el); resizeCbMap.set(el, this.cb); }
   unobserve(el: Element): void {
     this.observed = this.observed.filter(x => x !== el);
@@ -141,6 +144,7 @@ describe('PortalPositioningService', () => {
   beforeEach(() => {
     resizeCbMap.clear();
     intersectCbMap.clear();
+    resizeObserverCreatedInZone.length = 0;
     rafQueue = [];
     capturedPointerdown = null;
     capturedKeydown = null;
@@ -737,6 +741,127 @@ describe('PortalPositioningService', () => {
       fireResize(triggerEl);
 
       expect(rafQueue.length).toBe(0);
+    });
+  });
+
+  // ── 面板自己的大小改變（內容晚到，例如權限回來後選單多了幾項）──────────────────
+  // 面板打開時矮、之後才撐高：原本只有觸發鈕的大小變化會重算，面板撐高超出視窗底部也不會翻上去
+
+  describe('面板大小改變', () => {
+    const viewportHeight = (): number => window.visualViewport?.height ?? window.innerHeight;
+
+    function panelOfHeight(h: number): HTMLElement {
+      const el = track(makePanelEl());
+      el.style.height = h + 'px';
+      el.style.width = '120px';
+      return el;
+    }
+
+    it('元素錨點：面板撐高後下面放不下 → 下一幀翻到觸發鈕上方', () => {
+      const vh = viewportHeight();
+      const triggerEl = track(makeTriggerEl({ top: vh - 60, bottom: vh - 40 }));
+      const panelEl = panelOfHeight(20);
+      service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), { placement: 'bottom-end' });
+      flushRaf();
+      expect(panelEl.style.top).toBe(`${vh - 40 + 4}px`);
+
+      panelEl.style.height = '200px';
+      fireResize(panelEl);
+      expect(rafQueue.length).withContext('面板大小改變要排一次重算').toBe(1);
+      flushRaf();
+
+      expect(panelEl.style.top).toBe(`${vh - 60 - 4 - 200}px`);
+    });
+
+    it('座標錨點：面板撐高後下面放不下 → 下一幀翻到點的上方', () => {
+      const vh = viewportHeight();
+      const panelEl = panelOfHeight(20);
+      service.attachAtPoint(100, vh - 40, new ElementRef(panelEl));
+      flushRaf();
+      expect(panelEl.style.top).toBe(`${vh - 40 + 4}px`);
+
+      panelEl.style.height = '200px';
+      fireResize(panelEl);
+      expect(rafQueue.length).withContext('面板大小改變要排一次重算').toBe(1);
+      flushRaf();
+
+      expect(panelEl.style.top).toBe(`${vh - 40 - 4 - 200}px`);
+    });
+
+    it('面板撐高後下面仍放得下 → 不翻', () => {
+      const vh = viewportHeight();
+      const mid = Math.floor(vh / 2);
+      const triggerEl = track(makeTriggerEl({ top: mid - 20, bottom: mid }));
+      const panelEl = panelOfHeight(20);
+      service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), { placement: 'bottom-end' });
+      flushRaf();
+
+      panelEl.style.height = '100px';
+      fireResize(panelEl);
+      flushRaf();
+
+      expect(panelEl.style.top).toBe(`${mid + 4}px`);
+    });
+
+    it('同一幀內面板與觸發鈕都改變大小 → 只排一次重算', () => {
+      const triggerEl = track(makeTriggerEl());
+      const panelEl = panelOfHeight(20);
+      service.attach(new ElementRef(triggerEl), new ElementRef(panelEl));
+      rafQueue = [];
+
+      fireResize(panelEl);
+      fireResize(triggerEl);
+      fireResize(panelEl);
+
+      expect(rafQueue.length).toBe(1);
+    });
+
+    it('關閉後面板大小改變不再重算', () => {
+      const panelEl = panelOfHeight(20);
+      const ref = service.attachAtPoint(100, 100, new ElementRef(panelEl));
+      ref.detach();
+      rafQueue = [];
+
+      fireResize(panelEl);
+
+      expect(rafQueue.length).toBe(0);
+    });
+
+    it('觀察器建在 Angular zone 外（Pattern 39）', () => {
+      const zone = TestBed.inject(NgZone);
+      zone.run(() => service.attachAtPoint(100, 100, new ElementRef(panelOfHeight(20))));
+      expect(resizeObserverCreatedInZone.length).withContext('座標錨點也要觀察面板').toBeGreaterThan(0);
+      expect(resizeObserverCreatedInZone.every(inZone => !inZone)).toBeTrue();
+    });
+
+    it('真的 ResizeObserver：撐高一次後重算會停下來，不會因為改了位置又一直重算', async () => {
+      window.ResizeObserver = REAL_RESIZE_OBSERVER;
+      const vh = viewportHeight();
+      const triggerEl = track(makeTriggerEl({ top: vh - 60, bottom: vh - 40 }));
+      const panelEl = panelOfHeight(20);
+      const ref = service.attach(new ElementRef(triggerEl), new ElementRef(panelEl), {
+        placement: 'bottom-end', boundMaxHeight: 400,
+      });
+      const repositionSpy = spyOn(ref as unknown as { reposition: () => void }, 'reposition').and.callThrough();
+      const settle = async (): Promise<void> => {
+        for (let i = 0; i < 6; i++) {
+          await new Promise(r => setTimeout(r, 20));
+          flushRaf();
+        }
+      };
+      await settle();
+      repositionSpy.calls.reset();
+
+      panelEl.style.height = '200px';
+      await settle();
+
+      expect(panelEl.style.top).toBe(`${vh - 60 - 4 - 200}px`);
+      expect(repositionSpy.calls.count()).withContext('撐高一次最多重算 3 次').toBeLessThanOrEqual(3);
+      expect(repositionSpy.calls.count()).toBeGreaterThan(0);
+
+      repositionSpy.calls.reset();
+      await settle();
+      expect(repositionSpy.calls.count()).withContext('穩定後不再重算').toBe(0);
     });
   });
 

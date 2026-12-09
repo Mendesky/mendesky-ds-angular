@@ -361,14 +361,19 @@ class InternalOverlayRef implements PortalOverlayRef {
   }
 
   private attachObservers(): void {
-    if (this.anchor.kind !== 'element') return;
-    const target = this.anchor.el;
-
-    // ResizeObserver：trigger 尺寸變化（如 autocomplete chips 增減）→ 自動 reposition
+    // ResizeObserver：面板自己或觸發鈕的大小改變 → 下一幀重算位置與翻轉。
+    // 面板：內容晚到（例如選單打開後權限才回來、多出幾項）會讓面板撐高，不重算的話撐出視窗底部也不會翻上去。
+    // 兩種錨點都要看面板，座標錨點（attachAtPoint）也一樣會撐高。
+    // 重算只改 top／left，不改大小，所以不會自己觸發下一次；boundMaxHeight 設了 maxHeight 頂多再一次就穩定。
+    // 觸發鈕：尺寸變化（如 autocomplete chips 增減）。
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.scheduleReposition());
-      this.resizeObserver.observe(target);
+      this.resizeObserver.observe(this.panelEl);
+      if (this.anchor.kind === 'element') this.resizeObserver.observe(this.anchor.el);
     }
+
+    if (this.anchor.kind !== 'element') return;
+    const target = this.anchor.el;
 
     // IntersectionObserver：trigger 不可見（被 *ngIf 移除 / display:none）→ 自動 detach
     if (typeof IntersectionObserver !== 'undefined') {

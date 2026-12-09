@@ -78,6 +78,18 @@ export const actionMenuDoc: ComponentApi = {
       description: '選單的名稱。放了 app-menu-item 時輸出成外框的 aria-label，報讀軟體打開選單會先念它；用畫面上看得到的字，例如「排序」「每頁顯示筆數」。沒放 app-menu-item 時不輸出：拿 app-action-menu 當選項旁邊的面板時，外框直接寫 role="dialog" 和 aria-label 屬性取名，不要用 ariaLabel。',
     },
     {
+      name: 'loading',
+      type: 'boolean',
+      default: 'false',
+      description: '選項還在載入（例如這張卡的權限還沒回來）時設 true：選單照常打開，裡面是 loadingRows 條骨架列。載入中不要放 app-menu-item；設回 false 的同一次畫面更新放進選項，至少一項（載入失敗時只放一項「重試」，description 寫「可用操作載入失敗」，標題下方顯示這行說明）。載入中外框就是選單：role="menu"、aria-busy="true"，名稱是「{ariaLabel}，載入中」，打開時焦點停在外框（報讀軟體念出名稱、Esc 照樣關）；骨架列 aria-hidden 不念。內容回來後焦點移到第一項，載入中焦點已經被移到選單外就不搶；高度從骨架補間到內容（300ms、--ease-enter），選項淡入 150ms，減少動態時直接換上；往上開的選單下緣在補間的每一幀都貼著觸發鈕。打開時就在載入中的，上下翻轉用骨架的高度決定，之後內容變短也不換方向。再設回 true（例如按了「重試」）會回到骨架，內容回來時焦點一樣移到第一項。DS v0.21.18 起。',
+    },
+    {
+      name: 'loadingRows',
+      type: 'number',
+      default: '3',
+      description: '載入中的骨架列數，至少 1。放這次最多可能出現的項數（例如依卡片階段算出所有權限都有時的項數）：方向用骨架的高度決定，內容只能比骨架短；比骨架長的話，下緣可能超出視窗、被推回來蓋住觸發鈕。DS v0.21.18 起。',
+    },
+    {
       name: '(closeMenu)',
       type: 'EventEmitter<void>',
       desc: '應關閉選單時觸發：點選單外面、按 Esc，或 autoCloseOnAction=true 時點選單內部。放了 app-menu-item 時，按 Tab 也會觸發，點內部則只有點到可以用的選項才算，設了 opensPanel 的選項不算。',
