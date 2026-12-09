@@ -63,6 +63,11 @@ export class MenuItemComponent implements OnChanges, OnDestroy {
   @Input() opensPanel: MenuItemPanel | null = null;
   /** 旁邊的面板開著沒；設了 opensPanel 才有作用，輸出成 aria-expanded，開著時跟滑過一樣亮著 */
   @Input() panelOpen = false;
+  /**
+   * 放在 app-action-menu 裡時，點了不關選單（選填）。用在按了之後選單內容會換掉、要留在選單裡的項目，
+   * 例如載入失敗時的「重試」：按了使用端把選單變回載入中，選單不關、回到骨架。一般動作不要設
+   */
+  @Input() keepMenuOpen = false;
 
   /**
    * 補充說明（選填），每一個字串是一條，只能是純文字。滑過、或用鍵盤移到這一項時，選單旁邊出現面板，

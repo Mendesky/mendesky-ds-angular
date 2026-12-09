@@ -27,6 +27,35 @@
 
 @include pm.popover-keyframes;
 
+// 載入中的骨架列（loading）：高度跟 app-menu-item 一列一樣（最小 32px、上下 6px 內距），內容回來時高度才不會差太多。
+// 閃光用全站的 .sk-shimmer（styles/core.scss；減少動態時那裡已經停掉）
+.am-skeleton-row {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+
+.am-skeleton-row__bar {
+  display: block;
+  width: 72%;
+  height: 12px;
+}
+
+.am-skeleton-row:nth-child(3n + 2) .am-skeleton-row__bar { width: 56%; }
+.am-skeleton-row:nth-child(3n) .am-skeleton-row__bar { width: 64%; }
+
+// 內容回來：選項淡入（Micro 150ms）。減少動態時元件不加 am-revealing
+:host(.am-revealing) ::ng-deep > * {
+  animation: am-reveal 150ms var(--ease-enter) both;
+}
+
+@keyframes am-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 // 強制全寬：button 與 check-chip 在 action-menu 內部一律佔滿容器寬度
 :host ::ng-deep {
   app-button {
@@ -107,5 +136,11 @@
 @media (forced-colors: active) {
   .am-details {
     border-color: CanvasText;
+  }
+
+  // 骨架的閃光是背景漸層，強制色彩模式會拿掉，選單看起來是一個空框；改畫系統灰的實心條
+  .am-skeleton-row__bar {
+    forced-color-adjust: none;
+    background: GrayText;
   }
 }
