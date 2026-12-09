@@ -253,6 +253,35 @@ export const Palette: Story = {
   }),
 };
 
+/** 使用端在頭像上疊一個沒設 z-index 的元素（徽章、浮層）：要蓋得住頭像的字和圖示（scripts/check-avatar.mjs 量） */
+export const Overlap: Story = {
+  name: '疊在頭像上的元素',
+  parameters: {
+    docs: {
+      description: {
+        story: '使用端把徽章、浮層疊在頭像上，而且沒有設 `z-index` 時，徽章要蓋在字和圖示上面。頭像的字、圖示在自己那一層裡畫在滑過的黑色層上面，不會跑到外面的元素上。',
+      },
+    },
+  },
+  render: () => ({
+    template: `
+      <div style="display:flex; gap:32px; padding:24px;">
+        ${['text', 'icon']
+          .map(
+            (k) => `
+          <div data-case="overlap-${k}" style="position:relative; display:inline-block;">
+            ${k === 'text'
+              ? '<app-avatar propClass="Text" [size]="44" text="王小明"></app-avatar>'
+              : '<app-avatar propClass="Icon" [size]="44" iconName="User"></app-avatar>'}
+            <span data-overlap style="position:absolute; left:12px; top:12px; width:20px; height:20px; background:#7a3e9d;"></span>
+          </div>`,
+          )
+          .join('')}
+      </div>
+    `,
+  }),
+};
+
 /** 可點擊的每一種頭像：滑過、按下、鍵盤焦點、強制色彩、減少動態都在這裡量（scripts/check-avatar.mjs） */
 export const ClickableKinds: Story = {
   name: '可點擊：各種頭像',
