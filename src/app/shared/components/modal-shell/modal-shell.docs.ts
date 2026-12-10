@@ -9,7 +9,7 @@ export const modalShellDoc: ComponentApi = {
       name: 'isOpen',
       type: 'boolean',
       default: 'false',
-      desc: '控制顯示 / 隱藏；false 時觸發 leave 動畫（0.45 秒）後移除 DOM。淡出期間：焦點留在原位；卡片裡的按鍵全部攔下，卡片裡的處理收不到，也不會冒泡到頁面的快速鍵。會攔的：一般按鍵（Enter、空白、Tab、方向鍵、字元、Esc、Backspace、Delete）不送出也不生效；Ctrl／Cmd＋V、X、Z、Shift＋Z、Y、Backspace、Delete 不生效。放行的：其他 Ctrl／Cmd 組合鍵照樣是瀏覽器的快速鍵（頁面收不到）。焦點已經在頁面上時不攔。輸入法選字中的按鍵攔不住。關閉後焦點：回到開窗滿 0.45 秒那一刻的焦點元素（通常是開窗按鈕）；不滿 0.45 秒就關、或那時焦點已在卡片裡，落在 body。父層在淡出中把焦點移到別處，淡出結束時仍會被拉回那個元素（cdkTrapFocus 的現有行為）',
+      desc: '控制顯示 / 隱藏；false 時觸發 leave 動畫（0.45 秒）後移除 DOM。淡出期間：焦點留在原位；卡片裡的按鍵全部攔下，卡片裡的處理收不到，也不會冒泡到頁面的快速鍵。會攔的：一般按鍵（Enter、空白、Tab、方向鍵、字元、Esc、Backspace、Delete）不送出也不生效；Ctrl／Cmd＋V、X、Z、Shift＋Z、Y、Backspace、Delete、空白、Enter 不生效；macOS 上 Ctrl＋H、D、K、T、O（文字欄位的編輯鍵）也不生效。放行的：其他 Ctrl／Cmd 組合鍵照樣是瀏覽器的快速鍵（頁面收不到）；macOS 以外的 Ctrl＋H、D、K、T、O 是瀏覽器快速鍵，也放行。焦點已經在頁面上時不攔。輸入法組字時的按鍵也會攔下，但選字確定後送進輸入框的文字攔不住。關閉後焦點：開窗滿 0.45 秒才關的，淡出結束時還給那一刻的焦點元素（通常是開窗按鈕）；那一刻焦點已在卡片裡、或不滿 0.45 秒就關時，焦點在卡片裡的話卡片拿掉後落在 body，焦點不在卡片裡（例如還停在開窗按鈕）就不動。父層在淡出中把焦點移到別處，淡出結束時仍會被拉回那個元素（cdkTrapFocus 的現有行為）',
     },
     {
       name: 'width',

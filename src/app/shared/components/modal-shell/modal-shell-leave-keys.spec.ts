@@ -1,14 +1,15 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalShellComponent } from './modal-shell.component';
 import { SelectComponent } from '../select/select.component';
+import { PortalPositioningService } from '../../services/portal-positioning.service';
 
 /**
  * 淡出期間攔下卡片裡的鍵盤（2026-12-09）。
  *
  * Bug：關閉後卡片還要淡出 0.45 秒，內容停在關閉當下、焦點也還在卡片裡。退場 class 只有 pointer-events:none，
- * 擋得住滑鼠、擋不住鍵盤：按 Esc 取消後馬上按 Enter，卡片裡的 Enter 處理照樣送出（平台的分享視窗、拆分視窗），
- * 冒泡到頁面還會觸發頁面的單鍵快速鍵（平台看板選到卡片時，Enter 打開卡片選單）。
+ * 擋得住滑鼠、擋不住鍵盤：按 Esc 取消後馬上按 Enter，卡片裡的 Enter 處理照樣送出（例如表單的送出），
+ * 冒泡到頁面還會觸發頁面的單鍵快速鍵（例如選到清單裡的一項時，Enter 打開那一項的選單）。
  *
  * 修法：淡出期間在外殼 host 的 capture 階段攔下按鍵。焦點不動（不觸發 blur），淡出結束時照 cdkTrapFocus 原本的方式還焦點。
  */
@@ -38,7 +39,7 @@ class LeaveKeysHostComponent {
 describe('ModalShellComponent — 淡出期間攔下卡片裡的鍵盤', () => {
   let fixture: ComponentFixture<LeaveKeysHostComponent>;
   let host: LeaveKeysHostComponent;
-  /** 頁面層級的快速鍵（掛在 document、冒泡階段，跟平台的快速鍵一樣） */
+  /** 頁面層級的快速鍵（掛在 document、冒泡階段） */
   let documentKeys: string[];
   const onDocumentKey = (e: KeyboardEvent) => documentKeys.push(e.key);
 
@@ -129,11 +130,38 @@ describe('ModalShellComponent — 淡出期間攔下卡片裡的鍵盤', () => {
       ['v', { metaKey: true }], ['x', { ctrlKey: true }], ['z', { metaKey: true }],
       ['Z', { metaKey: true, shiftKey: true }], ['y', { ctrlKey: true }],
       ['Backspace', { metaKey: true }], ['Delete', { ctrlKey: true }],
+      [' ', { ctrlKey: true }], [' ', { metaKey: true }], ['Enter', { ctrlKey: true }], ['Enter', { metaKey: true }],
     ] as const) {
-      expect(press(key, init).defaultPrevented).withContext(`${key} 改內容，要擋`).toBeTrue();
+      expect(press(key, init).defaultPrevented).withContext(`${key} 改內容或按到按鈕，要擋`).toBeTrue();
     }
     for (const [key, init] of [['c', { metaKey: true }], ['r', { ctrlKey: true }], ['k', { metaKey: true }]] as const) {
       expect(press(key, init).defaultPrevented).withContext(`${key} 留給瀏覽器`).toBeFalse();
+    }
+    expect(host.fieldKeys).toEqual([]);
+    expect(documentKeys).toEqual([]);
+  });
+
+  it('淡出中：Ctrl＋空白在卡片裡的按鈕上 keyup 也擋下（Chromium、WebKit 會按到原生按鈕）', async () => {
+    await openFully();
+    $('.inside').focus();
+    closeAndExpectLeaving();
+    expect(press(' ', { ctrlKey: true }).defaultPrevented).toBeTrue();
+    const up = press(' ', { ctrlKey: true }, 'keyup');
+    expect(up.defaultPrevented).toBeTrue();
+    expect(host.insideKeyups).toEqual([]);
+  });
+
+  it('淡出中：macOS 的 Ctrl＋H、D、K、T、O 會改輸入框內容，擋下；其他系統是瀏覽器快速鍵，放行', async () => {
+    const platform = spyOnProperty(navigator, 'platform', 'get').and.returnValue('MacIntel');
+    await openFully();
+    closeAndExpectLeaving();
+    for (const key of ['h', 'd', 'k', 't', 'o']) {
+      expect(press(key, { ctrlKey: true }).defaultPrevented).withContext(`macOS Ctrl+${key} 要擋`).toBeTrue();
+    }
+    expect(press('h', { metaKey: true }).defaultPrevented).withContext('Cmd+H 是系統快速鍵，放行').toBeFalse();
+    platform.and.returnValue('Win32');
+    for (const key of ['h', 'd', 'k', 't', 'o']) {
+      expect(press(key, { ctrlKey: true }).defaultPrevented).withContext(`Windows Ctrl+${key} 放行`).toBeFalse();
     }
     expect(host.fieldKeys).toEqual([]);
     expect(documentKeys).toEqual([]);
@@ -160,6 +188,63 @@ describe('ModalShellComponent — 淡出期間攔下卡片裡的鍵盤', () => {
     expect(documentKeys).toEqual(['Enter']);
   });
 
+  it('淡出結束：外殼上的監聽拿掉了，直接對外殼送鍵不會被攔', async () => {
+    await openFully();
+    const shellEl = document.querySelector('app-modal-shell') as HTMLElement;
+    setOpen(false);
+    const during = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    shellEl.dispatchEvent(during);
+    expect(during.defaultPrevented).withContext('前提：淡出中對外殼送鍵會被攔').toBeTrue();
+    await wait(500);
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+    const after = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    shellEl.dispatchEvent(after);
+    expect(after.defaultPrevented).withContext('淡出結束後不攔').toBeFalse();
+  });
+
+  it('淡出中元件被銷毀：外殼上不留監聽', async () => {
+    await openFully();
+    const shellEl = document.querySelector('app-modal-shell') as HTMLElement;
+    setOpen(false);
+    const during = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    shellEl.dispatchEvent(during);
+    expect(during.defaultPrevented).withContext('前提：淡出中對外殼送鍵會被攔').toBeTrue();
+    fixture.destroy();
+    const after = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    shellEl.dispatchEvent(after);
+    expect(after.defaultPrevented).withContext('銷毀後不攔').toBeFalse();
+  });
+
+  it('關閉時，錨在卡片裡的浮層連同它的子層、孫層一起關，順序是父、子、孫', async () => {
+    await openFully();
+    const portals = TestBed.inject(PortalPositioningService);
+    const made: HTMLElement[] = [];
+    const panel = (name: string) => {
+      const el = document.createElement('div');
+      el.className = `test-panel-${name}`;
+      const trigger = document.createElement('button');
+      el.appendChild(trigger);
+      document.body.appendChild(el);
+      made.push(el);
+      return { el, trigger };
+    };
+    const order: string[] = [];
+    const parent = panel('parent');
+    const child = panel('child');
+    const grandchild = panel('grandchild');
+    // 倒著建立：子層、孫層的錨點要等上一層確定要關，才認得出來
+    portals.attach(new ElementRef(child.trigger), new ElementRef(grandchild.el), { onClose: (r) => order.push(`孫:${r}`) });
+    portals.attach(new ElementRef(parent.trigger), new ElementRef(child.el), { onClose: (r) => order.push(`子:${r}`) });
+    portals.attach(new ElementRef($('.inside')), new ElementRef(parent.el), { onClose: (r) => order.push(`父:${r}`) });
+    try {
+      closeAndExpectLeaving();
+      expect(order).toEqual(['父:trigger-removed', '子:trigger-removed', '孫:trigger-removed']);
+    } finally {
+      made.forEach((el) => el.remove());
+    }
+  });
+
   it('開不到 0.45 秒就關：淡出結束後焦點在 body', async () => {
     $('.opener').focus();
     setOpen(true);
@@ -170,6 +255,17 @@ describe('ModalShellComponent — 淡出期間攔下卡片裡的鍵盤', () => {
     fixture.detectChanges();
     expect(card()).toBeNull();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('開不到 0.45 秒就關、焦點還停在開窗鈕：焦點不動', async () => {
+    $('.opener').focus();
+    setOpen(true);
+    await wait(100);
+    setOpen(false);
+    await wait(500);
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe($('.opener'));
   });
 
   it('關閉前焦點已在頁面上：頁面上的元素照常收到按鍵', async () => {

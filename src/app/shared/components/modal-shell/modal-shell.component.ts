@@ -161,15 +161,26 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
    * 卡片裡的處理和頁面的快速鍵都收不到；焦點不動，不會觸發欄位的 blur。
    * - 一般按鍵（含 Enter、空白、Tab、方向鍵、字元、Esc）同時 preventDefault：不打字、不按到按鈕、焦點不在卡片裡移動。
    * - Ctrl／Cmd 組合鍵只 stopPropagation，瀏覽器自己的快速鍵（重新整理、關分頁、複製）照常；
-   *   但會改動輸入框內容的 V、X、Z（含 Shift）、Y、Backspace、Delete 也 preventDefault。
+   *   但會改動輸入框內容、或會按到按鈕的也 preventDefault：V、X、Z（含 Shift）、Y、Backspace、Delete，
+   *   以及空白、Enter（Ctrl／Cmd＋空白在 Chromium、WebKit 都會按到原生按鈕）。
+   * - macOS 的 Ctrl 編輯鍵（H 刪前一字、D 刪後一字、K 刪到行尾、T 對調、O 插入換行）會改輸入框內容，
+   *   只在 macOS 擋；其他系統的 Ctrl＋這些鍵是瀏覽器快速鍵，照常。
    * - keyup 同樣處理：原生按鈕的空白鍵在 keyup 才觸發 click。
    * 只有焦點在卡片裡的按鍵會經過這裡；焦點已經移到頁面上時，頁面照常收到。
    */
-  private static readonly EDITING_COMBO_KEYS = new Set(['v', 'x', 'z', 'y', 'backspace', 'delete']);
+  private static readonly COMBO_KEYS_TO_BLOCK = new Set(['v', 'x', 'z', 'y', 'backspace', 'delete', ' ', 'enter']);
+  private static readonly MAC_CTRL_EDITING_KEYS = new Set(['h', 'd', 'k', 't', 'o']);
+  private static isMac(): boolean {
+    return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+  }
   private readonly onLeavingKey = (event: KeyboardEvent): void => {
     event.stopPropagation();
-    const combo = event.ctrlKey || event.metaKey;
-    if (combo && !ModalShellComponent.EDITING_COMBO_KEYS.has(event.key.toLowerCase())) return;
+    if (event.ctrlKey || event.metaKey) {
+      const key = event.key.toLowerCase();
+      const macCtrlEditing = event.ctrlKey && !event.metaKey
+        && ModalShellComponent.MAC_CTRL_EDITING_KEYS.has(key) && ModalShellComponent.isMac();
+      if (!ModalShellComponent.COMBO_KEYS_TO_BLOCK.has(key) && !macCtrlEditing) return;
+    }
     event.preventDefault();
   };
   private blockingKeys = false;
