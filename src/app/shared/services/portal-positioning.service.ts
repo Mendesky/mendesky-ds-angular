@@ -552,6 +552,35 @@ export class PortalPositioningService {
     });
   }
 
+  /**
+   * 關掉錨在 container 裡的浮層，連同錨在這些浮層裡的下一層（例如選單裡的子選單）。
+   * app-modal-shell 關閉當下呼叫：卡片淡出、從畫面拿掉時，投影進卡片的元件不會被銷毀，
+   * 錨在卡片裡的下拉會一直留在畫面上（2026-12-09 確認原本就有）；淡出期間也還能用鍵盤操作它。
+   */
+  closeAnchoredWithin(container: Element): void {
+    const doomed = new Set<InternalOverlayRef>();
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const ref of this.refs) {
+        if (doomed.has(ref)) continue;
+        const anchor = ref.triggerEl ?? ref.ancestorAnchorEl;
+        if (!anchor) continue;
+        if (container.contains(anchor) || Array.from(doomed).some(d => d.panelContains(anchor))) {
+          doomed.add(ref);
+          grew = true;
+        }
+      }
+    }
+    for (const ref of doomed) {
+      try {
+        ref.closeWithReason('trigger-removed');
+      } catch (error) {
+        this.errorHandler.handleError(error);
+      }
+    }
+  }
+
   /** Element-anchored attach — 浮層貼齊 trigger 元素 */
   attach(trigger: ElementRef<HTMLElement>, panel: ElementRef<HTMLElement>, options?: AttachOptions): PortalOverlayRef {
     return this.create({ kind: 'element', el: trigger.nativeElement }, panel.nativeElement, options);
