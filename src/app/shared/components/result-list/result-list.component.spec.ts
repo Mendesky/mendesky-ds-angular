@@ -643,6 +643,209 @@ describe('ResultListComponent 樣式', () => {
   });
 });
 
+describe('ResultListComponent 群組標題外觀（groupAppearance）', () => {
+  let fixture: ComponentFixture<ResultListComponent>;
+  let component: ResultListComponent;
+  let host: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [ResultListComponent] }).compileComponents();
+    fixture = TestBed.createComponent(ResultListComponent);
+    component = fixture.componentInstance;
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = '360px';
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('ariaLabel', '搜尋結果');
+    fixture.componentRef.setInput('listId', 'rl-ga');
+    fixture.componentRef.setInput('groups', TWO_GROUPS);
+  });
+  afterEach(() => { fixture.destroy(); host.remove(); });
+
+  const set = (name: string, value: unknown) => { fixture.componentRef.setInput(name, value); fixture.detectChanges(); };
+  const labels = () => Array.from(host.querySelectorAll<HTMLElement>('.rl__group-label'));
+  const groups = () => Array.from(host.querySelectorAll<HTMLElement>('[role="group"]'));
+  const options = () => Array.from(host.querySelectorAll<HTMLElement>('[role="option"]'));
+  // 清單裡直接排的區塊：有標題的群組是一個外框，沒標題的群組是一列一列直接排
+  const blocks = () => Array.from(host.querySelector('.rl__list')!.children) as HTMLElement[];
+  /** 第 i 個區塊的下緣到第 i+1 個區塊的上緣，畫面上實際空多少 px */
+  const space = (i: number) => {
+    const b = blocks();
+    return Math.round(b[i + 1].getBoundingClientRect().top - b[i].getBoundingClientRect().bottom);
+  };
+  const TITLED_THEN_UNTITLED: ResultListGroup[] = [
+    { id: 'g1', label: '第一組', items: [item('a'), item('b')] },
+    { id: 'g2', items: [item('c'), item('d')] },
+  ];
+  const UNTITLED_THEN_TITLED: ResultListGroup[] = [
+    { id: 'g1', items: [item('a'), item('b')] },
+    { id: 'g2', label: '第二組', items: [item('c'), item('d')] },
+  ];
+
+  it('不設時是 default：12px、字重 500、--text/body 色，沒有分隔線；第二組上面留 8px', () => {
+    fixture.detectChanges();
+    expect(component.groupAppearance).toBe('default');
+    expect(host.classList).not.toContain('rl--heading');
+    const st = getComputedStyle(labels()[0]);
+    expect(st.fontSize).toBe('12px');
+    expect(st.fontWeight).toBe('500');
+    expect(st.color).toBe('rgb(104, 104, 104)');
+    expect(st.borderBottomStyle).toBe('none');
+    expect(getComputedStyle(groups()[1]).marginTop).toBe('8px');
+  });
+
+  it('heading：14px 粗體、--text/title 色，標題下 1px --border/primary-dark 分隔線；第二組上面留 16px', () => {
+    set('groupAppearance', 'heading');
+    expect(host.classList).toContain('rl--heading');
+    const st = getComputedStyle(labels()[0]);
+    expect(st.fontSize).toBe('14px');
+    expect(st.fontWeight).toBe('700');
+    // #1c1c2e 對白底 16.73:1
+    expect(st.color).toBe('rgb(28, 28, 46)');
+    expect(st.borderBottomStyle).toBe('solid');
+    expect(st.borderBottomWidth).toBe('1px');
+    expect(st.borderBottomColor).toBe('rgb(211, 211, 211)');
+    // 不加底色：淺灰底跟選中的列同色
+    expect(st.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(groups()[1]).marginTop).toBe('16px');
+  });
+
+  it('heading：列的樣式不變（字級、字重、字色、底色、選中外框、留白、高度都跟 default 一樣）', () => {
+    fixture.detectChanges();
+    component.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    fixture.detectChanges();
+    const rowStyle = (o: HTMLElement) => {
+      const c = getComputedStyle(o);
+      return [c.fontSize, c.fontWeight, c.color, c.backgroundColor, c.outlineStyle, c.outlineColor, c.outlineWidth,
+        c.paddingTop, c.paddingLeft, c.minHeight, c.borderRadius, Math.round(o.getBoundingClientRect().height)].join('|');
+    };
+    const before = options().map(rowStyle);
+    set('groupAppearance', 'heading');
+    const after = options().map(rowStyle);
+    expect(after).toEqual(before);
+  });
+
+  it('heading：報讀結構與鍵盤一樣（group 用標題命名、↓ 跨組、wrap 繞回）', () => {
+    set('groupAppearance', 'heading');
+    set('wrap', true);
+    expect(groups().length).toBe(2);
+    const label = document.getElementById(groups()[1].getAttribute('aria-labelledby')!)!;
+    expect(label.textContent!.trim()).toBe('第二組');
+    expect(label.getAttribute('role')).toBe('presentation');
+    const press = () => { component.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true })); fixture.detectChanges(); };
+    press(); press(); press();
+    expect(options()[2].getAttribute('aria-selected')).toBe('true');
+    press(); press();
+    expect(options()[0].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('heading：只有沒標題的群組時，畫面跟 default 一模一樣（列的位置、間距都不變）', () => {
+    set('groups', FLAT);
+    const layout = () => options().map(o => {
+      const r = o.getBoundingClientRect();
+      return [Math.round(r.top), Math.round(r.height), getComputedStyle(o).marginTop].join('|');
+    });
+    const before = layout();
+    set('groupAppearance', 'heading');
+    expect(host.classList).toContain('rl--heading');
+    expect(labels().length).toBe(0);
+    expect(layout()).toEqual(before);
+  });
+
+  it('組與組實際的距離：default 10px、heading 18px（加的距離再加上列與列之間的 2px）', () => {
+    set('groups', TWO_GROUPS);
+    expect(space(0)).withContext('default 有標題接有標題').toBe(10);
+    set('groupAppearance', 'heading');
+    expect(space(0)).withContext('heading 有標題接有標題').toBe(18);
+  });
+
+  it('有標題的組後面接沒標題的組：一樣隔開（default 10px、heading 18px）', () => {
+    set('groups', TITLED_THEN_UNTITLED);
+    expect(blocks().map(b => b.getAttribute('role'))).toEqual(['group', 'option', 'option']);
+    expect(space(0)).withContext('default').toBe(10);
+    // 只有接在群組後面的第一列加距離，同一組裡的列還是隔 2px
+    expect(space(1)).withContext('default 同組的列').toBe(2);
+    set('groupAppearance', 'heading');
+    expect(space(0)).withContext('heading').toBe(18);
+    expect(space(1)).withContext('heading 同組的列').toBe(2);
+  });
+
+  it('沒標題的組後面接有標題的組：一樣隔開（default 10px、heading 18px）', () => {
+    set('groups', UNTITLED_THEN_TITLED);
+    expect(blocks().map(b => b.getAttribute('role'))).toEqual(['option', 'option', 'group']);
+    expect(space(0)).withContext('default 同組的列').toBe(2);
+    expect(space(1)).withContext('default').toBe(10);
+    set('groupAppearance', 'heading');
+    expect(space(0)).withContext('heading 同組的列').toBe(2);
+    expect(space(1)).withContext('heading').toBe(18);
+  });
+
+  it('兩個沒標題的組相鄰：中間不留距離（看起來像同一組，規格照這樣寫）', () => {
+    set('groups', [{ id: 'g1', items: [item('a'), item('b')] }, { id: 'g2', items: [item('c')] }]);
+    for (const appearance of ['default', 'heading']) {
+      set('groupAppearance', appearance);
+      expect(blocks().map(b => b.getAttribute('role'))).toEqual(['option', 'option', 'option']);
+      expect(space(1)).withContext(appearance).toBe(2);
+    }
+  });
+
+  it('第一組上面不加距離（有標題、沒標題、只有一組都一樣）', () => {
+    const list = () => host.querySelector<HTMLElement>('.rl__list')!;
+    const firstGap = () => {
+      const pad = parseFloat(getComputedStyle(list()).paddingTop);
+      return Math.round(blocks()[0].getBoundingClientRect().top - list().getBoundingClientRect().top - pad);
+    };
+    const cases: [string, ResultListGroup[]][] = [
+      ['兩組都有標題', TWO_GROUPS],
+      ['第一組沒標題', UNTITLED_THEN_TITLED],
+      ['只有一組有標題', [{ id: 'g', label: '唯一一組', items: [item('a')] }]],
+      ['只有一組沒標題', FLAT],
+    ];
+    for (const appearance of ['default', 'heading']) {
+      set('groupAppearance', appearance);
+      for (const [name, groupsValue] of cases) {
+        set('groups', groupsValue);
+        expect(getComputedStyle(blocks()[0]).marginTop).withContext(`${appearance}：${name}`).toBe('0px');
+        expect(firstGap()).withContext(`${appearance}：${name}`).toBe(0);
+      }
+    }
+  });
+
+  it('heading：很長的組標題換行成多行，不截斷、不超出寬度', () => {
+    set('groupAppearance', 'heading');
+    set('groups', [{ id: 'g', label: '短', items: [item('a')] }]);
+    const oneLine = labels()[0].getBoundingClientRect().height;
+    set('groups', [{ id: 'g', label: '很長的組標題'.repeat(7), items: [item('a')] }]);
+    const el = labels()[0];
+    const st = getComputedStyle(el);
+    const lineHeight = parseFloat(st.lineHeight);
+    const text = el.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+    // 至少兩行：比一行的標題多出至少一個行高
+    expect(Math.round(text / lineHeight)).toBeGreaterThanOrEqual(2);
+    expect(el.getBoundingClientRect().height - oneLine).toBeGreaterThanOrEqual(lineHeight - 1);
+    // 沒被裁掉：內容高度沒超出框，寬度也沒超出
+    expect(el.scrollHeight).toBeLessThanOrEqual(el.clientHeight);
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+  });
+
+  it('不能斷行的長字串（英文、代碼）也換行，不超出寬度（兩種外觀）', () => {
+    set('groups', [{ id: 'g', label: 'quarterly_report_attachment_final_version_2026_reviewed.xlsx', items: [item('a')] }]);
+    for (const appearance of ['default', 'heading']) {
+      set('groupAppearance', appearance);
+      const el = labels()[0];
+      expect(el.scrollWidth).withContext(appearance).toBeLessThanOrEqual(el.clientWidth);
+      expect(host.querySelector<HTMLElement>('.rl__list')!.scrollWidth).withContext(appearance).toBeLessThanOrEqual(360);
+    }
+  });
+
+  it('從 heading 改回 default：樣式跟著回去', () => {
+    set('groupAppearance', 'heading');
+    set('groupAppearance', 'default');
+    expect(host.classList).not.toContain('rl--heading');
+    expect(getComputedStyle(labels()[0]).fontSize).toBe('12px');
+  });
+});
+
 describe('ResultListComponent 每次畫面更新都收到新陣列', () => {
   it('內容一樣就不排通知：畫面更新會停下來，不會一直重跑', async () => {
     await TestBed.configureTestingModule({ imports: [FreshArrayHostComponent] }).compileComponents();

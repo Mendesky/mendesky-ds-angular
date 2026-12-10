@@ -16,6 +16,12 @@ const meta: Meta<ResultListComponent> = {
     },
     autoActivateFirst: { control: 'boolean', description: '有結果就先選中第一列', table: { defaultValue: { summary: 'false' } } },
     wrap: { control: 'boolean', description: '上下鍵到頭尾時繞回另一端', table: { defaultValue: { summary: 'false' } } },
+    groupAppearance: {
+      control: 'radio',
+      options: ['default', 'heading'],
+      description: '群組標題的外觀：default 小標題；heading 粗體深色字加分隔線',
+      table: { defaultValue: { summary: "'default'" } },
+    },
     loadingText: { control: 'text', description: '載入中的字', table: { defaultValue: { summary: "'搜尋中'" } } },
     emptyText: { control: 'text', description: '沒有結果的字', table: { defaultValue: { summary: "'找不到結果'" } } },
     errorTitle: { control: 'text', description: '載入失敗的標題', table: { defaultValue: { summary: "'載入失敗'" } } },
@@ -86,6 +92,45 @@ export const Groups: Story = {
           listboxId="rl-groups" [listboxExpanded]="true" [activeDescendant]="activeOption"></app-search-field>
         <app-result-list #list listId="rl-groups" ariaLabel="搜尋結果" [groups]="groups"
           (activeOptionIdChange)="activeOption = $event"></app-result-list>
+      </div>
+    `,
+  }),
+};
+
+// ── 加強的群組標題：組多、每組列也多，整份攤開 ─────────────
+const MANY_GROUPS: ResultListGroup[] = [
+  { id: 'docs', label: '文件', items: [
+    { id: 'd1', label: '文件 A', description: '共 3 頁' },
+    { id: 'd2', label: '文件 B', description: '共 12 頁' },
+    { id: 'd3', label: '文件 C', description: '共 5 頁' },
+    { id: 'd4', label: '文件 D', description: '共 8 頁' },
+  ] },
+  { id: 'sheets', label: '試算表', items: [
+    { id: 's1', label: '試算表 A', description: '2 個工作表' },
+    { id: 's2', label: '試算表 B', description: '5 個工作表' },
+    { id: 's3', label: '試算表 C', description: '1 個工作表' },
+  ] },
+  { id: 'images', label: '圖片', items: [
+    { id: 'i1', label: '圖片 A', description: 'PNG' },
+    { id: 'i2', label: '圖片 B', description: 'JPG' },
+    { id: 'i3', label: '圖片 C', description: 'PNG' },
+    { id: 'i4', label: '圖片 D', description: 'SVG' },
+  ] },
+];
+
+export const HeadingGroups: Story = {
+  name: '加強的群組標題',
+  render: () => ({
+    props: { groups: MANY_GROUPS, activeOption: null as string | null },
+    moduleMetadata: { imports: [SearchFieldComponent] },
+    template: `
+      <div style="${BOX}" ${wire}>
+        <app-search-field appearance="embedded" ariaLabel="搜尋檔案" placeholder="上下鍵會跨群組移動，到底繞回第一列"
+          listboxId="rl-heading" [listboxExpanded]="true" [activeDescendant]="activeOption"></app-search-field>
+        <div style="max-height:360px;overflow-y:auto">
+          <app-result-list #list listId="rl-heading" ariaLabel="檔案" groupAppearance="heading" [wrap]="true"
+            [groups]="groups" (activeOptionIdChange)="activeOption = $event"></app-result-list>
+        </div>
       </div>
     `,
   }),

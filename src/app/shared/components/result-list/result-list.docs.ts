@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const resultListDoc: ComponentApi = {
   id: 'result-list',
   selector: 'app-result-list',
-  summary: 'ariaLabel（必填） · groups: ResultListGroup[] · state: ready|loading|empty|error · listId · [(activeId)] · [autoActivateFirst] [wrap] · itemTemplate · loadingText emptyText errorTitle errorDescription retryText [showRetry] announcement · (itemSelect) (activeOptionIdChange) (retry) · handleKeydown() resetActive()',
+  summary: 'ariaLabel（必填） · groups: ResultListGroup[] · state: ready|loading|empty|error · listId · [(activeId)] · [autoActivateFirst] [wrap] · itemTemplate · loadingText emptyText errorTitle errorDescription retryText [showRetry] announcement · groupAppearance: default|heading · (itemSelect) (activeOptionIdChange) (retry) · handleKeydown() resetActive()',
   props: [
     {
       name: 'ariaLabel',
@@ -95,6 +95,12 @@ export const resultListDoc: ComponentApi = {
       desc: 'ready 時報讀軟體念的字。不設念「找到 N 筆」（N 是畫出來的列數）；你只列出一部分時自己寫，例如「找到 54 筆，先列出前 20 筆」；設空字串就不念。',
     },
     {
+      name: 'groupAppearance',
+      type: "'default' | 'heading'",
+      default: "'default'",
+      desc: '群組標題的外觀。default 是 12px 灰字的小標題；heading 是 14px 粗體深色字，標題下一條分隔線，組與組之間隔 18px（default 是 10px；都含列與列原本的 2px）。組多、每組列也多，使用者要先看組再找列時用 heading；只改有標題的群組，列、鍵盤、報讀都一樣。',
+    },
+    {
       name: '(activeIdChange)',
       type: 'EventEmitter<string | null>',
       desc: '選中的項目 id 改變。',
@@ -151,6 +157,17 @@ onKeydown(event: KeyboardEvent): void {
   [groups]="[
     { id: 'recent', label: '最近開啟', items: recentItems },
     { id: 'all', label: '全部', items: allItems },
+  ]"
+  (itemSelect)="open($event)">
+</app-result-list>`,
+    },
+    {
+      label: '加強的群組標題：依類別整份攤開的清單',
+      code: `<app-result-list ariaLabel="檔案" groupAppearance="heading" [wrap]="true"
+  [groups]="[
+    { id: 'docs', label: '文件', items: docItems },
+    { id: 'sheets', label: '試算表', items: sheetItems },
+    { id: 'images', label: '圖片', items: imageItems },
   ]"
   (itemSelect)="open($event)">
 </app-result-list>`,

@@ -70,13 +70,10 @@
   font-family: 'Noto Sans TC', sans-serif;
   font-size: 1em;
   font-weight: 400;
-  color: #939393;
-  text-align: center;
-}
-
-// 只有文字（illustration 設 false）：文字是這一塊唯一的內容，顏色要讓白底對比達到 4.5:1
-:host(.es-host--text) .es-message {
+  // 有插圖、只有文字兩種都用 --text/body：一般大小的字在白底要 4.5:1，
+  // 原本插圖版用的 #939393 只有 3.07:1
   color: var(--text\/body, #686868);
+  text-align: center;
 }
 
 // ── 錯誤版本：區塊內容讀取失敗 ─────────────────────────────────
