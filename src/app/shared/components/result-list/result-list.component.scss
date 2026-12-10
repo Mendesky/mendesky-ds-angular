@@ -23,14 +23,19 @@
   gap: 2px;
 }
 
-// 群組之間留一點距離；第一組上面不用
+// 群組之間留一點距離；第一組上面不用。沒標題的群組沒有外框，它的列直接排在清單裡，
+// 所以「有標題的組後面接沒標題的組」要加在後面那組的第一列上。
+// 實際的距離是這裡的值再加上清單裡列與列之間的 2px
 .rl__group + .rl__group,
-.rl__option + .rl__group {
+.rl__option + .rl__group,
+.rl__group + .rl__option {
   margin-top: var(--spacing\/xs, 8px);
 }
 
 .rl__group-label {
   padding: 4px 8px 2px;
+  // 英文檔名、代碼這類不能斷行的長字串也要換行，不然會撐出橫向捲動
+  overflow-wrap: anywhere;
   // 不用更淡的 --text/body-light：12px 的字在白底要 4.5:1，它只有 3.07:1
   color: var(--text\/body, #686868);
   font-size: 12px;
@@ -42,7 +47,8 @@
 // 不加底色：淺灰底跟滑過／選中的列同色，會被看成選中。分隔線只是裝飾，組的身分由標題文字表達
 :host(.rl--heading) {
   .rl__group + .rl__group,
-  .rl__option + .rl__group {
+  .rl__option + .rl__group,
+  .rl__group + .rl__option {
     margin-top: var(--spacing\/md, 16px);
   }
 

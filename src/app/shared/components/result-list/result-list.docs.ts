@@ -98,7 +98,7 @@ export const resultListDoc: ComponentApi = {
       name: 'groupAppearance',
       type: "'default' | 'heading'",
       default: "'default'",
-      desc: '群組標題的外觀。default 是 12px 灰字的小標題；heading 是 14px 粗體深色字，標題下一條分隔線，組與組之間留 16px。組多、每組列也多，使用者要先看組再找列時用 heading；只改有標題的群組，列、鍵盤、報讀都一樣。',
+      desc: '群組標題的外觀。default 是 12px 灰字的小標題；heading 是 14px 粗體深色字，標題下一條分隔線，組與組之間隔 18px（default 是 10px；都含列與列原本的 2px）。組多、每組列也多，使用者要先看組再找列時用 heading；只改有標題的群組，列、鍵盤、報讀都一樣。',
     },
     {
       name: '(activeIdChange)',
