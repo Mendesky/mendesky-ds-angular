@@ -336,3 +336,59 @@ describe('EmptyStateComponent', () => {
     });
   });
 });
+
+/**
+ * 減少動態：放大鏡不再一直擺動，停回原本畫的姿勢（不旋轉）。
+ * 做法跟上傳區插圖一樣（upload-dropzone 的 .upload-illust-doc）：animation: none。
+ * Karma 開不了「減少動態」，所以從樣式表找出 @media (prefers-reduced-motion: reduce) 裡、
+ * 真的套得到這個元素的規則來驗；平常的情況直接讀算出來的樣式。
+ */
+function reducedMotionRulesFor(el: Element): CSSStyleRule[] {
+  const hits: CSSStyleRule[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try { rules = sheet.cssRules; } catch { continue; }
+    for (const rule of Array.from(rules)) {
+      if (!(rule instanceof CSSMediaRule) || !/prefers-reduced-motion:\s*reduce/.test(rule.conditionText)) continue;
+      for (const inner of Array.from(rule.cssRules)) {
+        if (inner instanceof CSSStyleRule && el.matches(inner.selectorText)) hits.push(inner);
+      }
+    }
+  }
+  return hits;
+}
+
+describe('EmptyStateComponent 減少動態', () => {
+  let fixture: ComponentFixture<EmptyStateComponent>;
+  const lens = () => fixture.nativeElement.querySelector('.es-search-group') as HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [EmptyStateComponent] }).compileComponents();
+    fixture = TestBed.createComponent(EmptyStateComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  });
+  afterEach(() => { fixture.nativeElement.remove(); fixture.destroy(); });
+
+  it('平常：放大鏡一直左右擺動', () => {
+    const st = getComputedStyle(lens());
+    expect(st.animationName).toContain('es-scan');
+    expect(st.animationIterationCount).toBe('infinite');
+  });
+
+  it('減少動態：有一條套得到放大鏡的規則把動畫拿掉', () => {
+    const rules = reducedMotionRulesFor(lens());
+    expect(rules.length).withContext('找不到套得到 .es-search-group 的減少動態規則').toBeGreaterThan(0);
+    expect(rules.some(r => r.style.animationName === 'none' || r.style.animation === 'none')).toBeTrue();
+  });
+
+  it('減少動態：動畫拿掉後停在原本畫的姿勢（不旋轉）', () => {
+    const el = lens();
+    for (const r of reducedMotionRulesFor(el)) {
+      for (const prop of Array.from(r.style)) el.style.setProperty(prop, r.style.getPropertyValue(prop));
+    }
+    const st = getComputedStyle(el);
+    expect(st.animationName).toBe('none');
+    expect(st.transform).toBe('none');
+  });
+});

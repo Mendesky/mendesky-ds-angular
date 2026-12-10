@@ -64,6 +64,11 @@
   50%       { transform: rotate( 7deg); }
 }
 
+// 減少動態：不擺動，停回原本畫的姿勢（不旋轉）。做法跟上傳區插圖一樣
+@media (prefers-reduced-motion: reduce) {
+  .es-search-group { animation: none; }
+}
+
 // ── 說明文字 ───────────────────────────────────────────────────
 .es-message {
   margin: 0;

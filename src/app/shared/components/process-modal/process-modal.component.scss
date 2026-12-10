@@ -108,3 +108,8 @@
   0%   { transform: translateY(0) rotate(0deg); opacity: 0.9; }
   100% { transform: translateY(6px) rotate(20deg); opacity: 0.6; }
 }
+
+/* 減少動態：彩帶不晃，停回原本畫的樣子（各自的角度）。做法跟上傳區插圖一樣 */
+@media (prefers-reduced-motion: reduce) {
+  .confetti { animation: none; }
+}

@@ -97,3 +97,68 @@ describe('ProcessModalComponent — 轉圈顏色與一直存在的 status', () =
     expect(status()!.textContent?.trim()).toBe('');
   });
 });
+
+/**
+ * 減少動態：恭喜版的彩帶不再一直晃，停回原本畫的樣子（各自的角度）。
+ * 做法跟上傳區插圖一樣：animation: none。Karma 開不了「減少動態」，從樣式表找套得到每片彩帶的規則來驗。
+ */
+function reducedMotionRulesFor(el: Element): CSSStyleRule[] {
+  const hits: CSSStyleRule[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try { rules = sheet.cssRules; } catch { continue; }
+    for (const rule of Array.from(rules)) {
+      if (!(rule instanceof CSSMediaRule) || !/prefers-reduced-motion:\s*reduce/.test(rule.conditionText)) continue;
+      for (const inner of Array.from(rule.cssRules)) {
+        if (inner instanceof CSSStyleRule && el.matches(inner.selectorText)) hits.push(inner);
+      }
+    }
+  }
+  return hits;
+}
+
+describe('ProcessModalComponent — 恭喜版彩帶的減少動態', () => {
+  let fixture: ComponentFixture<ProcessModalComponent>;
+  const confetti = () => Array.from(fixture.nativeElement.querySelectorAll('.confetti')) as HTMLElement[];
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(ProcessModalComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.componentRef.setInput('type', 'congratulation');
+    fixture.componentRef.setInput('message', '完成');
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+  });
+  afterEach(() => { fixture.nativeElement.remove(); fixture.destroy(); });
+
+  it('平常：8 片彩帶都一直晃', () => {
+    expect(confetti().length).toBe(8);
+    for (const c of confetti()) {
+      const st = getComputedStyle(c);
+      expect(st.animationName).toContain('confetti-fall');
+      expect(st.animationIterationCount).toBe('infinite');
+    }
+  });
+
+  it('減少動態：每一片彩帶都有一條套得到的規則把動畫拿掉', () => {
+    expect(confetti().length).toBe(8);
+    confetti().forEach((c, i) => {
+      const rules = reducedMotionRulesFor(c);
+      expect(rules.some(r => r.style.animationName === 'none' || r.style.animation === 'none'))
+        .withContext(`第 ${i + 1} 片`).toBeTrue();
+    });
+  });
+
+  it('減少動態：動畫拿掉後每片停在原本畫的角度，不透明度也是原本的 0.9', () => {
+    const before = confetti().map(c => { c.style.animation = 'none'; const st = getComputedStyle(c); const v = [st.transform, st.opacity]; c.style.animation = ''; return v.join('|'); });
+    confetti().forEach((c, i) => {
+      for (const r of reducedMotionRulesFor(c)) {
+        for (const prop of Array.from(r.style)) c.style.setProperty(prop, r.style.getPropertyValue(prop));
+      }
+      const st = getComputedStyle(c);
+      expect(st.animationName).withContext(`第 ${i + 1} 片`).toBe('none');
+      expect([st.transform, st.opacity].join('|')).withContext(`第 ${i + 1} 片`).toBe(before[i]);
+      expect(st.opacity).toBe('0.9');
+    });
+  });
+});
