@@ -643,6 +643,105 @@ describe('ResultListComponent 樣式', () => {
   });
 });
 
+describe('ResultListComponent 群組標題外觀（groupAppearance）', () => {
+  let fixture: ComponentFixture<ResultListComponent>;
+  let component: ResultListComponent;
+  let host: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [ResultListComponent] }).compileComponents();
+    fixture = TestBed.createComponent(ResultListComponent);
+    component = fixture.componentInstance;
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = '360px';
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('ariaLabel', '搜尋結果');
+    fixture.componentRef.setInput('listId', 'rl-ga');
+    fixture.componentRef.setInput('groups', TWO_GROUPS);
+  });
+  afterEach(() => { fixture.destroy(); host.remove(); });
+
+  const set = (name: string, value: unknown) => { fixture.componentRef.setInput(name, value); fixture.detectChanges(); };
+  const labels = () => Array.from(host.querySelectorAll<HTMLElement>('.rl__group-label'));
+  const groups = () => Array.from(host.querySelectorAll<HTMLElement>('[role="group"]'));
+  const options = () => Array.from(host.querySelectorAll<HTMLElement>('[role="option"]'));
+
+  it('不設時是 default：12px、字重 500、--text/body 色，沒有分隔線；第二組上面留 8px', () => {
+    fixture.detectChanges();
+    expect(component.groupAppearance).toBe('default');
+    expect(host.classList).not.toContain('rl--heading');
+    const st = getComputedStyle(labels()[0]);
+    expect(st.fontSize).toBe('12px');
+    expect(st.fontWeight).toBe('500');
+    expect(st.color).toBe('rgb(104, 104, 104)');
+    expect(st.borderBottomStyle).toBe('none');
+    expect(getComputedStyle(groups()[1]).marginTop).toBe('8px');
+  });
+
+  it('heading：14px 粗體、--text/title 色，標題下 1px --border/primary-dark 分隔線；第二組上面留 16px', () => {
+    set('groupAppearance', 'heading');
+    expect(host.classList).toContain('rl--heading');
+    const st = getComputedStyle(labels()[0]);
+    expect(st.fontSize).toBe('14px');
+    expect(st.fontWeight).toBe('700');
+    // #1c1c2e 對白底 16.73:1
+    expect(st.color).toBe('rgb(28, 28, 46)');
+    expect(st.borderBottomStyle).toBe('solid');
+    expect(st.borderBottomWidth).toBe('1px');
+    expect(st.borderBottomColor).toBe('rgb(211, 211, 211)');
+    // 不加底色：淺灰底跟選中的列同色
+    expect(st.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(groups()[1]).marginTop).toBe('16px');
+  });
+
+  it('heading：列的樣式不變（字級、字色、選中外框都跟 default 一樣）', () => {
+    fixture.detectChanges();
+    component.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    fixture.detectChanges();
+    const before = options().map(o => { const c = getComputedStyle(o); return [c.fontSize, c.color, c.outlineStyle].join('|'); });
+    set('groupAppearance', 'heading');
+    const after = options().map(o => { const c = getComputedStyle(o); return [c.fontSize, c.color, c.outlineStyle].join('|'); });
+    expect(after).toEqual(before);
+  });
+
+  it('heading：報讀結構與鍵盤一樣（group 用標題命名、↓ 跨組、wrap 繞回）', () => {
+    set('groupAppearance', 'heading');
+    set('wrap', true);
+    expect(groups().length).toBe(2);
+    const label = document.getElementById(groups()[1].getAttribute('aria-labelledby')!)!;
+    expect(label.textContent!.trim()).toBe('第二組');
+    expect(label.getAttribute('role')).toBe('presentation');
+    const press = () => { component.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true })); fixture.detectChanges(); };
+    press(); press(); press();
+    expect(options()[2].getAttribute('aria-selected')).toBe('true');
+    press(); press();
+    expect(options()[0].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('heading：沒有標題的群組不受影響（沒有標題這一塊）', () => {
+    set('groupAppearance', 'heading');
+    set('groups', FLAT);
+    expect(labels().length).toBe(0);
+    expect(options().length).toBe(3);
+  });
+
+  it('heading：很長的組標題換行，不截斷、不超出寬度', () => {
+    set('groupAppearance', 'heading');
+    set('groups', [{ id: 'g', label: '很長的組標題'.repeat(7), items: [item('a')] }]);
+    const el = labels()[0];
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    expect(el.getBoundingClientRect().height).toBeGreaterThan(30);
+  });
+
+  it('從 heading 改回 default：樣式跟著回去', () => {
+    set('groupAppearance', 'heading');
+    set('groupAppearance', 'default');
+    expect(host.classList).not.toContain('rl--heading');
+    expect(getComputedStyle(labels()[0]).fontSize).toBe('12px');
+  });
+});
+
 describe('ResultListComponent 每次畫面更新都收到新陣列', () => {
   it('內容一樣就不排通知：畫面更新會停下來，不會一直重跑', async () => {
     await TestBed.configureTestingModule({ imports: [FreshArrayHostComponent] }).compileComponents();

@@ -65,11 +65,11 @@ describe('EmptyStateComponent', () => {
       expect(fixture.nativeElement.classList).toContain('es-host--text');
     });
 
-    it('預設（不帶 illustration）→ 有插圖，文字顏色不變（#939393）', () => {
+    it('預設（不帶 illustration）→ 有插圖，文字用 --text/body（#686868，白底 5.57:1；原本 #939393 只有 3.07:1）', () => {
       fixture.componentRef.setInput('message', '目前無資料');
       fixture.detectChanges();
       expect(fixture.debugElement.query(By.css('.es-scene'))).toBeTruthy();
-      expect(color(fixture.debugElement.query(By.css('.es-message')).nativeElement)).toBe('rgb(147, 147, 147)');
+      expect(color(fixture.debugElement.query(By.css('.es-message')).nativeElement)).toBe('rgb(104, 104, 104)');
       expect(fixture.nativeElement.classList).not.toContain('es-host--text');
     });
 

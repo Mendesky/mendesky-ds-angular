@@ -38,6 +38,24 @@
   line-height: 1.5;
 }
 
+// 加強的群組標題（groupAppearance="heading"）：組多、列多時讓組的邊界一眼看得出來。
+// 不加底色：淺灰底跟滑過／選中的列同色，會被看成選中。分隔線只是裝飾，組的身分由標題文字表達
+:host(.rl--heading) {
+  .rl__group + .rl__group,
+  .rl__option + .rl__group {
+    margin-top: var(--spacing\/md, 16px);
+  }
+
+  .rl__group-label {
+    padding: var(--spacing\/xs, 8px) var(--spacing\/sm, 12px);
+    margin-bottom: var(--spacing\/xxs, 4px);
+    border-bottom: 1px solid var(--border\/primary-dark, #d3d3d3);
+    color: var(--text\/title, #1c1c2e);
+    font-size: 14px;
+    font-weight: 700;
+  }
+}
+
 .rl__option {
   display: flex;
   align-items: center;

@@ -15,13 +15,13 @@ export const emptyStateDoc: ComponentApi = {
       name: 'message',
       type: 'string',
       default: "'目前無資料'",
-      desc: '插圖下方文字；空字串時不顯示。只有 empty 版本顯示',
+      desc: '插圖下方文字，顏色 --text/body（白底 5.57:1），有插圖、只有文字都一樣；空字串時不顯示。只有 empty 版本顯示',
     },
     {
       name: 'illustration',
       type: 'boolean',
       default: 'true',
-      desc: 'empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message，文字改用 --text/body 讓白底對比達到 4.5:1。error 版本不受影響。靜態寫 illustration="false" 也算 false',
+      desc: 'empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message。error 版本不受影響。靜態寫 illustration="false" 也算 false',
     },
     {
       name: 'title',

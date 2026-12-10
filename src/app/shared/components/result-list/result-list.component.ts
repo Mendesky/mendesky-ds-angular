@@ -25,6 +25,12 @@ export interface ResultListGroup<T = unknown> {
 /** ready：照 groups 畫；loading：轉圈；empty：沒有結果；error：載入失敗 */
 export type ResultListState = 'ready' | 'loading' | 'empty' | 'error';
 
+/**
+ * 群組標題的外觀。default：12px 灰字的小標題；heading：14px 粗體深色字，標題下一條分隔線，組與組之間留大一點的距離。
+ * 只改有標題的群組；列的樣式、鍵盤、報讀都一樣
+ */
+export type ResultListGroupAppearance = 'default' | 'heading';
+
 /** 列範本拿到的東西：$implicit 是那一列，active 是它現在是不是選中 */
 export interface ResultListItemContext<T = unknown> {
   $implicit: ResultListItem<T>;
@@ -64,6 +70,7 @@ let nextListId = 0;
   templateUrl: './result-list.component.html',
   styleUrls: ['./result-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.rl--heading]': "groupAppearance === 'heading'" },
 })
 export class ResultListComponent implements OnChanges, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -116,6 +123,12 @@ export class ResultListComponent implements OnChanges, OnDestroy {
 
   /** ready 時報讀軟體念的字。不設（null）念「找到 N 筆」；設空字串就不念 */
   @Input() announcement: string | null = null;
+
+  /**
+   * 群組標題的外觀。預設 default（12px 灰字小標題）。組數多、每組列數也多，
+   * 使用者要先看組再找列時（例如依類別整份攤開的清單）用 heading：14px 粗體深色字，標題下一條分隔線
+   */
+  @Input() groupAppearance: ResultListGroupAppearance = 'default';
 
   /** 選中的項目 id 改變 */
   @Output() activeIdChange = new EventEmitter<string | null>();
