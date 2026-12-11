@@ -62,7 +62,7 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
    */
   @Input() shortcut = '';
 
-  /** true 時用 aria-disabled 取代原生 disabled，讓 click 事件仍可穿透。*/
+  /** true 時用 aria-disabled 取代原生 disabled，讓 click 事件仍可穿透。處理中（loading）時例外：還是原生停用，disabledClick 不觸發。*/
   @Input() clickableWhenDisabled = false;
   /** disabled 狀態點擊時顯示在按鈕正上方的 tooltip。單條傳 string，多條傳 string[]。*/
   @Input() disabledMessage: string | string[] = [];
@@ -79,7 +79,7 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
   @Input() ariaExpanded: boolean | null = null;
 
   @Output() btnClick = new EventEmitter<void>();
-  /** clickableWhenDisabled=true 且 disabled=true 時，點擊觸發。*/
+  /** clickableWhenDisabled=true 且 disabled=true 時，點擊觸發。處理中（loading）時不觸發：那時按鈕是原生停用。*/
   @Output() disabledClick = new EventEmitter<void>();
 
   @ViewChild('btn', { static: true }) private btnRef!: ElementRef<HTMLButtonElement>;
@@ -173,6 +173,7 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
    * 處理中焦點留在按鈕上，Enter、Space 會打在按鈕上（原生停用時焦點已經掉走，打不到）：
    * - 處理中：不讓按鍵觸發點擊，也不往外層傳（外層寫了「按 Enter 送出」的話會再送一次）。
    * - 處理中按下、處理結束時還按著：Enter 連發、Space 放開都不觸發點擊，放開後才恢復。
+   * app-icon-btn 的 onKeydown／onKeyup／onBlur 是同一套做法，改一處要一起改另一處。
    */
   onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' && event.key !== ' ') return;

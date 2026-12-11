@@ -121,6 +121,11 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
     };
     for (const name of APPEARANCES) {
       const sel = `app-button[data-case="${name}"] button.btn`;
+      // 範例裡找不到這一種：每一格記一條失敗後換下一種。不要往下用 locator 操作，它會等 30 秒逾時丟例外，腳本中途結束、失敗清單印不出來
+      if (!(await page.$(sel))) {
+        for (const label of Object.values(STATES)) { cells++; failures.push(`${name}・${label}：找不到按鈕`); }
+        continue;
+      }
       const btn = page.locator(sel);
       const got = {};
       got.normal = await read(page, sel);
@@ -173,9 +178,12 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
     {
       const g = await read(page, 'app-button[data-case="filled-primary-disabled"] button.btn');
       cells++;
-      if (!g.disabled) failures.push('處理中＋停用：內層 button 應該是原生 disabled');
-      if (g.ariaBusy !== null) failures.push(`處理中＋停用：不該有 aria-busy（是 ${g.ariaBusy}）`);
-      if (own(g.bg) !== LOADING_LOOK.bg || own(g.color) !== LOADING_LOOK.color) failures.push(`處理中＋停用：${own(g.bg)}／${own(g.color)}，應該是 ${LOADING_LOOK.bg}／${LOADING_LOOK.color}`);
+      if (!g) failures.push('處理中＋停用：找不到按鈕');
+      else {
+        if (!g.disabled) failures.push('處理中＋停用：內層 button 應該是原生 disabled');
+        if (g.ariaBusy !== null) failures.push(`處理中＋停用：不該有 aria-busy（是 ${g.ariaBusy}）`);
+        if (own(g.bg) !== LOADING_LOOK.bg || own(g.color) !== LOADING_LOOK.color) failures.push(`處理中＋停用：${own(g.bg)}／${own(g.color)}，應該是 ${LOADING_LOOK.bg}／${LOADING_LOOK.color}`);
+      }
     }
     await page.close();
 
@@ -184,9 +192,17 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
     const fc = await open('button--loading-appearances', 'app-button[data-case="filled-primary-disabled"] button.btn', { forcedColors: 'active' });
     const ref = await read(fc, 'app-button[data-case="filled-primary-disabled"] button.btn');
     const plain = await fc.evaluate(() => { const b = document.createElement('button'); document.body.appendChild(b); const c = getComputedStyle(b).color; b.remove(); return c; });
-    if (ref.color === plain) failures.push(`強制色彩：原生停用的字 ${ref.color} 跟一般按鈕一樣，量不出停用色（標準失效）`);
-    for (const name of APPEARANCES) {
+    // 找不到當標準的原生停用按鈕：整段沒有東西可比，記一條失敗、格數照算，跳過量測（不要讀 null 讓腳本中途丟例外，後面的檢查都沒跑）
+    if (!ref) {
+      failures.push('強制色彩：找不到當標準的原生停用按鈕（filled-primary-disabled），強制色彩整段沒量');
+      cells += APPEARANCES.length * Object.keys(FC_STATES).length;
+    } else if (ref.color === plain) failures.push(`強制色彩：原生停用的字 ${ref.color} 跟一般按鈕一樣，量不出停用色（標準失效）`);
+    for (const name of ref ? APPEARANCES : []) {
       const sel = `app-button[data-case="${name}"] button.btn`;
+      if (!(await fc.$(sel))) {
+        for (const label of Object.values(FC_STATES)) { cells++; failures.push(`${name}・強制色彩・${label}：找不到按鈕`); }
+        continue;
+      }
       const btn = fc.locator(sel);
       const got = { normal: await read(fc, sel) };
       if (!(await hoverOn(btn))) failures.push(`${name}・強制色彩・滑過：:hover 沒有套上`);
@@ -199,6 +215,7 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
         const g = got[k];
         cells++;
         const where = `${name}・強制色彩・${label}`;
+        if (!g) { failures.push(`${where}：找不到按鈕`); continue; }
         for (const [part, a, b] of [['字', g.color, ref.color], ['處理中文字', g.text, ref.text], ['轉圈', g.spinnerColor, ref.spinnerColor], ['底色', g.bg, ref.bg]]) {
           if (a !== b) failures.push(`${where}：${part} ${a}，應該跟原生停用一樣是 ${b}`);
         }

@@ -36,7 +36,7 @@ export const iconBtnDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '載入中：轉圈取代圖示，點了不送出，click 也不會傳到外層。不加原生 disabled（焦點留在按鈕上），改輸出 aria-busy 與 aria-disabled；不淡化',
+      desc: '載入中：轉圈取代圖示，點了不送出，click 也不會傳到外層。Enter、Space 也不送出，keydown 不往外層傳；載入中按下、載入結束時還按著的 Enter 連發與 Space 放開也不送（焦點離開按鈕就重新計算）。不加原生 disabled（焦點留在按鈕上），改輸出 aria-busy 與 aria-disabled；不淡化。同時設了 disabled 時以 disabled 為準（原生停用，收不到按鍵）',
     },
     {
       name: 'loadingSize',
