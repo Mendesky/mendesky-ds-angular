@@ -62,12 +62,25 @@ export const Interactive: Story = {
           content="此操作將永久刪除此則備註，無法撤回，是否繼續？"
           propClass="Warning"
           confirmText="確認刪除"
+          [loading]="loading"
+          loadingLabel="處理中"
           (cancel)="open = false"
-          (confirm)="open = false">
+          (confirm)="onConfirm()">
         </app-dialog>
       </div>
     `,
-    props: { open: false },
+    props: {
+      open: false,
+      loading: false,
+      // 按確認後讀取 1.5 秒再關閉，示範讀取中的確認鈕與 loadingLabel
+      onConfirm(this: { open: boolean; loading: boolean }) {
+        this.loading = true;
+        setTimeout(() => {
+          this.loading = false;
+          this.open = false;
+        }, 1500);
+      },
+    },
     moduleMetadata: { imports: [DialogComponent, ButtonComponent] },
   }),
   parameters: {
@@ -81,8 +94,10 @@ export const Interactive: Story = {
   content="此操作將永久刪除此則備註，無法撤回，是否繼續？"
   propClass="Warning"
   confirmText="確認刪除"
+  [loading]="deleting"
+  loadingLabel="處理中"
   (cancel)="open = false"
-  (confirm)="open = false">
+  (confirm)="remove()">
 </app-dialog>`,
       },
     },
