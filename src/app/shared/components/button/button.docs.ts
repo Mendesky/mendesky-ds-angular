@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const buttonDoc: ComponentApi = {
   id: 'button',
   selector: 'app-button',
-  summary: 'variant: filled|tonal|outlined|ghost|elevated · color: primary|success|danger|neutral · size: XXS|XS|S|M|L · leftIcon/rightIcon · [disabled] [fullWidth] [loading] · [clickableWhenDisabled] [disabledMessage] · ariaLabel [ariaPressed] [ariaCurrent] · ariaHaspopup [ariaExpanded] · (btnClick) (disabledClick)',
+  summary: 'variant: filled|tonal|outlined|ghost|elevated · color: primary|success|danger|neutral · size: XXS|XS|S|M|L · leftIcon/rightIcon · [disabled] [fullWidth] [loading] loadingText loadingLabel · [clickableWhenDisabled] [disabledMessage] · ariaLabel [ariaPressed] [ariaCurrent] · ariaHaspopup [ariaExpanded] · (btnClick) (disabledClick)',
   props: [
     {
       name: 'variant',
@@ -55,13 +55,19 @@ export const buttonDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '載入中狀態；按鈕換成停用的灰底，app-spinner 取代 icon（XXS、XS、S 12px；M 16px；L 24px），點擊無效',
+      desc: '處理中狀態；按鈕換成灰底 #e7e7e7、#686868 字，app-spinner 取代 icon（XXS、XS、S 12px；M 16px；L 24px）。點擊、Enter、Space 都不送 btnClick，也不冒泡到寫在 app-button 上的 (click)；滑過、按下不換色。焦點留在按鈕上（不設原生 disabled，改用 aria-disabled="true"、aria-busy="true"），送出失敗後使用者還在原處。沒設 loadingText 時，原本的字（或投影內容）收成看不見、報讀照念，按鈕名稱不變。同時設了 disabled 時以 disabled 為準（原生停用）。要讓報讀軟體念出在等什麼，設 loadingLabel',
     },
     {
       name: 'loadingText',
       type: 'string',
       default: "''",
-      desc: 'loading=true 時顯示的替換文字（選填）',
+      desc: 'loading=true 時顯示的替換文字（選填）。它換掉按鈕上的字，等於換按鈕名稱，報讀軟體不會主動念；要念出來用 loadingLabel',
+    },
+    {
+      name: 'loadingLabel',
+      type: 'string',
+      default: "''",
+      desc: '處理中念給報讀軟體聽的話（例：「送出中」）。設了就在按鈕外面放一個一直存在、看不見的 role="status"，處理中填字、結束清空；同時設了 disabled 時不填。沒設就不放，處理中不會主動念任何話',
     },
     {
       name: 'description',

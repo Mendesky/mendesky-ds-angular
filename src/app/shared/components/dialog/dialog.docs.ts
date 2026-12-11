@@ -52,7 +52,7 @@ export const dialogDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '確認按鈕顯示 loading spinner（API 飛行中），同時 disabled；取消按鈕不受影響',
+      desc: '確認按鈕顯示 loading spinner（API 飛行中），不能按：點擊、Enter、Space 都不送 (confirm)。焦點在確認鈕上的話會留在原處（不是原生 disabled，改用 aria-disabled、aria-busy），名稱還是 confirmText；取消按鈕不受影響',
     },
     {
       name: '(cancel)',

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
-import { ButtonComponent, BtnLabelConfig, ICON_REGISTRY } from '../../../../index';
+import { ButtonComponent, BtnLabelConfig, ICON_REGISTRY, ModalShellComponent } from '../../../../index';
 
 const iconNames = ['', ...Object.keys(ICON_REGISTRY)];
 
@@ -320,4 +320,78 @@ export const FullWidth: Story = {
       template: `<div style="max-width:320px;">${(storyFn() as any).template}</div>`,
     }),
   ],
+};
+
+// ── 處理中（loading）─────────────────────────────────
+/** 13 種外觀 × 處理中。2026-12-11 起處理中不設原生 disabled，外觀由 .btn--loading 自己給；scripts/check-button-loading.mjs 量這裡 */
+const LOADING_APPEARANCES: Array<[string, string]> = [
+  ['filled', 'primary'], ['filled', 'success'], ['filled', 'danger'], ['filled', 'neutral'],
+  ['tonal', 'primary'], ['tonal', 'neutral'],
+  ['outlined', 'primary'], ['outlined', 'success'], ['outlined', 'neutral'],
+  ['ghost', 'primary'], ['ghost', 'neutral'], ['ghost', 'danger'],
+  ['elevated', 'primary'],
+];
+
+export const LoadingAppearances: Story = {
+  name: '處理中：各外觀',
+  render: () => ({
+    props: { rows: LOADING_APPEARANCES },
+    template: `
+      <div style="display:grid;grid-template-columns:repeat(2,max-content);gap:12px 24px;align-items:center;">
+        @for (r of rows; track $index) {
+          <app-button [attr.data-case]="r[0] + '-' + r[1]" [variant]="$any(r[0])" [color]="$any(r[1])" size="M"
+            text="送出" loadingText="處理中…" [loading]="true"></app-button>
+          <span style="font-size:11px;color:#686868;">{{ r[0] }} {{ r[1] }}</span>
+        }
+        <app-button data-case="filled-primary-disabled" variant="filled" color="primary" size="M"
+          text="送出" loadingText="處理中…" [loading]="true" [disabled]="true"></app-button>
+        <span style="font-size:11px;color:#686868;">filled primary：處理中＋停用</span>
+      </div>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
+};
+
+/**
+ * 按下送出後進入處理中，焦點留在按鈕上；處理中再按（滑鼠、Enter、Space）都不送出。
+ * 這個範例要手動結束處理中：按「結束處理中」。檢查腳本改用 release 事件結束（不移動焦點）。
+ */
+export const LoadingKeepsFocus: Story = {
+  name: '處理中：焦點留在按鈕上',
+  render: () => ({
+    props: {
+      loading: false, submits: 0, hostClicks: 0,
+      submit(this: { loading: boolean; submits: number }) { this.submits++; this.loading = true; },
+    },
+    template: `
+      <div data-demo (release)="loading = false" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
+        <input data-before aria-label="備註" placeholder="備註">
+        <app-button data-submit variant="filled" color="primary" size="M" text="完成" loadingText="處理中…"
+          loadingLabel="送出中" [loading]="loading" (btnClick)="submit()" (click)="hostClicks = hostClicks + 1"></app-button>
+        <button data-after type="button">下一個</button>
+        <span data-count style="font-size:12px;color:#686868;">送出 {{ submits }} 次</span>
+        <span data-host-clicks hidden>{{ hostClicks }}</span>
+        <button type="button" (click)="loading = false" style="font-size:12px;">結束處理中</button>
+      </div>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
+};
+
+export const LoadingInModal: Story = {
+  name: '處理中：在對話框裡',
+  render: () => ({
+    props: { loading: false },
+    template: `
+      <app-modal-shell [isOpen]="true" ariaLabel="確認視窗">
+        <div data-modal-body (release)="loading = false" style="padding:24px;display:flex;gap:12px;align-items:center;">
+          <input data-modal-input aria-label="備註" placeholder="備註">
+          <app-button data-modal-submit variant="filled" color="primary" size="M" text="確認" loadingText="處理中…"
+            [loading]="loading" (btnClick)="loading = true"></app-button>
+          <button data-modal-cancel type="button">取消</button>
+        </div>
+      </app-modal-shell>
+    `,
+    moduleMetadata: { imports: [ButtonComponent, ModalShellComponent] },
+  }),
 };
