@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ProcessModalComponent } from './process-modal.component';
 
 /** DS-12：running 的轉圈改用 app-spinner 36px（裝飾用）；訊息放在 role="status" 裡，報讀軟體念得到 */
@@ -162,4 +162,95 @@ describe('ProcessModalComponent — 恭喜版彩帶的減少動態', () => {
     }
     expect(getComputedStyle(confetti()[0]).animationName).toContain('confetti-fall');
   });
+});
+
+/**
+ * 減少動態：視窗開關都不播動畫——遮罩不淡入、不淡出，卡片關閉時不縮小、不往下移。
+ * 做法照 modal-shell、drawer-shell：開了減少動態，遮罩和卡片的進退場一律 animation: none。
+ * 移除畫面的計時器不變（250ms），卡片停在原地 250ms 後直接不見；退場中的遮罩照樣點不到。
+ * 量法同上一組：把條件剛好是 (prefers-reduced-motion: reduce) 的 @media 原地改成 all，讀算出來的樣式。
+ */
+describe('ProcessModalComponent — 開關動畫的減少動態', () => {
+  let fixture: ComponentFixture<ProcessModalComponent>;
+  const overlay = () => fixture.nativeElement.querySelector('.process-modal-overlay') as HTMLElement | null;
+  const card = () => fixture.nativeElement.querySelector('.process-modal-card') as HTMLElement | null;
+  const setOpen = (isOpen: boolean) => { fixture.componentRef.setInput('isOpen', isOpen); fixture.detectChanges(); };
+  /** 先確認元素真的畫出來，才讀樣式：元素不在時測試不會空過 */
+  const styleOf = (el: HTMLElement | null, name: string) => {
+    expect(el).withContext(`${name} 要在畫面上`).not.toBeNull();
+    return getComputedStyle(el!);
+  };
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(ProcessModalComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.componentRef.setInput('type', 'running');
+    fixture.componentRef.setInput('message', '處理中');
+    fixture.detectChanges();
+  });
+  afterEach(() => { fixture.nativeElement.remove(); fixture.destroy(); });
+
+  it('平常：打開時遮罩淡入', () => {
+    setOpen(true);
+    expect(styleOf(overlay(), '遮罩').animationName).toContain('overlayFadeIn');
+  });
+
+  it('平常：關閉中遮罩淡出、卡片縮小下移', () => {
+    setOpen(true);
+    setOpen(false);
+    expect(styleOf(overlay(), '遮罩').animationName).toContain('overlayFadeOut');
+    expect(styleOf(card(), '卡片').animationName).toContain('processCardOut');
+  });
+
+  it('減少動態：打開時遮罩直接出現，不淡入', () => {
+    setOpen(true);
+    const restore = emulateReducedMotion();
+    try {
+      expect(styleOf(overlay(), '遮罩').animationName).toBe('none');
+    } finally {
+      restore();
+    }
+  });
+
+  it('減少動態：關閉中遮罩不淡出，卡片不縮小、不往下移', () => {
+    setOpen(true);
+    setOpen(false);
+    const restore = emulateReducedMotion();
+    try {
+      expect(styleOf(overlay(), '遮罩').animationName).withContext('遮罩').toBe('none');
+      const st = styleOf(card(), '卡片');
+      expect(st.animationName).withContext('卡片').toBe('none');
+      expect(st.transform).withContext('卡片沒有縮放位移').toBe('none');
+    } finally {
+      restore();
+    }
+  });
+
+  it('減少動態：關閉中的遮罩照樣點不到（不吃掉關閉後的第一下點擊）', () => {
+    setOpen(true);
+    setOpen(false);
+    const restore = emulateReducedMotion();
+    try {
+      expect(styleOf(overlay(), '遮罩').pointerEvents).toBe('none');
+    } finally {
+      restore();
+    }
+  });
+
+  it('減少動態：關閉 250ms 後畫面照樣拿掉', fakeAsync(() => {
+    const restore = emulateReducedMotion();
+    try {
+      setOpen(true);
+      setOpen(false);
+      expect(overlay()).withContext('關閉中還在').not.toBeNull();
+      tick(249);
+      fixture.detectChanges();
+      expect(overlay()).withContext('249ms 還在').not.toBeNull();
+      tick(1);
+      fixture.detectChanges();
+      expect(overlay()).withContext('250ms 拿掉').toBeNull();
+    } finally {
+      restore();
+    }
+  }));
 });
