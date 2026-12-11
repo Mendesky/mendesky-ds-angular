@@ -3,7 +3,7 @@
 // 為什麼不放 Karma：Karma 沒辦法讓瀏覽器真的進入滑過（:hover）、按下（:active）、鍵盤焦點（:focus-visible）和強制色彩。
 // 選取中（active）是 class，不用滑鼠；它的平常狀態 Karma 也量（icon-btn.component.spec.ts），這裡再量滑過、按下。
 //
-// 量的範例：icon-btn--state-colors（13 種情況，每種一顆一般、一顆停用）。
+// 量的範例：icon-btn--state-colors（11 種情況，每種一顆一般、一顆停用）。
 // 每種情況依序量：平常 → 鍵盤焦點（按 Tab 的方式移過去）→ 滑過（滑鼠移上去）→ 按下（按住滑鼠）。
 // 量之前關掉轉場（transition: none）：轉場 0.15 秒，轉到一半讀到的是中間色。關掉只影響「多久變過去」，不影響變成什麼顏色。
 //
@@ -13,7 +13,7 @@
 //   圖示對它看到的底色（往外一路蓋到不透明）至少 3:1（WCAG 1.4.11），每種情況的平常、焦點、滑過、按下都擋。
 //   例外只有 KNOWN 列的既有問題：印出來、不擋（這次只改使用者選的滑過、按下、選取中，不動它們）。
 //   鍵盤焦點：有焦點框，底色等於平常。焦點框對頁面底色的對比照印；焦點框是全 DS 共用的樣式，不到 3 記成既有問題，不擋。
-//   停用：整顆淡成一半（不透明度 0.5），WCAG 不要求對比，只記數字。
+//   停用：整顆淡成一半（不透明度 0.5），WCAG 不要求對比，只記數字；滑鼠移上去、按下都不換色。
 //   強制色彩：每種情況的平常，圖示對底色至少 3:1。
 // 對比跟門檻比的是沒四捨五入的值；印出來才取到小數第 2 位。
 //
@@ -36,7 +36,8 @@ const SELECTED_HOVER = '#446b20';
 /**
  * 每種情況四種狀態的 [按鈕自己的底色, 圖示色]。底色比的是按鈕自己的值（含透明度）；對比用蓋在頁面上之後看到的顏色算。
  * focus 的底色、圖示色等於 normal，不另外寫。
- * CardBtnPdSmall 選取中沒有自己的滑過規則，滑過時吃到一般的滑過色（改之前就這樣：#4fbaef），現在跟著換成 #287ea9。
+ * CardBtnPdSmall 選取中沒有自己的滑過規則，滑過、按下吃到一般的 #287ea9、#1a6489（改之前就這樣：#4fbaef、#3a9ccd），看起來像沒選取。
+ * Normal 選取中按下是 #446b20：「選取中＋滑過」的規則權重比按下高，按下時滑鼠也在按鈕上。
  */
 export const EXPECTED = {
   normal: { normal: [W, G], hover: [HOVER, W], active: [PRESS, W] },
@@ -50,8 +51,6 @@ export const EXPECTED = {
   drag: { normal: [T, '#939393'], hover: [T, G], active: [T, G] },
   block: { normal: [W, G], hover: ['#f1f3f5', G], active: ['#e7e7e7', G] },
   'block-transparent': { normal: [T, G], hover: ['#f1f3f5', G], active: ['#e7e7e7', G] },
-  'icon-text': { normal: ['#e7e7e7', G], hover: [HOVER, W], active: [PRESS, W] },
-  'icon-text-selected': { normal: [SELECTED, W], hover: [SELECTED_HOVER, W], active: [SELECTED_HOVER, W] },
 };
 const STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', active: '按下' };
 /**
@@ -62,9 +61,9 @@ export const KNOWN = { drag: ['normal', 'focus'] };
 /** 圖示（WCAG 1.4.11 非文字）、焦點框的門檻 */
 const MIN = 3;
 /**
- * 應該量到的格數：13 種情況 × 平常、焦點、滑過、按下、停用、強制色彩 = 78；寫死，少量了會失敗
+ * 應該量到的格數：11 種情況 × 平常、焦點、滑過、按下、停用、強制色彩 = 66；寫死，少量了會失敗
  */
-export const EXPECTED_CELLS = 78;
+export const EXPECTED_CELLS = 66;
 
 /** EXPECTED 的每種情況都要有 normal／hover／active，顏色字串讀得懂；不然量的時候只會報「量的時候出錯」 */
 export function tableProblems(expected = EXPECTED) {
@@ -114,7 +113,7 @@ export async function checkIconBtnColors(dir, { breakCss = '' } = {}) {
   const open = async (opts = {}) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 1200 }, ...opts });
     await page.goto(`${base}icon-btn--state-colors`);
-    await page.waitForSelector('app-icon-btn[data-case="icon-text-selected-disabled"] button.icon-btn app-icon svg', { timeout: 15000 });
+    await page.waitForSelector('app-icon-btn[data-case="block-transparent-disabled"] button.icon-btn app-icon svg', { timeout: 15000 });
     await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
     if (breakCss) await page.addStyleTag({ content: breakCss });
     return page;
@@ -171,7 +170,19 @@ export async function checkIconBtnColors(dir, { breakCss = '' } = {}) {
 
         // 停用：整顆淡成一半；WCAG 1.4.3／1.4.11 不要求停用元件的對比，只記數字
         cells++;
-        const d = await read(page, btnSel(`${name}-disabled`));
+        const dSel = btnSel(`${name}-disabled`);
+        const d = await read(page, dSel);
+        // 停用時滑過、按下都不換色（:hover:not(:disabled)、:active:not(:disabled) 的防護）
+        const dBtn = page.locator(dSel);
+        await dBtn.hover({ force: true });
+        const dHover = await read(page, dSel);
+        await page.mouse.down();
+        const dPress = await read(page, dSel);
+        await page.mouse.up();
+        await page.mouse.move(0, 0);
+        for (const [what, x] of [['滑過', dHover], ['按下', dPress]]) {
+          if (own(x.layers[0]) !== own(d.layers[0]) || x.icon !== d.icon) failures.push(`${name}・停用・${what}：變成 ${own(x.layers[0])}／${hex(parse(x.icon))}，應該跟停用平常一樣 ${own(d.layers[0])}／${hex(parse(d.icon))}`);
+        }
         const dbg = effectiveBg(d.layers, d.canvas);
         const dIcon = parse(d.icon);
         if (d.opacity !== 0.5) failures.push(`${name}・停用：不透明度 ${d.opacity}，應該是 0.5`);
@@ -229,5 +240,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log(`icon-btn 顏色檢查通過：${cells} 格；每種外觀的平常、鍵盤焦點、滑過、按下、強制色彩，圖示對比都 ≥ ${MIN}，顏色等於記錄的值，停用淡成一半`);
+  console.log(`icon-btn 顏色檢查通過：${cells} 格；每種外觀的平常、鍵盤焦點、滑過、按下、強制色彩，圖示對比都 ≥ ${MIN}（上面列的既有問題除外），顏色等於記錄的值，停用淡成一半、滑過按下都不變色`);
 }

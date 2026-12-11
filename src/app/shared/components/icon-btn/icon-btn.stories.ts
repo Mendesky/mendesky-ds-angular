@@ -94,7 +94,6 @@ export const Default: Story = {
         [disabled]="disabled"
         [loading]="loading"
         [loadingLabel]="loadingLabel"
-        [label]="label"
         [tooltip]="tooltip"
         [tooltipPos]="tooltipPos"
         [ariaLabel]="ariaLabel"
@@ -372,24 +371,6 @@ export const StateColors: Story = {
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
           <span style="font-size:11px;color:#686868;">Block-Transparent：一般、停用</span>
-        </div>
-        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
-          <app-icon-btn data-case="icon-text" propClass="Icon+Text" size="16" ariaLabel="Icon+Text">
-            <app-icon name="Edit" size="16"></app-icon>
-          </app-icon-btn>
-          <app-icon-btn data-case="icon-text-disabled" propClass="Icon+Text" size="16" ariaLabel="Icon+Text 停用" [disabled]="true">
-            <app-icon name="Edit" size="16"></app-icon>
-          </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Icon+Text：一般、停用</span>
-        </div>
-        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
-          <app-icon-btn data-case="icon-text-selected" propClass="Icon+Text" size="16" ariaLabel="Icon+Text 選取中" [active]="true">
-            <app-icon name="Edit" size="16"></app-icon>
-          </app-icon-btn>
-          <app-icon-btn data-case="icon-text-selected-disabled" propClass="Icon+Text" size="16" ariaLabel="Icon+Text 選取中 停用" [active]="true" [disabled]="true">
-            <app-icon name="Edit" size="16"></app-icon>
-          </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Icon+Text（選取中）：一般、停用</span>
         </div>
       </div>
     `,

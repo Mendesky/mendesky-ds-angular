@@ -169,7 +169,7 @@ describe('全域 .app-action-cta-btn 跟 PrimaryFilled 同一個外觀', () => {
   imports: [IconBtnComponent],
   template: `
     <app-icon-btn class="lb" [size]="size" [propClass]="propClass" [loading]="loading" [loadingSize]="loadingSize"
-      [loadingLabel]="loadingLabel" [disabled]="disabled" ariaLabel="列印" label="列印"
+      [loadingLabel]="loadingLabel" [disabled]="disabled" ariaLabel="列印"
       (btnClick)="clicks = clicks + 1" (click)="hostClicks = hostClicks + 1">
       <span class="proj">P</span>
     </app-icon-btn>
@@ -177,7 +177,7 @@ describe('全域 .app-action-cta-btn 跟 PrimaryFilled 同一個外觀', () => {
 })
 class LoadingHostComponent {
   size: '12' | '16-' | '16' | '24' | '32' | '36' | '48' = '24';
-  propClass: 'Normal' | 'Modal' | 'Icon+Text' | 'PrimaryFilled' = 'Normal';
+  propClass: 'Normal' | 'Modal' | 'PrimaryFilled' = 'Normal';
   loading = false;
   loadingSize: '12' | '16' | '24' | '36' | null = null;
   loadingLabel = '';
@@ -262,12 +262,6 @@ describe('IconBtnComponent — loading（DS-12）', () => {
     expect(getComputedStyle(spinner()!).color).toBe('rgb(255, 255, 255)');
   });
 
-  it('Icon+Text loading：文字標籤留著', () => {
-    set({ propClass: 'Icon+Text', loading: true });
-    const label = fixture.nativeElement.querySelector('.icon-btn__label') as HTMLElement;
-    expect(label.textContent?.trim()).toBe('列印');
-  });
-
   const sizes: Array<[LoadingHostComponent['size'], string]> = [
     ['12', '12'], ['16-', '16'], ['16', '16'], ['24', '24'], ['32', '24'], ['36', '36'], ['48', '36'],
   ];
@@ -344,7 +338,7 @@ describe('IconBtnComponent — loading（DS-12）', () => {
   template: `
     <div class="ib-spec-host" style="padding: 60px">
       <app-icon-btn [size]="size" [propClass]="propClass" [active]="active" [toggle]="toggle" [disabled]="disabled"
-        [label]="label" [tooltip]="tooltip" [shortcutHint]="shortcutHint" [ariaLabel]="ariaLabel"
+        [tooltip]="tooltip" [shortcutHint]="shortcutHint" [ariaLabel]="ariaLabel"
         (btnClick)="clicks = clicks + 1">
         <app-icon name="Close" [size]="iconSize"></app-icon>
       </app-icon-btn>
@@ -354,11 +348,10 @@ describe('IconBtnComponent — loading（DS-12）', () => {
 class SpecHostComponent {
   size: '12' | '16-' | '16' | '24' | '32' | '36' | '48' = '24';
   iconSize: '12' | '16' | '24' | '32' | '36' | '48' = '24';
-  propClass: 'Normal' | 'Warning' | 'CardBtn' | 'CardBtnPdSmall' | 'Block' | 'Block-Transparent' | 'Icon+Text' | 'PrimaryFilled' = 'Normal';
+  propClass: 'Normal' | 'Warning' | 'CardBtn' | 'CardBtnPdSmall' | 'Block' | 'Block-Transparent' | 'PrimaryFilled' = 'Normal';
   active = false;
   toggle = false;
   disabled = false;
-  label = '';
   tooltip = '';
   shortcutHint = '';
   ariaLabel = '';
@@ -463,8 +456,8 @@ describe('IconBtnComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(portals().length).toBe(0);
   });
 
-  it('啟用：Normal、CardBtnPdSmall、Icon+Text 變綠底 #538227 白圖示（2026-12-10 深一階）；其他外觀設了也不變色', () => {
-    for (const propClass of ['Normal', 'CardBtnPdSmall', 'Icon+Text'] as const) {
+  it('啟用：Normal、CardBtnPdSmall 變綠底 #538227 白圖示（2026-12-10 深一階）；其他外觀設了也不變色', () => {
+    for (const propClass of ['Normal', 'CardBtnPdSmall'] as const) {
       const s = getComputedStyle(render({ propClass, active: true }).button);
       expect(s.backgroundColor).withContext(propClass).toBe('rgb(83, 130, 39)');
       expect(s.color).withContext(propClass).toBe('rgb(255, 255, 255)');
@@ -532,7 +525,6 @@ describe('IconBtnComponent — 規格寫明的部位、狀態與報讀', () => {
   template: `
     <app-icon-btn class="n" propClass="Normal" size="16" ariaLabel="篩選" [active]="true"><app-icon name="Filter" size="16"></app-icon></app-icon-btn>
     <app-icon-btn class="pd" propClass="CardBtnPdSmall" size="16" ariaLabel="篩選" [active]="true"><app-icon name="Filter" size="16"></app-icon></app-icon-btn>
-    <app-icon-btn class="it" propClass="Icon+Text" size="16" ariaLabel="篩選" [active]="true"><app-icon name="Filter" size="16"></app-icon></app-icon-btn>
     <app-icon-btn class="off" propClass="Normal" size="16" ariaLabel="篩選"><app-icon name="Filter" size="16"></app-icon></app-icon-btn>
   `,
 })
@@ -560,8 +552,8 @@ describe('IconBtnComponent — 選取中的顏色', () => {
 
   afterEach(() => fixture.destroy());
 
-  it('Normal、CardBtnPdSmall、Icon+Text 選取中：綠底 #538227、白色圖示，圖示對比至少 3:1', () => {
-    for (const cls of ['n', 'pd', 'it']) {
+  it('Normal、CardBtnPdSmall 選取中：綠底 #538227、白色圖示，圖示對比至少 3:1', () => {
+    for (const cls of ['n', 'pd']) {
       const el = btn(cls);
       const bg = getComputedStyle(el).backgroundColor;
       const icon = getComputedStyle(el.querySelector('app-icon svg') ?? el).color;
