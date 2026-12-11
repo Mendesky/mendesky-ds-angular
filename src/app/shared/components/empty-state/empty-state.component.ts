@@ -1,6 +1,5 @@
 import {
   Component, Input, Output, EventEmitter, ChangeDetectionStrategy, booleanAttribute,
-  AfterViewChecked, ElementRef, OnChanges, SimpleChanges, ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonComponent } from '../button/button.component';
@@ -24,7 +23,7 @@ export type EmptyStateVariant = 'empty' | 'error';
     '[attr.title]': 'null',
   },
 })
-export class EmptyStateComponent implements OnChanges, AfterViewChecked {
+export class EmptyStateComponent {
   /** empty（預設）顯示插圖與 message；error 改顯示紅色圖示、標題、說明與重試鈕 */
   @Input() variant: EmptyStateVariant = 'empty';
   /** 插圖下方的說明文字；空字串時不顯示。只有 empty 版本顯示 */
@@ -43,12 +42,6 @@ export class EmptyStateComponent implements OnChanges, AfterViewChecked {
   /** error 版本按下重試鈕。只有使用端接了這個事件，重試鈕才會出現 */
   @Output() retry = new EventEmitter<void>();
 
-  @ViewChild('wrapper', { static: true }) private wrapperRef!: ElementRef<HTMLElement>;
-  @ViewChild('retryArea') private retryAreaRef?: ElementRef<HTMLElement>;
-
-  /** 重試剛結束（retrying 改回 false），畫面更新後要檢查焦點是否該還給重試鈕 */
-  private returnFocusToRetry = false;
-
   get isError(): boolean {
     return this.variant === 'error';
   }
@@ -58,33 +51,8 @@ export class EmptyStateComponent implements OnChanges, AfterViewChecked {
     return this.isError && this.retry.observed;
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    const r = changes['retrying'];
-    // 重試中按鈕會變成原生 disabled，接不住焦點、焦點會掉到 body。
-    // 趁按鈕還沒停用（這一輪的模板還沒更新），把焦點移到錯誤區塊本身，鍵盤使用者不必從頭找回來。
-    if (r?.currentValue && !r.previousValue && this.isError) {
-      const area = this.retryAreaRef?.nativeElement;
-      if (area && area.contains(document.activeElement)) {
-        this.wrapperRef.nativeElement.focus();
-      }
-    }
-    // 重試仍失敗：按鈕要等這一輪模板更新才解除停用，所以在 ngAfterViewChecked 再把焦點還回去
-    if (!r?.currentValue && r?.previousValue && this.isError) {
-      this.returnFocusToRetry = true;
-    }
-  }
-
-  ngAfterViewChecked(): void {
-    if (!this.returnFocusToRetry) return;
-    this.returnFocusToRetry = false;
-    // 焦點還停在錯誤區塊本身（重試中移過來的）才還；使用者已經移到別處就不搶
-    if (document.activeElement !== this.wrapperRef.nativeElement) return;
-    const btn = this.retryAreaRef?.nativeElement.querySelector('button');
-    if (btn && !btn.disabled) btn.focus();
-  }
-
   onRetryClick(): void {
-    // 按鈕 loading 時原生已停用；這裡再擋一次，避免任何路徑在重試中重送
+    // 按鈕處理中時自己就不送 btnClick；這裡再擋一次，避免任何路徑在重試中重送
     if (this.retrying) return;
     this.retry.emit();
   }

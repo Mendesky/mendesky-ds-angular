@@ -191,7 +191,8 @@
 
 /* ── Loading state ──
    2026-12-11：處理中不再設原生 disabled（焦點會掉到 body），改用 aria-disabled＋aria-busy，所以 .btn:disabled 的灰底不會套上來，
-   這裡自己給，外觀跟改之前的處理中一樣：灰底 #e7e7e7、字 #686868（4.51:1）、沒有框線。
+   這裡自己給，外觀跟改之前的處理中一樣：灰底 #e7e7e7、字 #686868、沒有框線。字與轉圈另有 opacity 0.85（下面 .btn--loading .btn__text，原本就有），
+   畫面上的字是 #7b7b7b、對比約 3.42:1；處理中算暫時不能用，WCAG 1.4.3 不要求 4.5:1，這支不改外觀。
    不再用 pointer-events: none：它讓滑鼠點穿過按鈕落在外層 app-button 上，使用端寫的 (click) 照樣觸發；
    現在點擊落在按鈕上，由 onClick 擋住。滑過、按下、Space 按住都不換色（蓋掉各外觀的 :hover、:active 與 aria-disabled 的游標）。
    同時設了 disabled 時是原生停用，走 .btn:disabled 與 .btn--loading:disabled，不經過這裡。 */
@@ -209,18 +210,15 @@
   box-shadow: none;
 }
 
-/* loadingLabel 的 status：只給報讀軟體，看不見、不佔版面 */
-.btn__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+/* 強制色彩：原生停用會被換成系統的停用字色 GrayText；處理中改用 aria-disabled 後瀏覽器不認得它是停用，
+   字、框線、轉圈都會變成一般按鈕的 ButtonText，看起來像可以按。這裡自己換成 GrayText，跟原生停用一樣（2026-12-11 #102 審查）。 */
+@media (forced-colors: active) {
+  .btn--loading[aria-disabled="true"],
+  .btn--loading[aria-disabled="true"]:hover,
+  .btn--loading[aria-disabled="true"]:active {
+    color: GrayText !important;
+    border-color: GrayText !important;
+  }
 }
 
 .btn--loading .btn__text,
@@ -290,4 +288,19 @@
   margin: 0;
   overflow: visible;
   clip-path: none;
+}
+
+/* 看不見、不佔版面，只給報讀軟體：loadingLabel 的 status，以及處理中收起來的按鈕內容（keepName）。
+   收起來的元素本身另有 .btn__shortcut、.btn__desc、app-label 的版面樣式；這裡放在檔案最後、權重跟它們一樣，衝突的屬性（margin、padding 等）由這裡勝出，不用 !important；新增樣式要放在這段之前 */
+.btn__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

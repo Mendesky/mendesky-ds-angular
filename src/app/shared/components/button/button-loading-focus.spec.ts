@@ -137,6 +137,53 @@ describe('ButtonComponent — 處理中焦點留在按鈕上', () => {
     expect(host.submits).toBe(2);
   });
 
+  const key = (type: 'keydown' | 'keyup', k: string, repeat = false) => {
+    const e = new KeyboardEvent(type, { key: k, repeat, bubbles: true, cancelable: true });
+    btn().dispatchEvent(e);
+    return e;
+  };
+
+  it('處理中按 Enter、Space：擋下（不觸發點擊），也不往外層傳', async () => {
+    await submitFromButton();
+    let outer = 0;
+    const onOuter = () => outer++;
+    (fixture.nativeElement as HTMLElement).addEventListener('keydown', onOuter);
+    for (const k of ['Enter', ' ']) {
+      const e = key('keydown', k);
+      expect(e.defaultPrevented).withContext(`${k} 擋下`).toBeTrue();
+      key('keyup', k);
+    }
+    expect(outer).withContext('外層收不到').toBe(0);
+    const other = key('keydown', 'Tab');
+    expect(other.defaultPrevented).withContext('其他鍵照常').toBeFalse();
+    expect(outer).toBe(1);
+    (fixture.nativeElement as HTMLElement).removeEventListener('keydown', onOuter);
+  });
+
+  it('處理中按下、處理結束時還按著：Enter 連發、Space 放開都擋下；放開後恢復', async () => {
+    await submitFromButton();
+    key('keydown', 'Enter');
+    key('keydown', ' ');
+    host.release();
+    await flush();
+    await fixture.whenStable();
+    expect(spinner()).toBeNull();
+    expect(key('keydown', 'Enter', true).defaultPrevented).withContext('Enter 連發').toBeTrue();
+    expect(key('keyup', 'Enter').defaultPrevented).withContext('Enter 放開').toBeTrue();
+    expect(key('keydown', ' ', true).defaultPrevented).withContext('Space 連發').toBeTrue();
+    expect(key('keyup', ' ').defaultPrevented).withContext('Space 放開不觸發點擊').toBeTrue();
+    expect(key('keydown', 'Enter').defaultPrevented).withContext('放開後再按 Enter 照常').toBeFalse();
+    expect(key('keydown', ' ').defaultPrevented).withContext('放開後再按 Space 照常').toBeFalse();
+    expect(key('keyup', ' ').defaultPrevented).toBeFalse();
+  });
+
+  it('不是處理中：Enter 連發照常（只擋處理中按下的那一次）', async () => {
+    btn().focus();
+    expect(key('keydown', 'Enter').defaultPrevented).toBeFalse();
+    expect(key('keydown', 'Enter', true).defaultPrevented).toBeFalse();
+    key('keyup', 'Enter');
+  });
+
   it('焦點不在按鈕上時進入處理中：焦點不動', async () => {
     const other = el().querySelector('.other') as HTMLInputElement;
     other.focus();
@@ -155,17 +202,20 @@ describe('ButtonComponent — 處理中焦點留在按鈕上', () => {
     expect(btn().hasAttribute('disabled')).toBe(true);
   });
 
-  it('clickableWhenDisabled＋disabled＋loading：點了不送 disabledClick、不送 btnClick', async () => {
+  it('clickableWhenDisabled＋disabled＋loading：以 disabled 為準，原生停用（跟改之前一樣），點了什麼都不送', async () => {
     host.clickableWhenDisabled = true;
     host.disabled = true;
     host.loading = true;
     fixture.detectChanges();
     await flush();
+    expect(btn().disabled).withContext('原生停用，Tab 不會停').toBe(true);
+    expect(btn().hasAttribute('aria-busy')).withContext('不是處理中（以 disabled 為準）').toBe(false);
+    expect(btn().getAttribute('aria-disabled')).toBe('true');
+    expect(getComputedStyle(btn()).pointerEvents).withContext('跟原生停用一樣接不到滑鼠').toBe('none');
     btn().click();
     await flush();
     expect(host.disabledClicks).toBe(0);
     expect(host.submits).toBe(0);
-    expect(btn().getAttribute('aria-disabled')).toBe('true');
   });
 
   it('clickableWhenDisabled＋disabled（沒處理中）：照舊可以點，送 disabledClick，不送 btnClick', async () => {
@@ -296,6 +346,8 @@ describe('ButtonComponent — loadingLabel 報讀', () => {
     <app-button class="icon" leftIcon="Plus" ariaLabel="新增" [loading]="loading"></app-button>
     <app-button class="desc" text="完成" description="送出後無法修改" loadingText="處理中…" [loading]="loading"></app-button>
     <app-button class="sc" text="完成" shortcut="Ctrl+Enter" [loading]="loading"></app-button>
+    <app-button class="descKeep" text="完成" description="送出後無法修改" [loading]="loading"></app-button>
+    <app-button class="labels" text="篩選" [leftLabel]="{ text: '新', color: 'Blue' }" [centerLabel]="{ text: '常用', color: 'Grey25' }" [rightLabel]="{ text: '3', color: 'White' }" [loading]="loading"></app-button>
     <app-button class="full" text="完成" [fullWidth]="true" loadingText="處理中…" [loading]="loading"></app-button>
     <app-button class="slot" [loading]="loading"><strong>匯入</strong></app-button>
   `,
@@ -330,35 +382,40 @@ describe('ButtonComponent — 處理中時放進去的內容', () => {
     return c.textContent!.replace(/\s+/g, ' ').trim();
   };
 
-  const cases: Array<[string, string, string]> = [
-    // [情況, 處理中看得到的字, 處理中的名稱]
-    ['text', '', '完成'],
+  const cases: Array<[string, string, string | null]> = [
+    // [情況, 處理中看得到的字, 處理中的名稱：null 表示跟處理前一樣]
+    ['text', '', null],
     ['lt', '處理中…', '處理中…'],
-    ['icon', '', '新增'],
+    ['icon', '', null],
     ['desc', '處理中…', '處理中…'],
-    ['sc', '', '完成'],
+    ['descKeep', '', null],
+    ['sc', '', null],
+    ['labels', '', null],
     ['full', '處理中…', '處理中…'],
-    ['slot', '', '匯入'],
+    ['slot', '', null],
   ];
   for (const [cls, shown, name] of cases) {
-    it(`${cls}：處理中只看得到轉圈${shown ? '與「' + shown + '」' : ''}，名稱是「${name}」；結束後內容回來`, () => {
+    it(`${cls}：處理中只看得到轉圈${shown ? '與「' + shown + '」' : ''}，名稱${name ? '是「' + name + '」' : '跟處理前一樣'}；結束後內容回來`, () => {
       const before = btn(cls).textContent!.trim();
+      const nameBefore = accName(btn(cls));
+      expect(nameBefore).withContext('處理前有名稱').not.toBe('');
       fixture.componentInstance.loading = true;
       fixture.detectChanges();
       const b = btn(cls);
       expect(b.querySelector('.btn__spinner')).withContext('有轉圈').not.toBeNull();
       expect(visible(b)).withContext('看得到的字').toBe(shown);
-      expect(accName(b)).withContext('名稱').toBe(name);
-      expect(b.querySelector('app-icon, app-label, .btn__desc, .btn__shortcut')).withContext('圖示、標籤、說明、快捷鍵收起來').toBeNull();
+      expect(accName(b)).withContext('名稱').toBe(name ?? nameBefore);
+      expect(b.querySelector('app-icon')).withContext('圖示換成轉圈').toBeNull();
       b.querySelectorAll('.btn__sr').forEach((n) => {
         const r = (n as HTMLElement).getBoundingClientRect();
-        expect(r.width <= 1 && r.height <= 1).withContext('收起來的字看不見').toBeTrue();
+        expect(r.width <= 1 && r.height <= 1).withContext('收起來的內容看不見').toBeTrue();
       });
       expect(b.hasAttribute('disabled')).toBe(false);
       fixture.componentInstance.loading = false;
       fixture.detectChanges();
       expect(btn(cls).textContent!.trim()).toBe(before);
-      expect(btn(cls).querySelector('.btn__sr')).withContext('結束後沒有收起來的字').toBeNull();
+      expect(accName(btn(cls))).toBe(nameBefore);
+      expect(btn(cls).querySelector('.btn__sr')).withContext('結束後沒有收起來的內容').toBeNull();
     });
   }
 });

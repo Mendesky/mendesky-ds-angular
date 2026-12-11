@@ -360,17 +360,19 @@ export const LoadingKeepsFocus: Story = {
   name: '處理中：焦點留在按鈕上',
   render: () => ({
     props: {
-      loading: false, submits: 0, hostClicks: 0,
+      loading: false, submits: 0, hostClicks: 0, outerKeys: 0,
       submit(this: { loading: boolean; submits: number }) { this.submits++; this.loading = true; },
+      outerKey(this: { outerKeys: number }, e: KeyboardEvent) { if (e.key === 'Enter' || e.key === ' ') this.outerKeys++; },
     },
     template: `
-      <div data-demo (release)="loading = false" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
+      <div data-demo (release)="loading = false" (keydown)="outerKey($event)" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
         <input data-before aria-label="備註" placeholder="備註">
         <app-button data-submit variant="filled" color="primary" size="M" text="完成" loadingText="處理中…"
           loadingLabel="送出中" [loading]="loading" (btnClick)="submit()" (click)="hostClicks = hostClicks + 1"></app-button>
         <button data-after type="button">下一個</button>
         <span data-count style="font-size:12px;color:#686868;">送出 {{ submits }} 次</span>
         <span data-host-clicks hidden>{{ hostClicks }}</span>
+        <span data-outer-keys hidden>{{ outerKeys }}</span>
         <button type="button" (click)="loading = false" style="font-size:12px;">結束處理中</button>
       </div>
     `,

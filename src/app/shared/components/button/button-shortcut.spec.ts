@@ -145,9 +145,14 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
       });
     }
 
-    it('讀取中：提示不顯示', () => {
+    it('讀取中：提示看不見（收成 1px），快捷鍵字串照念，按鈕名稱不變', () => {
       render({ loading: true });
-      expect(hint()).toBeNull();
+      const h = hint();
+      expect(h).not.toBeNull();
+      expect(h!.classList.contains('btn__sr')).toBeTrue();
+      const r = h!.getBoundingClientRect();
+      expect(r.width <= 1 && r.height <= 1).withContext('看不見').toBeTrue();
+      expect(hintText()!.textContent!.trim()).toBe('⌘K');
     });
   });
 

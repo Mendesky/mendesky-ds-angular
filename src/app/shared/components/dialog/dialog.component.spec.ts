@@ -492,7 +492,8 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(confirm.getAttribute('aria-disabled')).toBe('true');
     expect(confirm.querySelector('app-spinner')).not.toBeNull();
     expect(confirm.querySelector('app-icon')).toBeNull();
-    expect(confirm.querySelector('.btn__text')).withContext('看得到的字收起來').toBeNull();
+    expect(Array.from(confirm.querySelectorAll('.btn__text')).filter((el) => !el.classList.contains('btn__sr')).length)
+      .withContext('看得到的字收起來').toBe(0);
     confirm.click();
     expect(host.log).toEqual([]);
     expect(cancel.disabled).toBeFalse();

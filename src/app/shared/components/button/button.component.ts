@@ -155,14 +155,45 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
     return this.loading && !this.disabled;
   }
 
+  /** 處理中而且沒設 loadingText：按鈕裡的字留著但看不見，名稱跟處理前一樣 */
+  get keepName(): boolean {
+    return this.loading && !this.loadingText;
+  }
+
   get disabledTooltipInput(): string | string[] {
     if (!this.clickableWhenDisabled || !this.disabled) return '';
     if (!this._disabledClickedOnce()) return '';
     return this.disabledMessage;
   }
 
+  /** 處理中按下的 Enter 或 Space（還沒放開）。按住跨過處理結束時，放開或連發不能再送一次 */
+  private readonly _keysHeldSinceBusy = new Set<string>();
+
+  /**
+   * 處理中焦點留在按鈕上，Enter、Space 會打在按鈕上（原生停用時焦點已經掉走，打不到）：
+   * - 處理中：不讓按鍵觸發點擊，也不往外層傳（外層寫了「按 Enter 送出」的話會再送一次）。
+   * - 處理中按下、處理結束時還按著：Enter 連發、Space 放開都不觸發點擊，放開後才恢復。
+   */
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (this.busy) {
+      this._keysHeldSinceBusy.add(event.key);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.repeat && this._keysHeldSinceBusy.has(event.key)) event.preventDefault();
+  }
+
+  /** Chrome 在 Space 按下被擋之後，放開本來就不會觸發點擊；這裡另外擋一次，給沒實測的瀏覽器 */
+  onKeyup(event: KeyboardEvent): void {
+    if (!this._keysHeldSinceBusy.delete(event.key)) return;
+    event.preventDefault();
+  }
+
   onClick(event: Event): void {
-    // 處理中不設原生 disabled，Enter、Space、滑鼠點都會產生 click：不送事件，也不讓它冒泡到使用端寫在 <app-button> 上的 (click)
+    // 處理中不設原生 disabled，Enter、Space、滑鼠點都會產生 click：不送事件，也不讓它冒泡到使用端寫在 <app-button> 上的 (click)。
+    // 代價：document 層的監聽（例如「點外面就關」）也收不到這次點擊
     if (this.loading) {
       event.stopPropagation();
       return;
