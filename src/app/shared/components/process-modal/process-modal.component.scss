@@ -109,7 +109,15 @@
   100% { transform: translateY(6px) rotate(20deg); opacity: 0.6; }
 }
 
-/* 減少動態：彩帶不晃，停回原本畫的樣子（各自的角度）。做法跟上傳區插圖一樣 */
+/* 減少動態：
+   - 彩帶不晃，停回原本畫的樣子（各自的角度）。做法跟上傳區插圖一樣
+   - 視窗開關不播動畫：遮罩不淡入、不淡出，卡片關閉時不縮小、不往下移。做法跟 modal-shell、drawer-shell 一樣。
+     移除畫面的計時器還是 250ms，卡片停在原地 250ms 後直接不見。
+     只拿掉動畫：退場中的遮罩照樣點不到（backdrop-exit 設的 pointer-events: none 不動）。
+     退場中的遮罩也帶著 .process-modal-overlay，所以這一條同時停掉淡入和淡出 */
 @media (prefers-reduced-motion: reduce) {
   .confetti { animation: none; }
+
+  .process-modal-overlay,
+  .process-modal-card--leaving { animation: none; }
 }
