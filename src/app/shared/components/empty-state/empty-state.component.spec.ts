@@ -340,22 +340,25 @@ describe('EmptyStateComponent', () => {
 /**
  * 減少動態：放大鏡不再一直擺動，停回原本畫的姿勢（不旋轉）。
  * 做法跟上傳區插圖一樣（upload-dropzone 的 .upload-illust-doc）：animation: none。
- * Karma 開不了「減少動態」，所以從樣式表找出 @media (prefers-reduced-motion: reduce) 裡、
- * 真的套得到這個元素的規則來驗；平常的情況直接讀算出來的樣式。
+ * Karma 開不了「減少動態」，所以把樣式表裡條件剛好是 (prefers-reduced-motion: reduce) 的 @media 區塊，
+ * 在原本的位置改成 all（規則的前後順序、選擇器都不動），再讀瀏覽器算出來的樣式。
+ * 這樣 @media 區塊被移到基底規則前面、或基底規則的選擇器變得更具體時，算出來的樣式會照樣在動，測試會紅。
+ * 條件要完全等於 (prefers-reduced-motion: reduce)：加了 and (min-width: 9999px) 這類永遠不成立的條件，不算。
  */
-function reducedMotionRulesFor(el: Element): CSSStyleRule[] {
-  const hits: CSSStyleRule[] = [];
+function emulateReducedMotion(): () => void {
+  const changed: { media: MediaList; was: string }[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
     try { rules = sheet.cssRules; } catch { continue; }
     for (const rule of Array.from(rules)) {
-      if (!(rule instanceof CSSMediaRule) || !/prefers-reduced-motion:\s*reduce/.test(rule.conditionText)) continue;
-      for (const inner of Array.from(rule.cssRules)) {
-        if (inner instanceof CSSStyleRule && el.matches(inner.selectorText)) hits.push(inner);
-      }
+      if (!(rule instanceof CSSMediaRule)) continue;
+      const text = rule.media.mediaText.replace(/\s+/g, ' ').trim();
+      if (text !== '(prefers-reduced-motion: reduce)') continue;
+      changed.push({ media: rule.media, was: rule.media.mediaText });
+      rule.media.mediaText = 'all';
     }
   }
-  return hits;
+  return () => changed.forEach(({ media, was }) => (media.mediaText = was));
 }
 
 describe('EmptyStateComponent 減少動態', () => {
@@ -376,19 +379,16 @@ describe('EmptyStateComponent 減少動態', () => {
     expect(st.animationIterationCount).toBe('infinite');
   });
 
-  it('減少動態：有一條套得到放大鏡的規則把動畫拿掉', () => {
-    const rules = reducedMotionRulesFor(lens());
-    expect(rules.length).withContext('找不到套得到 .es-search-group 的減少動態規則').toBeGreaterThan(0);
-    expect(rules.some(r => r.style.animationName === 'none' || r.style.animation === 'none')).toBeTrue();
-  });
-
-  it('減少動態：動畫拿掉後停在原本畫的姿勢（不旋轉）', () => {
-    const el = lens();
-    for (const r of reducedMotionRulesFor(el)) {
-      for (const prop of Array.from(r.style)) el.style.setProperty(prop, r.style.getPropertyValue(prop));
+  it('減少動態：放大鏡不擺動，停在原本畫的姿勢（不旋轉）', () => {
+    const restore = emulateReducedMotion();
+    try {
+      const st = getComputedStyle(lens());
+      expect(st.animationName).toBe('none');
+      expect(st.transform).toBe('none');
+    } finally {
+      restore();
     }
-    const st = getComputedStyle(el);
-    expect(st.animationName).toBe('none');
-    expect(st.transform).toBe('none');
+    // 還原後回到平常：確認改的只有這一次
+    expect(getComputedStyle(lens()).animationName).toContain('es-scan');
   });
 });

@@ -100,21 +100,26 @@ describe('ProcessModalComponent — 轉圈顏色與一直存在的 status', () =
 
 /**
  * 減少動態：恭喜版的彩帶不再一直晃，停回原本畫的樣子（各自的角度）。
- * 做法跟上傳區插圖一樣：animation: none。Karma 開不了「減少動態」，從樣式表找套得到每片彩帶的規則來驗。
+ * 做法跟上傳區插圖一樣：animation: none。
+ * Karma 開不了「減少動態」，所以把樣式表裡條件剛好是 (prefers-reduced-motion: reduce) 的 @media 區塊，
+ * 在原本的位置改成 all（規則的前後順序、選擇器都不動），再讀瀏覽器算出來的樣式。
+ * 這樣 @media 區塊被移到基底規則前面、或基底規則的選擇器變得更具體時，算出來的樣式會照樣在動，測試會紅。
+ * 條件要完全等於 (prefers-reduced-motion: reduce)：加了 and (min-width: 9999px) 這類永遠不成立的條件，不算。
  */
-function reducedMotionRulesFor(el: Element): CSSStyleRule[] {
-  const hits: CSSStyleRule[] = [];
+function emulateReducedMotion(): () => void {
+  const changed: { media: MediaList; was: string }[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
     try { rules = sheet.cssRules; } catch { continue; }
     for (const rule of Array.from(rules)) {
-      if (!(rule instanceof CSSMediaRule) || !/prefers-reduced-motion:\s*reduce/.test(rule.conditionText)) continue;
-      for (const inner of Array.from(rule.cssRules)) {
-        if (inner instanceof CSSStyleRule && el.matches(inner.selectorText)) hits.push(inner);
-      }
+      if (!(rule instanceof CSSMediaRule)) continue;
+      const text = rule.media.mediaText.replace(/\s+/g, ' ').trim();
+      if (text !== '(prefers-reduced-motion: reduce)') continue;
+      changed.push({ media: rule.media, was: rule.media.mediaText });
+      rule.media.mediaText = 'all';
     }
   }
-  return hits;
+  return () => changed.forEach(({ media, was }) => (media.mediaText = was));
 }
 
 describe('ProcessModalComponent — 恭喜版彩帶的減少動態', () => {
@@ -140,25 +145,21 @@ describe('ProcessModalComponent — 恭喜版彩帶的減少動態', () => {
     }
   });
 
-  it('減少動態：每一片彩帶都有一條套得到的規則把動畫拿掉', () => {
+  it('減少動態：8 片彩帶都不晃，停在原本畫的角度，不透明度是原本的 0.9', () => {
     expect(confetti().length).toBe(8);
-    confetti().forEach((c, i) => {
-      const rules = reducedMotionRulesFor(c);
-      expect(rules.some(r => r.style.animationName === 'none' || r.style.animation === 'none'))
-        .withContext(`第 ${i + 1} 片`).toBeTrue();
-    });
-  });
-
-  it('減少動態：動畫拿掉後每片停在原本畫的角度，不透明度也是原本的 0.9', () => {
-    const before = confetti().map(c => { c.style.animation = 'none'; const st = getComputedStyle(c); const v = [st.transform, st.opacity]; c.style.animation = ''; return v.join('|'); });
-    confetti().forEach((c, i) => {
-      for (const r of reducedMotionRulesFor(c)) {
-        for (const prop of Array.from(r.style)) c.style.setProperty(prop, r.style.getPropertyValue(prop));
-      }
-      const st = getComputedStyle(c);
-      expect(st.animationName).withContext(`第 ${i + 1} 片`).toBe('none');
-      expect([st.transform, st.opacity].join('|')).withContext(`第 ${i + 1} 片`).toBe(before[i]);
-      expect(st.opacity).toBe('0.9');
-    });
+    // 原本畫的樣子：只在這一片上暫時拿掉動畫來讀
+    const pose = confetti().map(c => { c.style.animation = 'none'; const st = getComputedStyle(c); const v = [st.transform, st.opacity].join('|'); c.style.animation = ''; return v; });
+    const restore = emulateReducedMotion();
+    try {
+      confetti().forEach((c, i) => {
+        const st = getComputedStyle(c);
+        expect(st.animationName).withContext(`第 ${i + 1} 片`).toBe('none');
+        expect([st.transform, st.opacity].join('|')).withContext(`第 ${i + 1} 片`).toBe(pose[i]);
+        expect(st.opacity).withContext(`第 ${i + 1} 片`).toBe('0.9');
+      });
+    } finally {
+      restore();
+    }
+    expect(getComputedStyle(confetti()[0]).animationName).toContain('confetti-fall');
   });
 });
