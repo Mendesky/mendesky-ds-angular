@@ -336,3 +336,59 @@ describe('EmptyStateComponent', () => {
     });
   });
 });
+
+/**
+ * 減少動態：放大鏡不再一直擺動，停回原本畫的姿勢（不旋轉）。
+ * 做法跟上傳區插圖一樣（upload-dropzone 的 .upload-illust-doc）：animation: none。
+ * Karma 開不了「減少動態」，所以把樣式表裡條件剛好是 (prefers-reduced-motion: reduce) 的 @media 區塊，
+ * 在原本的位置改成 all（規則的前後順序、選擇器都不動），再讀瀏覽器算出來的樣式。
+ * 這樣 @media 區塊被移到基底規則前面、或基底規則的選擇器變得更具體時，算出來的樣式會照樣在動，測試會紅。
+ * 條件要完全等於 (prefers-reduced-motion: reduce)：加了 and (min-width: 9999px) 這類永遠不成立的條件，不算。
+ */
+function emulateReducedMotion(): () => void {
+  const changed: { media: MediaList; was: string }[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try { rules = sheet.cssRules; } catch { continue; }
+    for (const rule of Array.from(rules)) {
+      if (!(rule instanceof CSSMediaRule)) continue;
+      const text = rule.media.mediaText.replace(/\s+/g, ' ').trim();
+      if (text !== '(prefers-reduced-motion: reduce)') continue;
+      changed.push({ media: rule.media, was: rule.media.mediaText });
+      rule.media.mediaText = 'all';
+    }
+  }
+  return () => changed.forEach(({ media, was }) => (media.mediaText = was));
+}
+
+describe('EmptyStateComponent 減少動態', () => {
+  let fixture: ComponentFixture<EmptyStateComponent>;
+  const lens = () => fixture.nativeElement.querySelector('.es-search-group') as HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [EmptyStateComponent] }).compileComponents();
+    fixture = TestBed.createComponent(EmptyStateComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  });
+  afterEach(() => { fixture.nativeElement.remove(); fixture.destroy(); });
+
+  it('平常：放大鏡一直左右擺動', () => {
+    const st = getComputedStyle(lens());
+    expect(st.animationName).toContain('es-scan');
+    expect(st.animationIterationCount).toBe('infinite');
+  });
+
+  it('減少動態：放大鏡不擺動，停在原本畫的姿勢（不旋轉）', () => {
+    const restore = emulateReducedMotion();
+    try {
+      const st = getComputedStyle(lens());
+      expect(st.animationName).toBe('none');
+      expect(st.transform).toBe('none');
+    } finally {
+      restore();
+    }
+    // 還原後回到平常：確認改的只有這一次
+    expect(getComputedStyle(lens()).animationName).toContain('es-scan');
+  });
+});

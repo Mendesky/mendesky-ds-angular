@@ -97,3 +97,69 @@ describe('ProcessModalComponent — 轉圈顏色與一直存在的 status', () =
     expect(status()!.textContent?.trim()).toBe('');
   });
 });
+
+/**
+ * 減少動態：恭喜版的彩帶不再一直晃，停回原本畫的樣子（各自的角度）。
+ * 做法跟上傳區插圖一樣：animation: none。
+ * Karma 開不了「減少動態」，所以把樣式表裡條件剛好是 (prefers-reduced-motion: reduce) 的 @media 區塊，
+ * 在原本的位置改成 all（規則的前後順序、選擇器都不動），再讀瀏覽器算出來的樣式。
+ * 這樣 @media 區塊被移到基底規則前面、或基底規則的選擇器變得更具體時，算出來的樣式會照樣在動，測試會紅。
+ * 條件要完全等於 (prefers-reduced-motion: reduce)：加了 and (min-width: 9999px) 這類永遠不成立的條件，不算。
+ */
+function emulateReducedMotion(): () => void {
+  const changed: { media: MediaList; was: string }[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try { rules = sheet.cssRules; } catch { continue; }
+    for (const rule of Array.from(rules)) {
+      if (!(rule instanceof CSSMediaRule)) continue;
+      const text = rule.media.mediaText.replace(/\s+/g, ' ').trim();
+      if (text !== '(prefers-reduced-motion: reduce)') continue;
+      changed.push({ media: rule.media, was: rule.media.mediaText });
+      rule.media.mediaText = 'all';
+    }
+  }
+  return () => changed.forEach(({ media, was }) => (media.mediaText = was));
+}
+
+describe('ProcessModalComponent — 恭喜版彩帶的減少動態', () => {
+  let fixture: ComponentFixture<ProcessModalComponent>;
+  const confetti = () => Array.from(fixture.nativeElement.querySelectorAll('.confetti')) as HTMLElement[];
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(ProcessModalComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.componentRef.setInput('type', 'congratulation');
+    fixture.componentRef.setInput('message', '完成');
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+  });
+  afterEach(() => { fixture.nativeElement.remove(); fixture.destroy(); });
+
+  it('平常：8 片彩帶都一直晃', () => {
+    expect(confetti().length).toBe(8);
+    for (const c of confetti()) {
+      const st = getComputedStyle(c);
+      expect(st.animationName).toContain('confetti-fall');
+      expect(st.animationIterationCount).toBe('infinite');
+    }
+  });
+
+  it('減少動態：8 片彩帶都不晃，停在原本畫的角度，不透明度是原本的 0.9', () => {
+    expect(confetti().length).toBe(8);
+    // 原本畫的樣子：只在這一片上暫時拿掉動畫來讀
+    const pose = confetti().map(c => { c.style.animation = 'none'; const st = getComputedStyle(c); const v = [st.transform, st.opacity].join('|'); c.style.animation = ''; return v; });
+    const restore = emulateReducedMotion();
+    try {
+      confetti().forEach((c, i) => {
+        const st = getComputedStyle(c);
+        expect(st.animationName).withContext(`第 ${i + 1} 片`).toBe('none');
+        expect([st.transform, st.opacity].join('|')).withContext(`第 ${i + 1} 片`).toBe(pose[i]);
+        expect(st.opacity).withContext(`第 ${i + 1} 片`).toBe('0.9');
+      });
+    } finally {
+      restore();
+    }
+    expect(getComputedStyle(confetti()[0]).animationName).toContain('confetti-fall');
+  });
+});
