@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const emptyStateDoc: ComponentApi = {
   id: 'empty-state',
   selector: 'app-empty-state',
-  summary: 'variant（empty／error）· message · [illustration]（false＝只有文字）· title · description · retryText · retrying · (retry) · ng-content default slot（投影 CTA 按鈕或自訂內容）',
+  summary: 'variant（empty／error）· message · [illustration]（false＝只有文字）· [paused]（放大鏡停住）· title · description · retryText · retrying · (retry) · ng-content default slot（投影 CTA 按鈕或自訂內容）',
   props: [
     {
       name: 'variant',
@@ -22,6 +22,12 @@ export const emptyStateDoc: ComponentApi = {
       type: 'boolean',
       default: 'true',
       desc: 'empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message。error 版本不受影響。靜態寫 illustration="false" 也算 false',
+    },
+    {
+      name: 'paused',
+      type: 'boolean',
+      default: 'false',
+      desc: 'true 時插圖的放大鏡停在當下的位置，改回 false 從那裡接著擺。給使用端在需要畫面靜止時用，例如使用者正在旁邊的輸入框打字。系統設定要求減少動態時，不論這個值，放大鏡都不擺動。error 版本與 illustration=false 沒有放大鏡，這個值沒有作用。靜態寫 paused 也算 true',
     },
     {
       name: 'title',

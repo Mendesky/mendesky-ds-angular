@@ -388,3 +388,94 @@ describe('EmptyStateComponent 減少動態', () => {
     expect(getComputedStyle(lens()).animationName).toContain('es-scan');
   });
 });
+
+/**
+ * paused：使用端需要畫面靜止時（例如使用者正在旁邊的輸入框打字），讓放大鏡停在當下的位置。
+ * 做法是 animation-play-state: paused，不拿掉動畫，改回 false 從原位接著擺。
+ * 量的是瀏覽器算出來的樣式：paused 的規則寫在基底 .es-search-group 前面時，
+ * 基底的 animation 簡寫會把 play-state 設回 running，畫面上看不出來，只有這裡量得到。
+ */
+@Component({
+  standalone: true,
+  imports: [EmptyStateComponent],
+  template: `<app-empty-state paused message="目前無資料"></app-empty-state>`,
+})
+class StaticPausedHostComponent {}
+
+describe('EmptyStateComponent paused input（放大鏡暫停）', () => {
+  let fixture: ComponentFixture<EmptyStateComponent>;
+  const lens = () => fixture.nativeElement.querySelector('.es-search-group') as HTMLElement | null;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [EmptyStateComponent, StaticPausedHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(EmptyStateComponent);
+    // 要放進 document，getComputedStyle 才算得出元件樣式
+    document.body.appendChild(fixture.nativeElement);
+  });
+  afterEach(() => { fixture.nativeElement.remove(); fixture.destroy(); });
+
+  it('沒傳 paused：放大鏡照常擺動，跟加這個屬性之前一樣', () => {
+    fixture.detectChanges();
+    const st = getComputedStyle(lens()!);
+    expect(st.animationName).toMatch(/es-scan$/);
+    expect(st.animationPlayState).toBe('running');
+    expect(lens()!.classList).not.toContain('es-search-group--paused');
+  });
+
+  it('paused=true：停在當下的位置（play-state paused），動畫本身還在', () => {
+    fixture.componentRef.setInput('paused', true);
+    fixture.detectChanges();
+    const st = getComputedStyle(lens()!);
+    expect(st.animationPlayState).toBe('paused');
+    expect(st.animationName).withContext('不是拿掉動畫，改回 false 才能從原位接著擺').toMatch(/es-scan$/);
+  });
+
+  it('paused 從 true 改回 false：恢復擺動', () => {
+    fixture.componentRef.setInput('paused', true);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('paused', false);
+    fixture.detectChanges();
+    expect(getComputedStyle(lens()!).animationPlayState).toBe('running');
+  });
+
+  it('樣板裡靜態寫 paused（沒有值）也算 true', () => {
+    const host = TestBed.createComponent(StaticPausedHostComponent);
+    document.body.appendChild(host.nativeElement);
+    try {
+      host.detectChanges();
+      const group = host.nativeElement.querySelector('.es-search-group') as HTMLElement;
+      expect(getComputedStyle(group).animationPlayState).toBe('paused');
+    } finally {
+      host.nativeElement.remove();
+      host.destroy();
+    }
+  });
+
+  it('paused=true 加上系統要求減少動態：不擺動，停回原本畫的姿勢（不旋轉）', () => {
+    fixture.componentRef.setInput('paused', true);
+    fixture.detectChanges();
+    const restore = emulateReducedMotion();
+    try {
+      const st = getComputedStyle(lens()!);
+      expect(st.animationName).toBe('none');
+      expect(st.transform).toBe('none');
+    } finally {
+      restore();
+    }
+    expect(getComputedStyle(lens()!).animationName).toMatch(/es-scan$/);
+  });
+
+  it('錯誤版本、illustration=false 沒有放大鏡：paused=true 不影響畫面', () => {
+    fixture.componentRef.setInput('paused', true);
+    fixture.componentRef.setInput('variant', 'error');
+    fixture.detectChanges();
+    expect(lens()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.es-wrapper--error .es-title')).withContext('錯誤版本照常顯示').not.toBeNull();
+
+    fixture.componentRef.setInput('variant', 'empty');
+    fixture.componentRef.setInput('illustration', false);
+    fixture.detectChanges();
+    expect(lens()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.es-message')?.textContent?.trim()).toBe('目前無資料');
+  });
+});

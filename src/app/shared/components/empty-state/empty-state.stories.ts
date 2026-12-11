@@ -23,6 +23,11 @@ const meta: Meta<EmptyStateComponent> = {
       description: 'empty 版本是否顯示插圖。放不下插圖的小區塊設 false，只留一行 message。error 版本不受影響',
       table: { defaultValue: { summary: 'true' } },
     },
+    paused: {
+      control: 'boolean',
+      description: 'true 時放大鏡停在當下的位置，改回 false 從那裡接著擺。系統要求減少動態時一律不擺',
+      table: { defaultValue: { summary: 'false' } },
+    },
     title: {
       control: 'text',
       description: 'error 版本的標題：寫哪一塊沒載入',
@@ -75,6 +80,14 @@ export const TextOnly: Story = {
   args: {
     illustration: false,
     message: '沒有符合的項目',
+  },
+};
+
+// ── 放大鏡暫停（使用端需要畫面靜止時，例如使用者正在旁邊打字）──
+export const Paused: Story = {
+  args: {
+    paused: true,
+    message: '目前無資料',
   },
 };
 

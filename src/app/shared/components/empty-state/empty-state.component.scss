@@ -50,6 +50,12 @@
   animation: es-scan 3.2s ease-in-out infinite;
 }
 
+// 使用端要求畫面靜止（paused）：停在當下的位置，改回來從那裡接著擺。
+// 必須寫在上面那條後面：兩條一樣具體，上面的 animation 簡寫會把 play-state 設回 running
+.es-search-group--paused {
+  animation-play-state: paused;
+}
+
 // 放大鏡圓形鏡框
 .es-lens   { top: 20.4px; left:  71.6px;  width: 54.8px; height: 54.6px; }
 // 放大鏡把手
