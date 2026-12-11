@@ -60,34 +60,41 @@
 .icon-btn--2xl { width: 88px; height: 88px; }
 .icon-btn--2xl .icon-btn__icon-wrap { width: 48px; height: 48px; }
 
+/* ── 滑過、按下、選取中的顏色（Normal、CardBtnPdSmall、Icon+Text 共用）──
+   2026-12-10 使用者選「深一階」：白色圖示對底色都要 3:1（WCAG 1.4.11）。
+   原本滑過 #4fbaef 只有 2.19、選取中 #8fd053 只有 1.86。
+   滑過 #287ea9（4.52）、按下 #1a6489（6.51），跟 PrimaryFilled、app-button 主要按鈕同一組藍；
+   選取中 #538227（4.58）、選取中滑過 #446b20（6.23）。各狀態的數字由 scripts/check-icon-btn-colors.mjs 在範例網站上量。 */
+
 /* ── Normal ── */
 .icon-btn--normal:hover:not(:disabled) {
-  background: var(--button\/action-light, #4fbaef);
+  background: var(--button\/action-hover, #287ea9);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--normal:active:not(:disabled) {
-  background: var(--button\/action, #3a9ccd);
+  background: var(--color\/calmblue\/80, #1a6489);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--normal.icon-btn--active {
-  background: var(--button\/success-light, #8fd053);
-  color: var(--icon\/white, #ffffff);
-}
-.icon-btn--normal.icon-btn--active:hover:not(:disabled) {
   background: var(--button\/success, #538227);
   color: var(--icon\/white, #ffffff);
 }
+.icon-btn--normal.icon-btn--active:hover:not(:disabled) {
+  background: var(--button\/success-dark-hover, #446b20);
+  color: var(--icon\/white, #ffffff);
+}
 
-/* ── Warning ── */
+/* ── Warning ──
+   滑過、按下各深一階（2026-12-10）：原本滑過 #ff7373 配白色圖示只有 2.64。滑過 #a53b3b（6.39）、按下 #812e2e（8.88）。 */
 .icon-btn--warning {
   color: var(--icon\/warning, #c94848);
 }
 .icon-btn--warning:hover:not(:disabled) {
-  background: var(--button\/warning, #ff7373);
+  background: var(--color\/red\/90, #a53b3b);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--warning:active:not(:disabled) {
-  background: var(--button\/error, #c94848);
+  background: var(--color\/red\/100, #812e2e);
   color: var(--icon\/white, #ffffff);
 }
 
@@ -100,21 +107,23 @@
 .icon-btn--card-btn:hover:not(:disabled) {
   background: var(--border\/primary-dark, #d3d3d3);
 }
+/* 按下：原本 #bdbdbd 配 #686868 圖示只有 2.97。底色改 #bebebe、圖示加深成 #535353（4.14），2026-12-10 */
 .icon-btn--card-btn:active:not(:disabled) {
-  background: var(--color\/grey\/40, #bdbdbd);
+  background: var(--button\/neutral-lighter, #bebebe);
+  color: var(--color\/grey\/90, #535353);
 }
 
 /* ── CardBtnPdSmall ── */
 .icon-btn--card-btn-pd-small:hover:not(:disabled) {
-  background: var(--button\/action-light, #4fbaef);
+  background: var(--button\/action-hover, #287ea9);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--card-btn-pd-small:active:not(:disabled) {
-  background: var(--button\/action, #3a9ccd);
+  background: var(--color\/calmblue\/80, #1a6489);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--card-btn-pd-small.icon-btn--active {
-  background: var(--button\/success-light, #8fd053);
+  background: var(--button\/success, #538227);
   color: var(--icon\/white, #ffffff);
 }
 
@@ -201,19 +210,19 @@
   background: var(--button\/neutral-lightest, #e7e7e7);
 }
 .icon-btn--icon-text:hover:not(:disabled) {
-  background: var(--button\/action-light, #4fbaef);
+  background: var(--button\/action-hover, #287ea9);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--icon-text:active:not(:disabled) {
-  background: var(--button\/action, #3a9ccd);
+  background: var(--color\/calmblue\/80, #1a6489);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--icon-text.icon-btn--active {
-  background: var(--button\/success-light, #8fd053);
+  background: var(--button\/success, #538227);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--icon-text.icon-btn--active:hover:not(:disabled) {
-  background: var(--button\/success, #538227);
+  background: var(--button\/success-dark-hover, #446b20);
 }
 .icon-btn__label {
   font-family: 'Noto Sans TC', sans-serif;

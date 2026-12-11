@@ -266,6 +266,137 @@ export const PrimaryFilled: Story = {
   }),
 };
 
+// ── 各外觀的狀態顏色 ─────────────────────────────────
+// 每種外觀一顆一般、一顆停用。scripts/check-icon-btn-colors.mjs 在這頁用真的滑鼠、鍵盤量平常、焦點、滑過、按下、停用、強制色彩，
+// 圖示對它自己的底色要有 3:1（WCAG 1.4.11）。Modal 放在深色底上，圖示由使用端設成白色。
+export const StateColors: Story = {
+  name: '各外觀的狀態顏色',
+  render: () => ({
+    template: `
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;">
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="normal" propClass="Normal" size="16" ariaLabel="Normal">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="normal-disabled" propClass="Normal" size="16" ariaLabel="Normal 停用" [disabled]="true">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Normal：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="normal-selected" propClass="Normal" size="16" ariaLabel="Normal 選取中" [active]="true">
+            <app-icon name="Filter" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="normal-selected-disabled" propClass="Normal" size="16" ariaLabel="Normal 選取中 停用" [active]="true" [disabled]="true">
+            <app-icon name="Filter" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Normal（選取中）：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="warning" propClass="Warning" size="16" ariaLabel="Warning">
+            <app-icon name="Trash-Del" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="warning-disabled" propClass="Warning" size="16" ariaLabel="Warning 停用" [disabled]="true">
+            <app-icon name="Trash-Del" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Warning：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="card-btn" propClass="CardBtn" size="16" ariaLabel="CardBtn">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="card-btn-disabled" propClass="CardBtn" size="16" ariaLabel="CardBtn 停用" [disabled]="true">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">CardBtn：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="card-btn-pd-small" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="card-btn-pd-small-disabled" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall 停用" [disabled]="true">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">CardBtnPdSmall：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="card-btn-pd-small-selected" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall 選取中" [active]="true">
+            <app-icon name="Filter" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="card-btn-pd-small-selected-disabled" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall 選取中 停用" [active]="true" [disabled]="true">
+            <app-icon name="Filter" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">CardBtnPdSmall（選取中）：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;background:#1c1c2e;">
+          <app-icon-btn data-case="modal" propClass="Modal" size="16" ariaLabel="Modal">
+            <app-icon name="No-X-Cancel" size="16" style="color:#fff"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="modal-disabled" propClass="Modal" size="16" ariaLabel="Modal 停用" [disabled]="true">
+            <app-icon name="No-X-Cancel" size="16" style="color:#fff"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#d3d3d3;">Modal：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="section-btn" propClass="SectionBtn" size="16" ariaLabel="SectionBtn">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="section-btn-disabled" propClass="SectionBtn" size="16" ariaLabel="SectionBtn 停用" [disabled]="true">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">SectionBtn：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="drag" propClass="Drag" size="16" ariaLabel="Drag">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="drag-disabled" propClass="Drag" size="16" ariaLabel="Drag 停用" [disabled]="true">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Drag：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="block" propClass="Block" size="16" ariaLabel="Block">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="block-disabled" propClass="Block" size="16" ariaLabel="Block 停用" [disabled]="true">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Block：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="block-transparent" propClass="Block-Transparent" size="16" ariaLabel="Block-Transparent">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="block-transparent-disabled" propClass="Block-Transparent" size="16" ariaLabel="Block-Transparent 停用" [disabled]="true">
+            <app-icon name="Plus" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Block-Transparent：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="icon-text" propClass="Icon+Text" size="16" ariaLabel="Icon+Text">
+            <app-icon name="Edit" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="icon-text-disabled" propClass="Icon+Text" size="16" ariaLabel="Icon+Text 停用" [disabled]="true">
+            <app-icon name="Edit" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Icon+Text：一般、停用</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
+          <app-icon-btn data-case="icon-text-selected" propClass="Icon+Text" size="16" ariaLabel="Icon+Text 選取中" [active]="true">
+            <app-icon name="Edit" size="16"></app-icon>
+          </app-icon-btn>
+          <app-icon-btn data-case="icon-text-selected-disabled" propClass="Icon+Text" size="16" ariaLabel="Icon+Text 選取中 停用" [active]="true" [disabled]="true">
+            <app-icon name="Edit" size="16"></app-icon>
+          </app-icon-btn>
+          <span style="font-size:11px;color:#686868;">Icon+Text（選取中）：一般、停用</span>
+        </div>
+      </div>
+    `,
+    moduleMetadata: { imports: [IconBtnComponent, IconComponent] },
+  }),
+};
+
 // ── 載入中（loading）─────────────────────────────────
 // 轉圈取代圖示；不淡化、滑過不變色、點了不送出。焦點留在按鈕上（不加原生 disabled）。
 // tooltip 照常顯示，可以改成「處理中…」這類說明。

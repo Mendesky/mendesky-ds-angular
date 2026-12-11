@@ -49,7 +49,7 @@ const TYPES = {
   '.png': 'image/png',
 };
 
-function serve(dir) {
+export function serve(dir) {
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     let file = path.join(dir, decodeURIComponent(url.pathname));
@@ -151,7 +151,7 @@ const CTA_STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', a
 export const EXPECTED_CELLS = 172;
 
 // ── 顏色 ──
-function parse(css) {
+export function parse(css) {
   if (css.startsWith('#')) return [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16)).concat(1);
   const srgb = css.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/);
   if (srgb) return [srgb[1], srgb[2], srgb[3]].map((v) => Math.round(+v * 255)).concat(srgb[4] === undefined ? 1 : +srgb[4]);
@@ -159,9 +159,9 @@ function parse(css) {
   if (!m) throw new Error(`讀不懂的顏色：${css}`);
   return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
 }
-const hex = ([r, g, b]) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+export const hex = ([r, g, b]) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 /** 含透明度的比對用字串：不透明寫 #rrggbb，透明度 < 1 時後面加 /a */
-const own = (css) => { const c = parse(css); return c[3] === 1 ? hex(c) : `${hex(c)}/${+c[3].toFixed(2)}`; };
+export const own = (css) => { const c = parse(css); return c[3] === 1 ? hex(c) : `${hex(c)}/${+c[3].toFixed(2)}`; };
 function lum([r, g, b]) {
   const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
@@ -175,7 +175,7 @@ export function contrast(a, b) {
 const r2 = (v) => (v === null || v === undefined ? '' : v.toFixed(2));
 const r3 = (v) => (v === null || v === undefined ? 'null' : v.toFixed(3));
 /** 前景（可半透明）蓋在不透明背景上看到的顏色 */
-const over = ([r, g, b, a], [R, G2, B]) => [r * a + R * (1 - a), g * a + G2 * (1 - a), b * a + B * (1 - a), 1];
+export const over = ([r, g, b, a], [R, G2, B]) => [r * a + R * (1 - a), g * a + G2 * (1 - a), b * a + B * (1 - a), 1];
 
 /** 在頁面裡讀一顆按鈕：底色一路往外蓋到不透明為止（頁面最底當白色）、文字色、標題與說明色、每個框的字色與框線色、焦點框 */
 async function read(page, sel) {
@@ -199,7 +199,7 @@ async function read(page, sel) {
     };
   }, sel);
 }
-function effectiveBg(layers, canvas) {
+export function effectiveBg(layers, canvas) {
   // 由外往內蓋：最外層先蓋在頁面底色（強制色彩時是 Canvas，平常當白色）
   const base = parse(canvas);
   let c = base[3] === 1 ? base : [255, 255, 255, 1];
@@ -219,7 +219,7 @@ async function accName(locator) {
  * 按鈕移動過、或 hover 之後版面又動了，滑鼠會落在按鈕外，量到的就是平常的樣子。2026-12-08 CI 出現過一次
  * （elevated primary 雙行的「按下」量到平常的顏色）。所以每次都先確認，沒套上就重新移過去，最多 3 次。
  */
-async function hoverOn(btn) {
+export async function hoverOn(btn) {
   for (let i = 0; i < 3; i++) {
     await btn.hover();
     if (await btn.evaluate((el) => el.matches(':hover'))) return true;
@@ -227,7 +227,7 @@ async function hoverOn(btn) {
   return false;
 }
 /** 在按鈕上按下滑鼠，確認 :active 真的套上才回 true；沒套上就放開、重新移過去再按，最多 3 次。按下後由呼叫端放開 */
-async function pressOn(page, btn) {
+export async function pressOn(page, btn) {
   for (let i = 0; i < 3; i++) {
     await btn.hover();
     await page.mouse.down();
