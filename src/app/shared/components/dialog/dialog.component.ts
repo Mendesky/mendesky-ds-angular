@@ -28,6 +28,7 @@ interface DialogView {
   showCancel: boolean;
   cancelText: string;
   loading: boolean;
+  loadingLabel: string;
 }
 
 @Component({
@@ -55,6 +56,12 @@ export class DialogComponent implements OnChanges, OnDestroy {
   /** 取消（次要）按鈕文字。預設「取消並關閉」維持既有 dialog 外觀；可依情境覆寫（如 wizard 放棄確認用「繼續新建」）。 */
   @Input() cancelText = '取消並關閉';
   @Input() loading = false;
+  /**
+   * 讀取中念給報讀軟體聽的話（例：「處理中」），原樣傳給確認鈕（app-button 的 loadingLabel）。
+   * 設了就在確認鈕旁放一個一直存在、看不見的 role="status"，讀取中填字、結束清空；在卡片裡面，aria-modal 打開時報讀軟體也念得到。
+   * 沒設就不放，讀取中不會主動念任何話。一開始就設好，不要跟著 loading 一起切換（第一次常常不會念）。
+   */
+  @Input() loadingLabel = '';
 
   @Output() cancel = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<void>();
@@ -81,6 +88,7 @@ export class DialogComponent implements OnChanges, OnDestroy {
       showCancel: this.showCancel,
       cancelText: this.cancelText,
       loading: this.loading,
+      loadingLabel: this.loadingLabel,
     };
   }
 

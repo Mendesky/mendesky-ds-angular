@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const dialogDoc: ComponentApi = {
   id: 'dialog',
   selector: 'app-dialog',
-  summary: '[isOpen] header content propClass: Warning|Normal confirmText confirmIcon showCancel cancelText loading · (cancel) (confirm)',
+  summary: '[isOpen] header content propClass: Warning|Normal confirmText confirmIcon showCancel cancelText loading loadingLabel · (cancel) (confirm)',
   props: [
     {
       name: 'isOpen',
@@ -52,7 +52,13 @@ export const dialogDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '確認按鈕顯示 loading spinner（API 飛行中），不能按：點擊、Enter、Space 都不送 (confirm)。焦點在確認鈕上的話會留在原處（不是原生 disabled，改用 aria-disabled、aria-busy），名稱還是 confirmText；取消按鈕不受影響',
+      desc: '確認按鈕顯示 loading spinner（API 飛行中），不能按：點擊、Enter、Space 都不送 (confirm)。焦點在確認鈕上的話會留在原處（不是原生 disabled，改用 aria-disabled、aria-busy），名稱還是 confirmText；取消按鈕不受影響。要讓報讀軟體念出在等什麼，設 loadingLabel',
+    },
+    {
+      name: 'loadingLabel',
+      type: 'string',
+      default: "''",
+      desc: '讀取中念給報讀軟體聽的話（例：「處理中」），原樣傳給確認鈕（同 app-button 的 loadingLabel）。設了就在確認鈕旁放一個一直存在、看不見的 role="status"，在卡片裡面（aria-modal 打開時報讀軟體也念得到）；讀取中填字、結束清空。沒設就不放，讀取中不會主動念任何話。一開始就設好、不要跟著 loading 一起切換：報讀軟體只念已經在畫面上的區域裡新出現的字，打開時已經是讀取中、loadingLabel 跟 loading 同時設，或讀取中換 propClass（確認鈕會重新建立），第一次常常不會念。淡出期間跟標題、內文一樣停在關閉當下的值',
     },
     {
       name: '(cancel)',
