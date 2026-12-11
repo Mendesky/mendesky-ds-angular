@@ -591,7 +591,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (failures.length) {
     console.error(`按鈕顏色檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
-    process.exit(1);
+    // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
+    process.exitCode = 1;
+  } else {
+    console.log(`按鈕顏色檢查通過：${cells} 格；filled primary、次要按鈕換深藍的狀態、紅綠換色後的狀態，文字、提示、雙行的標題和說明對比都 ≥ 4.5，次要按鈕的圖示、內容也是，新增入口兩種跟 filled primary 同色，其他外觀照記錄的值沒變，強制色彩下框線看得到，報讀名稱跟改之前一樣`);
   }
-  console.log(`按鈕顏色檢查通過：${cells} 格；filled primary、次要按鈕換深藍的狀態、紅綠換色後的狀態，文字、提示、雙行的標題和說明對比都 ≥ 4.5，次要按鈕的圖示、內容也是，新增入口兩種跟 filled primary 同色，其他外觀照記錄的值沒變，強制色彩下框線看得到，報讀名稱跟改之前一樣`);
 }

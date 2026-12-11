@@ -1,7 +1,6 @@
 <div class="es-wrapper"
   [class.es-wrapper--error]="isError"
-  [attr.role]="isError ? 'status' : null"
-  [attr.tabindex]="isError ? -1 : null">
+  [attr.role]="isError ? 'status' : null">
 
   <ng-container *ngIf="isError; else emptyScene">
     <app-icon class="es-error-icon" name="Alert-Info" size="24" aria-hidden="true"></app-icon>

@@ -318,7 +318,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (failures.length) {
     console.error(`冒煙測試失敗（${failures.length} 項，共 ${visited} 頁）：`);
     for (const f of failures) console.error(`  - ${f}`);
-    process.exit(1);
+    // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
+    process.exitCode = 1;
+  } else {
+    console.log(`冒煙測試通過：${visited} 頁都畫出內容、沒有錯誤；${specs.filter(hasV2).length} 個元件的第 2 版欄位都跟規格一致；${narrowChecked} 個嵌入的範例在 ${EMBED_WIDTH}px 寬沒有橫向捲軸`);
   }
-  console.log(`冒煙測試通過：${visited} 頁都畫出內容、沒有錯誤；${specs.filter(hasV2).length} 個元件的第 2 版欄位都跟規格一致；${narrowChecked} 個嵌入的範例在 ${EMBED_WIDTH}px 寬沒有橫向捲軸`);
 }

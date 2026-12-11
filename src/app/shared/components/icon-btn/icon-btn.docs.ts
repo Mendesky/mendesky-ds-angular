@@ -14,7 +14,7 @@ export const iconBtnDoc: ComponentApi = {
       name: 'propClass',
       type: 'IconBtnClass',
       default: "'Normal'",
-      desc: 'Normal | Warning | CardBtn | CardBtnPdSmall | Modal | SectionBtn | Drag | Block | Block-Transparent | PrimaryFilled。PrimaryFilled 是深藍底 #1a6489 配白色圖示、圓角方形，給頁面主要的新增入口，搭配 size="12"；滑過底色變淺成 #287ea9、按下變深成 #0f4a67（跟 app-button 的 filled primary 同色），停用 40% 不透明；外觀同全域 .app-action-cta-btn。Normal、CardBtnPdSmall 滑過變藍 #287ea9、按下 #1a6489、選取中（active）綠 #538227，圖示都是白色。選取中再滑過或按下：Normal 變深綠 #446b20；CardBtnPdSmall 變成跟沒選取一樣的 #287ea9、#1a6489。Warning 滑過 #a53b3b、按下 #812e2e；CardBtn 按下 #bebebe 配 #535353 圖示。放在白底頁面上（Modal 放在深色底上），每種外觀平常、滑過、按下、選取中的圖示對比都至少 3:1。**沒有 Floating**（2026-08-18 撤除）：DS 外部化成 @mendesky/ds-angular 後該 variant 不存在。要「浮在 backdrop 上的白底圓鈕」請用 SectionBtn（size=24 剛好 44×44、透明底），白底圓形與落影由消費端的 wrapper 出（外包一層白底圓形容器並加落影）。',
+      desc: 'Normal | Warning | CardBtn | CardBtnPdSmall | Modal | SectionBtn | Drag | Block | Block-Transparent | PrimaryFilled。PrimaryFilled 是深藍底 #1a6489 配白色圖示、圓角方形，給頁面主要的新增入口，搭配 size="12"；滑過底色變淺成 #287ea9、按下變深成 #0f4a67（跟 app-button 的 filled primary 同色），停用 40% 不透明；外觀同全域 .app-action-cta-btn。Normal、CardBtnPdSmall 滑過變藍 #287ea9、按下 #1a6489、選取中（active）綠 #538227，圖示都是白色。選取中再用滑鼠滑過或按下：Normal 變深綠 #446b20；CardBtnPdSmall 變成跟沒選取一樣的 #287ea9、#1a6489。選取中用鍵盤按住空白鍵（滑鼠不在按鈕上）時，兩種都是按下的藍 #1a6489。Warning 滑過 #a53b3b、按下 #812e2e；CardBtn 按下 #bebebe 配 #535353 圖示。放在白底頁面上（Modal 放在深色底上），每種外觀平常、滑過、按下、選取中的圖示對比都至少 3:1。Modal 的前提是使用端把圖示設成白色（範例在 #1c1c2e 上是 16.73:1）；沿用預設的灰 #686868 時，平常只有 3.00:1，滑過 1.88:1、按下 1.11:1。**沒有 Floating**（2026-08-18 撤除）：DS 外部化成 @mendesky/ds-angular 後該 variant 不存在。要「浮在 backdrop 上的白底圓鈕」請用 SectionBtn（size=24 剛好 44×44、透明底），白底圓形與落影由消費端的 wrapper 出（外包一層白底圓形容器並加落影）。',
     },
     {
       name: 'active',

@@ -29,6 +29,6 @@ test('沒乘透明度會算錯（防止又回到只拿字色算）', () => {
   assert.notEqual(contrast(parse(LOADING_LOOK.color), parse(LOADING_LOOK.bg)).toFixed(2), LOADING_LOOK.ratio.toFixed(2));
 });
 
-test('格數＝外觀 × 5 個狀態＋強制色彩＋處理中停用', () => {
-  assert.equal(EXPECTED_CELLS, APPEARANCES.length * 5 + APPEARANCES.length + 1);
+test('格數＝外觀 × 5 個狀態＋強制色彩 × 3 個狀態（平常、滑過、按下）＋處理中停用', () => {
+  assert.equal(EXPECTED_CELLS, APPEARANCES.length * 5 + APPEARANCES.length * 3 + 1);
 });

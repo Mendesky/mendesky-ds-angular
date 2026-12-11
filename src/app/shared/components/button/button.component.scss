@@ -195,7 +195,8 @@
    畫面上的字是 #7b7b7b、對比約 3.42:1；處理中算暫時不能用，WCAG 1.4.3 不要求 4.5:1，這支不改外觀。
    不再用 pointer-events: none：它讓滑鼠點穿過按鈕落在外層 app-button 上，使用端寫的 (click) 照樣觸發；
    現在點擊落在按鈕上，由 onClick 擋住。滑過、按下、Space 按住都不換色（蓋掉各外觀的 :hover、:active 與 aria-disabled 的游標）。
-   同時設了 disabled 時是原生停用，走 .btn:disabled 與 .btn--loading:disabled，不經過這裡。 */
+   同時設了 disabled 時是原生停用，外觀由 .btn:disabled 與 .btn--loading:disabled 給；
+   再加 clickableWhenDisabled 時按鈕也有 aria-disabled，這裡的規則也會套上，值一樣，外觀不變。 */
 .btn--loading[aria-disabled="true"],
 .btn--loading[aria-disabled="true"]:hover,
 .btn--loading[aria-disabled="true"]:active {

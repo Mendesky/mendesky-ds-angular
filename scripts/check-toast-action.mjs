@@ -411,7 +411,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (failures.length) {
     console.error(`toast 按鈕檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
-    process.exit(1);
+    // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
+    process.exitCode = 1;
+  } else {
+    console.log(`toast 按鈕檢查通過：4 種寬度的版面、容器裡桌面右緣對齊與手機填滿、${rows.length} 格顏色都對，字對底 ≥ ${TEXT_MIN}:1、焦點框 ≥ ${RING_MIN}:1；強制色彩下 ${forcedRows.length} 種 toast 的外框、字、分隔線、焦點框都看得到`);
   }
-  console.log(`toast 按鈕檢查通過：4 種寬度的版面、容器裡桌面右緣對齊與手機填滿、${rows.length} 格顏色都對，字對底 ≥ ${TEXT_MIN}:1、焦點框 ≥ ${RING_MIN}:1；強制色彩下 ${forcedRows.length} 種 toast 的外框、字、分隔線、焦點框都看得到`);
 }

@@ -16,6 +16,7 @@
   (click)="onClick($event)"
   (keydown)="onKeydown($event)"
   (keyup)="onKeyup($event)"
+  (blur)="onBlur()"
 >
   <app-spinner *ngIf="loading"              class="btn__spinner" [size]="spinnerSize" [decorative]="true"></app-spinner>
   <app-icon  *ngIf="!loading && leftIcon"   [name]="leftIcon"    [size]="iconSizeStr" style="color:currentColor;flex-shrink:0"></app-icon>
