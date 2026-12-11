@@ -88,5 +88,7 @@ jobs:
       - run: node scripts/check-toast-action.mjs storybook-static
       # 按鈕滑過、按下、鍵盤焦點、強制色彩：Karma 進不去這些狀態，在範例網站上用真的滑鼠、鍵盤量
       - run: node scripts/check-button-colors.mjs storybook-static
+      # icon-btn 各外觀的平常、鍵盤焦點、滑過、按下、停用、強制色彩：同上，圖示對底色要 3:1
+      - run: node scripts/check-icon-btn-colors.mjs storybook-static
       # 頭像滑過、按下、鍵盤焦點、強制色彩、減少動態，兩個字放不放得進圓（要 Noto Sans TC）：同上，在範例網站量
       - run: node scripts/check-avatar.mjs storybook-static

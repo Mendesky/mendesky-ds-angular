@@ -18,14 +18,13 @@ export type IconBtnSize = '12' | '16-' | '16' | '24' | '32' | '36' | '48';
  * - Drag               : 拖曳把手，透明底，cursor: grab
  * - Block              : 矩形（非圓形），白底，padding 非對稱（6px h / 1px v）
  * - Block-Transparent  : 矩形（非圓形），透明底，同 Block 尺寸
- * - Icon+Text          : 圓形灰底 + 下方文字標籤，垂直排列（需搭配 label input）
  * - PrimaryFilled      : 深藍底 #1a6489、白色圖示、圓角方形；頁面主要的新增入口（例：頁首新增鈕），搭配 size="12"。
  *                        外觀同全域 .app-action-cta-btn：滑過 #287ea9、按下 #0f4a67、停用 40% 不透明
  */
 export type IconBtnClass =
   | 'Normal' | 'Warning' | 'CardBtn' | 'CardBtnPdSmall'
   | 'Modal' | 'SectionBtn' | 'Drag' | 'Block' | 'Block-Transparent'
-  | 'Icon+Text' | 'PrimaryFilled';
+  | 'PrimaryFilled';
 
 /** aria-haspopup 的值：這顆按鈕會打開哪一種浮層。目前只開放 'menu'（打開放了 app-menu-item 的 app-action-menu） */
 export type IconBtnAriaHaspopup = 'menu';
@@ -84,9 +83,6 @@ export class IconBtnComponent {
   /** 選單現在開著沒（aria-expanded，落在內層 button）；null＝不輸出，true／false 照實輸出 */
   @Input() ariaExpanded: boolean | null = null;
 
-  /** 文字標籤（僅 Icon+Text 模式顯示，呈現在圓形按鈕下方） */
-  @Input() label = '';
-
   /** tooltip 文字，有值才顯示 */
   @Input() tooltip = '';
 
@@ -121,7 +117,6 @@ export class IconBtnComponent {
     'Drag':              'icon-btn--drag',
     'Block':             'icon-btn--block',
     'Block-Transparent': 'icon-btn--block-transparent',
-    'Icon+Text':         'icon-btn--icon-text',
     'PrimaryFilled':     'icon-btn--primary-filled',
   };
 
