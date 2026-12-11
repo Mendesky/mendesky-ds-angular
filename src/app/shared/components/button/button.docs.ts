@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const buttonDoc: ComponentApi = {
   id: 'button',
   selector: 'app-button',
-  summary: 'variant: filled|tonal|outlined|ghost|elevated · color: primary|success|danger|neutral · size: XXS|XS|S|M|L · leftIcon/rightIcon · [disabled] [fullWidth] [loading] · [clickableWhenDisabled] [disabledMessage] · ariaLabel [ariaPressed] [ariaCurrent] · ariaHaspopup [ariaExpanded] · (btnClick) (disabledClick)',
+  summary: 'variant: filled|tonal|outlined|ghost|elevated · color: primary|success|danger|neutral · size: XXS|XS|S|M|L · leftIcon/rightIcon · [disabled] [fullWidth] [loading] loadingText loadingLabel · [clickableWhenDisabled] [disabledMessage] · ariaLabel [ariaPressed] [ariaCurrent] · ariaHaspopup [ariaExpanded] · (btnClick) (disabledClick)',
   props: [
     {
       name: 'variant',
@@ -55,13 +55,19 @@ export const buttonDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '載入中狀態；按鈕換成停用的灰底，app-spinner 取代 icon（XXS、XS、S 12px；M 16px；L 24px），點擊無效',
+      desc: '處理中狀態；按鈕換成灰底 #e7e7e7、#686868 字（字與轉圈另疊 85% 透明度，畫面上約 #7b7b7b、對比 3.42:1；處理中算暫時不能用，WCAG 1.4.3 不要求 4.5:1），app-spinner 取代 icon（XXS、XS、S 12px；M 16px；L 24px）。點擊、Enter、Space 都不送 btnClick；點擊不冒泡（寫在 app-button 上的 (click) 與 document 層的「點外面就關」都收不到），Enter、Space 的 keydown 也不往外層傳；處理中按下、處理結束時還按著的 Enter 連發與 Space 放開也不送；滑過、按下不換色。焦點留在按鈕上（不設原生 disabled，改用 aria-disabled="true"、aria-busy="true"），用鍵盤送出的人處理結束後還在原處（Safari 用滑鼠點按鈕時本來就不會把焦點放到按鈕上）。處理中不要另外把 disabled 綁成同一個條件（例如 [disabled]="saving" [loading]="saving"），那樣會以 disabled 為準、焦點照舊掉走。沒設 loadingText 時，按鈕裡的字（文字、投影內容、標籤、說明、快捷鍵）都收成看不見、報讀照念，按鈕名稱跟處理前一樣。強制色彩下字、框線、轉圈是系統的停用色（GrayText），跟原生停用一樣。同時設了 disabled 時以 disabled 為準：原生停用，clickableWhenDisabled 也一樣。要讓報讀軟體念出在等什麼，設 loadingLabel',
     },
     {
       name: 'loadingText',
       type: 'string',
       default: "''",
-      desc: 'loading=true 時顯示的替換文字（選填）',
+      desc: 'loading=true 時顯示的替換文字（選填）。它換掉按鈕上的字，等於換按鈕名稱，報讀軟體不會主動念；要念出來用 loadingLabel',
+    },
+    {
+      name: 'loadingLabel',
+      type: 'string',
+      default: "''",
+      desc: '處理中念給報讀軟體聽的話（例：「送出中」）。設了就在按鈕外面放一個一直存在、看不見的 role="status"，處理中填字、結束清空；同時設了 disabled 時不填。沒設就不放，處理中不會主動念任何話。loadingLabel 一開始就設好、不要跟著 loading 一起切換：報讀軟體只念已經在畫面上的區域裡新出現的字，按鈕一出現就是處理中、或 loadingLabel 跟 loading 同時設時，第一次常常不會念',
     },
     {
       name: 'description',

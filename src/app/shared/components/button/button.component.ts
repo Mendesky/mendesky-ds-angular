@@ -47,6 +47,11 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
   @Input() fullWidth = false;
   @Input() loading = false;
   @Input() loadingText = '';
+  /**
+   * 處理中念給報讀軟體聽的話（例：「送出中」）。設了就在按鈕外面放一個一直存在、看不見的 role="status"，
+   * 處理中填字、結束清空。沒設就不放，報讀軟體只從按鈕的 aria-busy、aria-disabled 知道暫時不能按。
+   */
+  @Input() loadingLabel = '';
   /** 雙行模式：名稱下方的說明文字（選填）。有值時按鈕變 auto height、文字靠左 */
   @Input() description = '';
 
@@ -142,14 +147,57 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
     console.warn('[app-button] 按鈕沒有文字也沒有 ariaLabel，報讀軟體念不出名稱。只有圖示時改用 app-icon-btn，或設定 ariaLabel。');
   }
 
+  /**
+   * 處理中、而且沒有停用。處理中不設原生 disabled（焦點在按鈕上時瀏覽器會把焦點丟到 body），
+   * 改用 aria-disabled＋aria-busy；同時設了 disabled 時以 disabled 為準（原生停用）。跟 app-icon-btn 一樣。
+   */
+  get busy(): boolean {
+    return this.loading && !this.disabled;
+  }
+
+  /** 處理中而且沒設 loadingText：按鈕裡的字留著但看不見，名稱跟處理前一樣 */
+  get keepName(): boolean {
+    return this.loading && !this.loadingText;
+  }
+
   get disabledTooltipInput(): string | string[] {
     if (!this.clickableWhenDisabled || !this.disabled) return '';
     if (!this._disabledClickedOnce()) return '';
     return this.disabledMessage;
   }
 
-  onClick(): void {
-    if (this.loading) return;
+  /** 處理中按下的 Enter 或 Space（還沒放開）。按住跨過處理結束時，放開或連發不能再送一次 */
+  private readonly _keysHeldSinceBusy = new Set<string>();
+
+  /**
+   * 處理中焦點留在按鈕上，Enter、Space 會打在按鈕上（原生停用時焦點已經掉走，打不到）：
+   * - 處理中：不讓按鍵觸發點擊，也不往外層傳（外層寫了「按 Enter 送出」的話會再送一次）。
+   * - 處理中按下、處理結束時還按著：Enter 連發、Space 放開都不觸發點擊，放開後才恢復。
+   */
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (this.busy) {
+      this._keysHeldSinceBusy.add(event.key);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.repeat && this._keysHeldSinceBusy.has(event.key)) event.preventDefault();
+  }
+
+  /** Chrome 在 Space 按下被擋之後，放開本來就不會觸發點擊；這裡另外擋一次，給沒實測的瀏覽器 */
+  onKeyup(event: KeyboardEvent): void {
+    if (!this._keysHeldSinceBusy.delete(event.key)) return;
+    event.preventDefault();
+  }
+
+  onClick(event: Event): void {
+    // 處理中不設原生 disabled，Enter、Space、滑鼠點都會產生 click：不送事件，也不讓它冒泡到使用端寫在 <app-button> 上的 (click)。
+    // 代價：document 層的監聽（例如「點外面就關」）也收不到這次點擊
+    if (this.loading) {
+      event.stopPropagation();
+      return;
+    }
     if (this.disabled) {
       if (this.clickableWhenDisabled) {
         this._disabledClickedOnce.set(true);

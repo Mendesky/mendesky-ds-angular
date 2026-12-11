@@ -447,24 +447,26 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(card()).withContext('0.3 秒時已移除').toBeNull();
   });
 
-  it('讀取中：焦點在確認鈕上時，確認鈕一停用焦點就掉到頁面最上面；確認鈕沒有名稱', async () => {
+  it('讀取中：焦點在確認鈕上時留在確認鈕上；確認鈕的名稱還是確認的文字', async () => {
     await open();
     buttons()[1].focus();
     expect(document.activeElement).toBe(buttons()[1]);
     host.loading = true;
     await settle();
-    // 瀏覽器在下一次更新畫面時才把焦點從停用的元素移走
+    // 瀏覽器在下一次更新畫面時才把焦點從停用的元素移走：等兩幀再看
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const confirm = buttons()[1];
-    expect(confirm.disabled).toBeTrue();
-    expect(document.activeElement).withContext('焦點掉到頁面').toBe(document.body);
+    expect(confirm.disabled).withContext('不是原生停用').toBeFalse();
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(confirm.getAttribute('aria-busy')).toBe('true');
+    expect(document.activeElement).withContext('焦點留在確認鈕上').toBe(confirm);
     for (const attr of ['aria-label', 'aria-labelledby']) {
       expect(confirm.hasAttribute(attr)).withContext(attr).toBeFalse();
     }
     const readable = Array.from(confirm.querySelectorAll('*')).filter((el) => !el.closest('[aria-hidden="true"]'));
     const text = readable.flatMap((el) => Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent!.trim()));
     const own = Array.from(confirm.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent!.trim());
-    expect([...own, ...text].join('')).withContext('文字被拿掉，轉圈不念').toBe('');
+    expect([...own, ...text].join('')).withContext('名稱是確認的文字，轉圈不念').toBe('確認封存');
     expect(confirm.querySelector('app-spinner')!.getAttribute('aria-hidden')).toBe('true');
   });
 
@@ -484,13 +486,14 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('讀取中：確認鈕換成轉圈並停用、點了不送出；取消鈕照常可按，Esc 照常送出 cancel', async () => {
+  it('讀取中：確認鈕換成轉圈、不能按，點了不送出；取消鈕照常可按，Esc 照常送出 cancel', async () => {
     await open({ loading: true });
     const [cancel, confirm] = buttons();
-    expect(confirm.disabled).toBeTrue();
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
     expect(confirm.querySelector('app-spinner')).not.toBeNull();
     expect(confirm.querySelector('app-icon')).toBeNull();
-    expect(confirm.textContent).not.toContain('確認封存');
+    expect(Array.from(confirm.querySelectorAll('.btn__text')).filter((el) => !el.classList.contains('btn__sr')).length)
+      .withContext('看得到的字收起來').toBe(0);
     confirm.click();
     expect(host.log).toEqual([]);
     expect(cancel.disabled).toBeFalse();

@@ -128,7 +128,7 @@ describe('DialogComponent — 淡出期間畫面停在關閉當下', () => {
     host.loading = false;
     render();
     expectLeaving();
-    expect(confirmBtn().disabled).withContext('仍是讀取中').toBeTrue();
+    expect(confirmBtn().getAttribute('aria-busy')).withContext('仍是讀取中').toBe('true');
   });
 
   it('關閉後、淡出中的下一次變更偵測才換字：畫面仍是關閉當下的字', async () => {
@@ -189,7 +189,7 @@ describe('DialogComponent — 淡出期間畫面停在關閉當下', () => {
     expect(body()).toBe('新的內文');
     expect(warningIcon()).withContext('換成 Normal').toBeNull();
     expect(buttons().length).withContext('取消鈕拿掉').toBe(1);
-    expect(confirmBtn().disabled).withContext('讀取中').toBeTrue();
+    expect(confirmBtn().getAttribute('aria-busy')).withContext('讀取中').toBe('true');
     // 等過原本那次關閉的 250ms 計時器：重開時已取消，卡片不能被移除
     await wait(300);
     await settle();

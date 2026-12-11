@@ -256,7 +256,7 @@ describe('EmptyStateComponent', () => {
       const b = btn.componentInstance as ButtonComponent;
       expect(b.loading).toBeTrue();
       expect(btn.nativeElement.textContent).toContain('重試中');
-      // 直接觸發 app-button 的 btnClick，繞過原生 disabled，驗元件自己的守門
+      // 直接觸發 app-button 的 btnClick，繞過按鈕自己的處理中判斷，驗元件自己的守門
       btn.triggerEventHandler('btnClick');
       expect(host.retryCount).toBe(0);
     });
@@ -272,50 +272,45 @@ describe('EmptyStateComponent', () => {
       expect(host.retryCount).toBe(1);
     });
 
-    it('焦點在重試鈕上時進入重試中 → 焦點移到錯誤區塊本身，不掉出區塊', () => {
+    // 重試鈕處理中不再是原生停用（app-button 改用 aria-disabled），焦點本來就留在按鈕上，元件不必搬焦點。
+    // 瀏覽器在下一次更新畫面時才把焦點從停用的元素移走，所以斷言前等兩幀。
+    const waitFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+    it('焦點在重試鈕上時進入重試中 → 焦點留在重試鈕上', async () => {
       const nativeBtn = retryButton().nativeElement.querySelector('button') as HTMLButtonElement;
       nativeBtn.focus();
       expect(document.activeElement).toBe(nativeBtn);
       host.retrying = true;
       fixture.detectChanges();
-      expect(document.activeElement).toBe(wrapper());
+      await waitFrames();
+      expect(document.activeElement).toBe(retryButton().nativeElement.querySelector('button'));
+      expect(document.activeElement).not.toBe(wrapper());
     });
 
-    it('焦點不在重試鈕上時進入重試中 → 不搶焦點', () => {
+    it('焦點不在重試鈕上時進入重試中 → 不搶焦點', async () => {
       const outside = document.createElement('button');
       document.body.appendChild(outside);
       outside.focus();
       host.retrying = true;
       fixture.detectChanges();
+      await waitFrames();
       expect(document.activeElement).toBe(outside);
       outside.remove();
     });
 
-    it('重試仍失敗（retrying 改回 false）時焦點還在錯誤區塊上 → 移回重試鈕，再按 Enter 就能再試', () => {
+    it('重試仍失敗（retrying 改回 false）→ 焦點還在重試鈕上，再按一次就能再試', async () => {
       const nativeBtn = retryButton().nativeElement.querySelector('button') as HTMLButtonElement;
       nativeBtn.focus();
       host.retrying = true;
       fixture.detectChanges();
-      expect(document.activeElement).toBe(wrapper());
+      await waitFrames();
       host.retrying = false;
       fixture.detectChanges();
+      await waitFrames();
       const btnAfter = retryButton().nativeElement.querySelector('button') as HTMLButtonElement;
-      expect(btnAfter.disabled).toBeFalse();
       expect(document.activeElement).toBe(btnAfter);
-    });
-
-    it('重試仍失敗時焦點已經離開錯誤區塊 → 不搶焦點', () => {
-      const nativeBtn = retryButton().nativeElement.querySelector('button') as HTMLButtonElement;
-      nativeBtn.focus();
-      host.retrying = true;
-      fixture.detectChanges();
-      const outside = document.createElement('button');
-      document.body.appendChild(outside);
-      outside.focus();
-      host.retrying = false;
-      fixture.detectChanges();
-      expect(document.activeElement).toBe(outside);
-      outside.remove();
+      btnAfter.click();
+      expect(host.retryCount).toBe(1);
     });
 
     it('預設版本（不帶 variant）即使接了 retry 也不出現重試鈕、沒有 role 與 tabindex', () => {

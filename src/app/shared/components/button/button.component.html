@@ -2,8 +2,9 @@
   #btn
   class="btn"
   [ngClass]="[sizeClass, variantClass, fullWidth ? 'btn--full' : '', loading ? 'btn--loading' : '', description ? 'btn--has-desc' : '']"
-  [disabled]="(disabled && !clickableWhenDisabled) || loading"
-  [attr.aria-disabled]="clickableWhenDisabled && disabled ? 'true' : null"
+  [disabled]="disabled && (!clickableWhenDisabled || loading)"
+  [attr.aria-disabled]="(clickableWhenDisabled && disabled) || busy ? 'true' : null"
+  [attr.aria-busy]="busy ? 'true' : null"
   [attr.aria-label]="ariaLabel || null"
   [attr.aria-pressed]="ariaPressed"
   [attr.aria-current]="ariaCurrent"
@@ -12,22 +13,31 @@
   [appErrorTooltip]="disabledTooltipInput"
   [errorPosition]="'top'"
   type="button"
-  (click)="onClick()"
+  (click)="onClick($event)"
+  (keydown)="onKeydown($event)"
+  (keyup)="onKeyup($event)"
 >
   <app-spinner *ngIf="loading"              class="btn__spinner" [size]="spinnerSize" [decorative]="true"></app-spinner>
   <app-icon  *ngIf="!loading && leftIcon"   [name]="leftIcon"    [size]="iconSizeStr" style="color:currentColor;flex-shrink:0"></app-icon>
-  <app-label *ngIf="!loading && leftLabel"  [text]="leftLabel.text"   [color]="leftLabel.color"   [size]="leftLabel.size   || labelSize"></app-label>
-  <app-label *ngIf="!loading && centerLabel" [text]="centerLabel.text" [color]="centerLabel.color" [size]="centerLabel.size || labelSize"></app-label>
+  <!-- 處理中沒設 loadingText（keepName）：放在按鈕裡的字（標籤、文字、投影內容、說明、快捷鍵）都留著但收成看不見，報讀照念，
+       按鈕名稱跟處理前一樣（焦點會留在按鈕上，名稱不能變短或不見）。設了 loadingText 時名稱就是 loadingText，其他都拿掉。 -->
+  <app-label *ngIf="leftLabel && (!loading || keepName)"   [class.btn__sr]="loading" [text]="leftLabel.text"   [color]="leftLabel.color"   [size]="leftLabel.size   || labelSize"></app-label>
+  <app-label *ngIf="centerLabel && (!loading || keepName)" [class.btn__sr]="loading" [text]="centerLabel.text" [color]="centerLabel.color" [size]="centerLabel.size || labelSize"></app-label>
   <span      *ngIf="loading && loadingText" class="btn__text">{{ loadingText }}</span>
   <span      *ngIf="!loading && text"       class="btn__text">{{ text }}</span>
+  <span      *ngIf="keepName && text" class="btn__sr">{{ text }}</span>
   <!-- 投影內容 slot：僅在未提供 [text] 時啟用，供需要 inline 粗體等 rich content 的按鈕使用；:empty 時隱藏，icon-only 按鈕不產生多餘 gap。 -->
-  <span      *ngIf="!loading && !text"      class="btn__slot"><ng-content></ng-content></span>
-  <span      *ngIf="!loading && description" class="btn__desc">{{ description }}</span>
-  <app-label *ngIf="!loading && rightLabel" [text]="rightLabel.text"  [color]="rightLabel.color"  [size]="rightLabel.size  || labelSize"></app-label>
+  <span      *ngIf="!text && (!loading || keepName)" class="btn__slot" [class.btn__sr]="loading"><ng-content></ng-content></span>
+  <span      *ngIf="description && (!loading || keepName)" class="btn__desc" [class.btn__sr]="loading">{{ description }}</span>
+  <app-label *ngIf="rightLabel && (!loading || keepName)" [class.btn__sr]="loading" [text]="rightLabel.text"  [color]="rightLabel.color"  [size]="rightLabel.size  || labelSize"></app-label>
   <app-icon  *ngIf="!loading && rightIcon"  [name]="rightIcon"   [size]="iconSizeStr" style="color:currentColor;flex-shrink:0"></app-icon>
   <!-- 快速鍵提示：每個鍵一個框（aria-hidden，只給眼睛看）；.btn__shortcut-text 放原字串，看不見但報讀照念，XXS 改成顯示它 -->
-  <span      *ngIf="!loading && shortcutKeys.length" class="btn__shortcut">
+  <span      *ngIf="shortcutKeys.length && (!loading || keepName)" class="btn__shortcut" [class.btn__sr]="loading">
     <span class="btn__keys" aria-hidden="true"><span *ngFor="let key of shortcutKeys" class="btn__key">{{ key }}</span></span>
     <span class="btn__shortcut-text">{{ shortcut }}</span>
   </span>
 </button>
+<!-- 報讀用：放在按鈕外面（按鈕裡的內容只會被當成按鈕名稱），設了 loadingLabel 就一直存在，處理中才填字（跟 app-icon-btn 同一套） -->
+@if (loadingLabel) {
+  <span class="btn__sr" role="status">{{ busy ? loadingLabel : '' }}</span>
+}
