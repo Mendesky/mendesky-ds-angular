@@ -166,7 +166,7 @@ describe('ProcessModalComponent — 恭喜版彩帶的減少動態', () => {
 
 /**
  * 減少動態：視窗開關都不播動畫——遮罩不淡入、不淡出，卡片關閉時不縮小、不往下移。
- * 做法照 modal-shell、drawer-shell：開了減少動態，遮罩和卡片的進退場一律 animation: none。
+ * 做法照 modal-shell：開了減少動態，遮罩和卡片的進退場一律 animation: none。
  * 移除畫面的計時器不變（250ms），卡片停在原地 250ms 後直接不見；退場中的遮罩照樣點不到。
  * 量法同上一組：把條件剛好是 (prefers-reduced-motion: reduce) 的 @media 原地改成 all，讀算出來的樣式。
  */
@@ -237,7 +237,15 @@ describe('ProcessModalComponent — 開關動畫的減少動態', () => {
     }
   });
 
+  /** 移除畫面靠元件程式的計時器，不讀樣式。所以這條除了改樣式表，還要讓 window.matchMedia 回報「減少動態」：
+   *  元件若改成減少動態時縮短計時器（modal-shell 有 matchMedia 的寫法可抄），這條才會紅。 */
   it('減少動態：關閉 250ms 後畫面照樣拿掉', fakeAsync(() => {
+    const real = window.matchMedia.bind(window);
+    spyOn(window, 'matchMedia').and.callFake((q: string) => {
+      if (q.includes('prefers-reduced-motion')) return { matches: q.includes('reduce'), media: q } as MediaQueryList;
+      return real(q);
+    });
+    expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).withContext('matchMedia 回報減少動態').toBeTrue();
     const restore = emulateReducedMotion();
     try {
       setOpen(true);
