@@ -13,7 +13,8 @@
 //   圖示對它看到的底色（往外一路蓋到不透明）至少 3:1（WCAG 1.4.11），每種情況的平常、焦點、滑過、按下都擋。
 //   例外只有 KNOWN 列的既有問題：印出來、不擋（這次只改使用者選的滑過、按下、選取中，不動它們）。
 //   鍵盤焦點：有焦點框，底色等於平常。焦點框對頁面底色的對比照印；焦點框是全 DS 共用的樣式，不到 3 記成既有問題，不擋。
-//   停用：整顆淡成一半（不透明度 0.5），WCAG 不要求對比，只記數字；滑鼠移上去、按下都不換色。
+//   停用：整顆淡成一半（不透明度 0.5），WCAG 不要求對比，只記數字；滑鼠移上去、按下都不換色（先確認 :hover、:active 真的套上）。
+//   選取中用鍵盤按住空白鍵（滑鼠不在上面）：底色是 SPACE_SELECTED 記的按下色。
 //   強制色彩：每種情況的平常，圖示對底色至少 3:1。
 // 對比跟門檻比的是沒四捨五入的值；印出來才取到小數第 2 位。
 //
@@ -58,6 +59,11 @@ const STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', activ
  * 跟著頁面底色走，這次不改。
  */
 export const KNOWN = { drag: ['normal', 'focus'] };
+/**
+ * 選取中用鍵盤按住空白鍵（滑鼠不在按鈕上）：只套 :active、不套 :hover，「選取中＋滑過」那條不成立，吃到一般的按下色。
+ * 說明檔寫了這件事，這裡鎖住（2026-12-11 實測：Normal、CardBtnPdSmall 都是 #1a6489）。
+ */
+export const SPACE_SELECTED = { 'normal-selected': PRESS, 'card-btn-pd-small-selected': PRESS };
 /** 圖示（WCAG 1.4.11 非文字）、焦點框的門檻 */
 const MIN = 3;
 /**
@@ -110,6 +116,7 @@ export async function checkIconBtnColors(dir, { breakCss = '' } = {}) {
   const notes = [];
   const rows = [];
   let cells = 0;
+  let spaceChecked = 0;
   const open = async (opts = {}) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 1200 }, ...opts });
     await page.goto(`${base}icon-btn--state-colors`);
@@ -139,6 +146,17 @@ export async function checkIconBtnColors(dir, { breakCss = '' } = {}) {
         states.active = await read(page, sel);
         await page.mouse.up();
         await page.mouse.move(0, 0);
+        if (SPACE_SELECTED[name]) {
+          spaceChecked++;
+          await page.keyboard.press('Shift');
+          await btn.focus();
+          await page.keyboard.down(' ');
+          const k = await btn.evaluate((el) => ({ active: el.matches(':active'), hover: el.matches(':hover'), bg: getComputedStyle(el).backgroundColor }));
+          await page.keyboard.up(' ');
+          await btn.blur();
+          if (!k.active || k.hover) failures.push(`${name}・鍵盤按住空白鍵：狀態不對（:active ${k.active}、:hover ${k.hover}），量不到「只套按下」的情況`);
+          else if (own(k.bg) !== own(SPACE_SELECTED[name])) failures.push(`${name}・鍵盤按住空白鍵：底色 ${own(k.bg)}，說明檔寫的是 ${SPACE_SELECTED[name]}`);
+        }
 
         for (const [state, stateName] of Object.entries(STATES)) {
           cells++;
@@ -175,8 +193,11 @@ export async function checkIconBtnColors(dir, { breakCss = '' } = {}) {
         // 停用時滑過、按下都不換色（:hover:not(:disabled)、:active:not(:disabled) 的防護）
         const dBtn = page.locator(dSel);
         await dBtn.hover({ force: true });
+        // 先確認停用的按鈕真的進入了滑過、按下（Chrome 會套 :hover、:active），否則「不換色」會空過
+        if (!(await dBtn.evaluate((el) => el.matches(':hover')))) failures.push(`${name}・停用・滑過：:hover 沒有套上，量不到防護`);
         const dHover = await read(page, dSel);
         await page.mouse.down();
+        if (!(await dBtn.evaluate((el) => el.matches(':active')))) failures.push(`${name}・停用・按下：:active 沒有套上，量不到防護`);
         const dPress = await read(page, dSel);
         await page.mouse.up();
         await page.mouse.move(0, 0);
@@ -218,6 +239,7 @@ export async function checkIconBtnColors(dir, { breakCss = '' } = {}) {
     server.close();
   }
   if (cells !== EXPECTED_CELLS) failures.push(`量了 ${cells} 格，應該是 ${EXPECTED_CELLS} 格`);
+  if (spaceChecked !== Object.keys(SPACE_SELECTED).length) failures.push(`鍵盤按住空白鍵只量了 ${spaceChecked} 種，應該是 ${Object.keys(SPACE_SELECTED).length} 種（範例的 data-case 改名了？）`);
   return { rows, failures, notes, cells };
 }
 
@@ -238,7 +260,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (failures.length) {
     console.error(`icon-btn 顏色檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
-    process.exit(1);
+    // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
+    process.exitCode = 1;
+  } else {
+    console.log(`icon-btn 顏色檢查通過：${cells} 格；每種外觀的平常、鍵盤焦點、滑過、按下、強制色彩，圖示對比都 ≥ ${MIN}（上面列的既有問題除外），顏色等於記錄的值，停用淡成一半、滑過按下都不變色（先確認 :hover、:active 真的套上）；選取中用鍵盤按住空白鍵是按下的藍`);
   }
-  console.log(`icon-btn 顏色檢查通過：${cells} 格；每種外觀的平常、鍵盤焦點、滑過、按下、強制色彩，圖示對比都 ≥ ${MIN}（上面列的既有問題除外），顏色等於記錄的值，停用淡成一半、滑過按下都不變色`);
 }

@@ -58,8 +58,10 @@ export const LOADING_LOOK = { bg: '#e7e7e7', color: '#686868', textOpacity: 0.85
 /** 按鈕字的透明度一路乘到按鈕，疊在底色上，算出畫面上的字色 */
 export const shownText = (color, opacity, bg) => over([...parse(color).slice(0, 3), parse(color)[3] * opacity], parse(bg));
 const STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', press: '滑鼠按住', space: 'Space 按住（只套 :active）' };
-/** 外觀檢查的格數：13 種 × 5 個狀態 ＋ 強制色彩 13 ＋ 處理中＋停用 1 */
-export const EXPECTED_CELLS = APPEARANCES.length * Object.keys(STATES).length + APPEARANCES.length + 1;
+/** 強制色彩量的狀態：滑過、按下也要跟原生停用一樣（樣式另外寫了 :hover、:active，要各量一次） */
+export const FC_STATES = { normal: '平常', hover: '滑過', press: '滑鼠按住' };
+/** 外觀檢查的格數：13 種 × 5 個狀態 ＋ 強制色彩 13 種 × 3 個狀態 ＋ 處理中＋停用 1 */
+export const EXPECTED_CELLS = APPEARANCES.length * Object.keys(STATES).length + APPEARANCES.length * Object.keys(FC_STATES).length + 1;
 
 async function read(page, sel) {
   return page.evaluate((s) => {
@@ -184,12 +186,24 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
     const plain = await fc.evaluate(() => { const b = document.createElement('button'); document.body.appendChild(b); const c = getComputedStyle(b).color; b.remove(); return c; });
     if (ref.color === plain) failures.push(`強制色彩：原生停用的字 ${ref.color} 跟一般按鈕一樣，量不出停用色（標準失效）`);
     for (const name of APPEARANCES) {
-      const g = await read(fc, `app-button[data-case="${name}"] button.btn`);
-      cells++;
-      for (const [part, a, b] of [['字', g.color, ref.color], ['處理中文字', g.text, ref.text], ['轉圈', g.spinnerColor, ref.spinnerColor], ['底色', g.bg, ref.bg]]) {
-        if (a !== b) failures.push(`${name}・強制色彩：${part} ${a}，應該跟原生停用一樣是 ${b}`);
+      const sel = `app-button[data-case="${name}"] button.btn`;
+      const btn = fc.locator(sel);
+      const got = { normal: await read(fc, sel) };
+      if (!(await hoverOn(btn))) failures.push(`${name}・強制色彩・滑過：:hover 沒有套上`);
+      got.hover = await read(fc, sel);
+      if (!(await pressOn(fc, btn))) failures.push(`${name}・強制色彩・滑鼠按住：:active 沒有套上`);
+      got.press = await read(fc, sel);
+      await fc.mouse.up();
+      await fc.mouse.move(0, 0);
+      for (const [k, label] of Object.entries(FC_STATES)) {
+        const g = got[k];
+        cells++;
+        const where = `${name}・強制色彩・${label}`;
+        for (const [part, a, b] of [['字', g.color, ref.color], ['處理中文字', g.text, ref.text], ['轉圈', g.spinnerColor, ref.spinnerColor], ['底色', g.bg, ref.bg]]) {
+          if (a !== b) failures.push(`${where}：${part} ${a}，應該跟原生停用一樣是 ${b}`);
+        }
+        if (g.border !== 'rgba(0, 0, 0, 0)' && g.border !== ref.border) failures.push(`${where}：框線 ${g.border}，應該跟原生停用一樣是 ${ref.border}`);
       }
-      if (g.border !== 'rgba(0, 0, 0, 0)' && g.border !== ref.border) failures.push(`${name}・強制色彩：框線 ${g.border}，應該跟原生停用一樣是 ${ref.border}`);
     }
     await fc.close();
 
@@ -279,6 +293,34 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
         await p.close();
       }
     }
+    // 處理中按住 Space、按著時 Tab 走開（放開落在下一顆）：回來第一次按 Space 照常送出
+    {
+      const spinnerUp = (p) => p.waitForSelector('[data-submit] .btn__spinner', { timeout: 5000 }).then(() => true, () => false);
+      const p = await open('button--loading-keeps-focus', demoSel);
+      try {
+        await p.click('[data-before]');
+        await p.keyboard.press('Tab');
+        await p.keyboard.press('Enter');
+        if (!(await spinnerUp(p))) throw new Error('用 Enter 送出後沒有進入處理中（焦點不在按鈕上？）');
+        await p.keyboard.down(' ');
+        await p.keyboard.press('Tab');
+        await release(p);
+        await p.keyboard.up(' ');
+        if ((await active(p)) !== 'after') failures.push(`按住 Space 再 Tab 走開：焦點在 ${await active(p)}，應該到下一個按鈕`);
+        await p.keyboard.press('Shift+Tab');
+        if ((await active(p)) !== 'submit') failures.push(`按住 Space 再 Tab 走開：Shift+Tab 回來焦點在 ${await active(p)}`);
+        const before = (await count(p)).submits;
+        await p.keyboard.press(' ');
+        await spinnerUp(p);
+        const st = await count(p);
+        if (st.submits !== before + 1) failures.push(`按住 Space 再 Tab 走開：回來按 Space 送出 ${st.submits - before} 次，應該是 1（按鍵紀錄沒在離開時清掉）`);
+        cells++;
+      } catch (e) {
+        failures.push(`按住 Space 再 Tab 走開：${String(e.message).split('\n')[0]}`);
+      } finally {
+        await p.close();
+      }
+    }
     // 焦點不在按鈕上時進入處理中：焦點不動
     {
       const p = await open('button--loading-keeps-focus', demoSel);
@@ -307,7 +349,7 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
     await browser.close();
     server.close();
   }
-  const want = EXPECTED_CELLS + 6;
+  const want = EXPECTED_CELLS + 7;
   if (cells !== want) failures.push(`量了 ${cells} 格，應該是 ${want} 格`);
   return { failures, cells };
 }
@@ -322,7 +364,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (failures.length) {
     console.error(`app-button 處理中檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
-    process.exit(1);
+    // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
+    process.exitCode = 1;
+  } else {
+    console.log(`app-button 處理中檢查通過：${cells} 格；13 種外觀處理中的平常、鍵盤焦點、滑過、滑鼠按住、Space 按住都是灰底 #e7e7e7、字 #686868（疊 85% 後畫面上 #7b7b7b、3.42:1），沒有原生 disabled，有 aria-disabled、aria-busy；強制色彩下平常、滑過、滑鼠按住的字、處理中文字、轉圈、底色都跟原生停用一樣；Enter、Space、滑鼠送出後焦點留在按鈕上，處理中再按不送出、不冒泡、按鍵不往外層傳，按住跨過處理結束不再送，按住時 Tab 走開、回來按 Space 照常送出；結束後 Tab 到下一個；報讀區先在、處理中有字、結束清空；對話框裡焦點不跑出去`);
   }
-  console.log(`app-button 處理中檢查通過：${cells} 格；13 種外觀處理中的平常、鍵盤焦點、滑過、滑鼠按住、Space 按住都是灰底 #e7e7e7、字 #686868（疊 85% 後畫面上 #7b7b7b、3.42:1），沒有原生 disabled，有 aria-disabled、aria-busy；強制色彩下字、處理中文字、轉圈、底色跟原生停用一樣；Enter、Space、滑鼠送出後焦點留在按鈕上，處理中再按不送出、不冒泡、按鍵不往外層傳，按住跨過處理結束不再送；結束後 Tab 到下一個；報讀區先在、處理中有字、結束清空；對話框裡焦點不跑出去`);
 }

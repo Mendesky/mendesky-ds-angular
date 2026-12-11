@@ -176,18 +176,19 @@ export const ActiveState: Story = {
 };
 
 // ── Toggle 模式（aria-pressed） ──────────────────────
+// 切換鈕的外觀用 Normal 或 CardBtnPdSmall（規格寫的；選取中會轉綠），不用 SectionBtn（選取中沒有不同的樣子）。
 export const ToggleMode: Story = {
   render: () => ({
     template: `
       <div style="display:flex;gap:16px;align-items:center;padding:16px;">
         <div style="text-align:center;">
-          <app-icon-btn propClass="SectionBtn" size="16" [toggle]="true" [active]="false" ariaLabel="粗體" tooltip="粗體">
+          <app-icon-btn propClass="Normal" size="16" [toggle]="true" [active]="false" ariaLabel="粗體" tooltip="粗體">
             <app-icon name="Bold" size="16"></app-icon>
           </app-icon-btn>
           <div style="font-size:11px;color:#686868;margin-top:4px;">off<br/>aria-pressed="false"</div>
         </div>
         <div style="text-align:center;">
-          <app-icon-btn propClass="SectionBtn" size="16" [toggle]="true" [active]="true" ariaLabel="粗體" tooltip="粗體">
+          <app-icon-btn propClass="Normal" size="16" [toggle]="true" [active]="true" ariaLabel="粗體" tooltip="粗體">
             <app-icon name="Bold" size="16"></app-icon>
           </app-icon-btn>
           <div style="font-size:11px;color:#686868;margin-top:4px;">on<br/>aria-pressed="true"</div>

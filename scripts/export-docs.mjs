@@ -154,7 +154,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = await exportDocs(root);
   if (result.components.length === 0) {
     console.error(`在 ${root}/src 找不到任何 *.docs.ts`);
-    process.exit(1);
+    // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(JSON.stringify(result, null, 2) + '\n');
   }
-  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 }

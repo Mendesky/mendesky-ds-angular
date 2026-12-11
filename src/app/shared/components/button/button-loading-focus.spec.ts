@@ -177,6 +177,20 @@ describe('ButtonComponent — 處理中焦點留在按鈕上', () => {
     expect(key('keyup', ' ').defaultPrevented).toBeFalse();
   });
 
+  it('處理中按住 Space、焦點離開後在別處放開：回來第一次按 Space 照常（不會被當成處理中那一次擋掉）', async () => {
+    await submitFromButton();
+    key('keydown', ' ');
+    // 按著時 Tab 走開：keyup 落在別的元素上，這顆收不到。
+    // CI 視窗沒焦點時 focus() 不發 blur（見記憶 focus_tests_timing），這裡直接送 blur 事件
+    btn().dispatchEvent(new FocusEvent('blur'));
+    host.release();
+    await flush();
+    await fixture.whenStable();
+    expect(spinner()).toBeNull();
+    expect(key('keydown', ' ').defaultPrevented).withContext('回來按 Space').toBeFalse();
+    expect(key('keyup', ' ').defaultPrevented).withContext('放開照常觸發點擊').toBeFalse();
+  });
+
   it('不是處理中：Enter 連發照常（只擋處理中按下的那一次）', async () => {
     btn().focus();
     expect(key('keydown', 'Enter').defaultPrevented).toBeFalse();
@@ -350,6 +364,7 @@ describe('ButtonComponent — loadingLabel 報讀', () => {
     <app-button class="labels" text="篩選" [leftLabel]="{ text: '新', color: 'Blue' }" [centerLabel]="{ text: '常用', color: 'Grey25' }" [rightLabel]="{ text: '3', color: 'White' }" [loading]="loading"></app-button>
     <app-button class="full" text="完成" [fullWidth]="true" loadingText="處理中…" [loading]="loading"></app-button>
     <app-button class="slot" [loading]="loading"><strong>匯入</strong></app-button>
+    <app-button class="textDis" text="完成" [disabled]="true" [loading]="loading"></app-button>
   `,
 })
 class ContentHostComponent {
@@ -418,4 +433,17 @@ describe('ButtonComponent — 處理中時放進去的內容', () => {
       expect(btn(cls).querySelector('.btn__sr')).withContext('結束後沒有收起來的內容').toBeNull();
     });
   }
+
+  // 同時設了 disabled：以 disabled 為準（原生停用），名稱一樣保留。改之前處理中把字拿掉，名稱是空的
+  it('disabled＋loading：原生停用，看得到的只有轉圈，名稱跟處理前一樣', () => {
+    const nameBefore = accName(btn('textDis'));
+    expect(nameBefore).toBe('完成');
+    fixture.componentInstance.loading = true;
+    fixture.detectChanges();
+    const b = btn('textDis');
+    expect(b.disabled).withContext('原生停用').toBeTrue();
+    expect(b.querySelector('.btn__spinner')).not.toBeNull();
+    expect(visible(b)).toBe('');
+    expect(accName(b)).toBe(nameBefore);
+  });
 });

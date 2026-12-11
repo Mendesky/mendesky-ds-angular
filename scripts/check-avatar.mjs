@@ -537,7 +537,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (failures.length) {
     console.error(`頭像檢查失敗（${failures.length} 項）：`);
     for (const f of failures) console.error(`  - ${f}`);
-    process.exit(1);
+    // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
+    process.exitCode = 1;
+  } else {
+    console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡，圖示頭像四種狀態的圖示是白色、對比過 3，預設底色、8 色、沒有對應色的灰在平常、滑過、按下、鍵盤焦點都是白字、底色對，對比過 4.5，疊在頭像上的元素蓋得住字和圖示`);
   }
-  console.log(`頭像檢查通過：${cells} 格；六種可點擊頭像的平常、滑過、按下、鍵盤焦點、強制色彩，減少動態不播動畫，報讀念完整名字，照片退回文字，兩個字在每個尺寸都放得進圓裡，圖示頭像四種狀態的圖示是白色、對比過 3，預設底色、8 色、沒有對應色的灰在平常、滑過、按下、鍵盤焦點都是白字、底色對，對比過 4.5，疊在頭像上的元素蓋得住字和圖示`);
 }

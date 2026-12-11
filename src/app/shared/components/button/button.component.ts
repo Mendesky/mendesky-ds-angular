@@ -191,6 +191,14 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
     event.preventDefault();
   }
 
+  /**
+   * 焦點離開按鈕：按著的鍵之後在別的元素上放開，這顆收不到 keyup。不清掉的話，
+   * 下次回來按 Space，放開時會被當成「處理中按下的那一次」擋掉，第一次按沒反應。
+   */
+  onBlur(): void {
+    this._keysHeldSinceBusy.clear();
+  }
+
   onClick(event: Event): void {
     // 處理中不設原生 disabled，Enter、Space、滑鼠點都會產生 click：不送事件，也不讓它冒泡到使用端寫在 <app-button> 上的 (click)。
     // 代價：document 層的監聽（例如「點外面就關」）也收不到這次點擊

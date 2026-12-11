@@ -216,7 +216,8 @@ describe('EmptyStateComponent', () => {
       expect(fixture.debugElement.query(By.css('.es-description')).nativeElement.textContent.trim())
         .toBe('請重試。如果一直失敗，請聯絡系統管理員。');
       expect(wrapper().getAttribute('role')).toBe('status');
-      expect(wrapper().getAttribute('tabindex')).toBe('-1');
+      // 外框不接焦點：重試中焦點留在重試鈕上，元件不必把焦點搬到外框
+      expect(wrapper().hasAttribute('tabindex')).toBeFalse();
     });
 
     it('靜態寫 title="…" 時，host 不留原生 title 屬性（滑過不跳瀏覽器提示）', () => {
