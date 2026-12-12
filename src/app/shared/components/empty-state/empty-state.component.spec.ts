@@ -413,6 +413,13 @@ describe('EmptyStateComponent paused input（放大鏡暫停）', () => {
     document.body.appendChild(fixture.nativeElement);
   });
   afterEach(() => { fixture.nativeElement.remove(); fixture.destroy(); });
+  const nextFrames = (n: number) =>
+    new Promise<void>((done) => { const step = (k: number): void => { if (k) requestAnimationFrame(() => step(k - 1)); else done(); }; step(n); });
+  /** 放大鏡目前轉了幾度（瀏覽器算出來的 transform，含動畫當下的值） */
+  const angleOf = (el: HTMLElement) => {
+    const m = new DOMMatrix(getComputedStyle(el).transform);
+    return (Math.atan2(m.b, m.a) * 180) / Math.PI;
+  };
 
   it('沒傳 paused：放大鏡照常擺動，跟加這個屬性之前一樣', () => {
     fixture.detectChanges();
@@ -436,6 +443,49 @@ describe('EmptyStateComponent paused input（放大鏡暫停）', () => {
     fixture.componentRef.setInput('paused', false);
     fixture.detectChanges();
     expect(getComputedStyle(lens()!).animationPlayState).toBe('running');
+  });
+
+  // 上面幾條只量 play-state。這條量位置：樣板改成切換時重建節點（例如兩個分支各放一個放大鏡），
+  // play-state 照樣對，畫面卻每次切換都跳回起點；平台每次開始、停止打字都會切換一次
+  it('暫停停在當下的位置；改回 false 是同一個動畫從那裡接著擺，不跳回起點', async () => {
+    fixture.detectChanges();
+    const group = lens()!;
+    const anim = group.getAnimations()[0] as CSSAnimation;
+    expect(anim.animationName).toMatch(/es-scan$/);
+    await anim.ready;
+    await nextFrames(6);
+
+    fixture.componentRef.setInput('paused', true);
+    fixture.detectChanges();
+    expect(lens()).withContext('同一個節點，沒有重建').toBe(group);
+    expect(group.getAnimations()[0]).withContext('同一個動畫，沒有重新開始').toBe(anim);
+    expect(anim.playState).toBe('paused');
+    await anim.ready;
+    const pausedAt = anim.currentTime as number;
+    expect(pausedAt).withContext('暫停前真的擺過一段，才量得出有沒有跳回起點').toBeGreaterThan(0);
+    const pausedAngle = angleOf(group);
+    await nextFrames(3);
+    expect(anim.currentTime).withContext('暫停時不往前走').toBe(pausedAt);
+    expect(angleOf(group)).withContext('暫停時角度不變').toBeCloseTo(pausedAngle, 3);
+
+    fixture.componentRef.setInput('paused', false);
+    fixture.detectChanges();
+    expect(lens()).withContext('同一個節點，沒有重建').toBe(group);
+    expect(group.getAnimations()[0]).withContext('同一個動畫，沒有重新開始').toBe(anim);
+    expect(anim.playState).toBe('running');
+    await anim.ready;
+    expect(anim.currentTime as number).withContext('從暫停的位置接著擺，不跳回起點').toBeGreaterThanOrEqual(pausedAt);
+    await nextFrames(3);
+    expect(anim.currentTime as number).withContext('恢復後真的在往前走').toBeGreaterThan(pausedAt);
+  });
+
+  it('一建立就 paused：停在原本畫的姿勢（不旋轉），跟減少動態時一樣，不是停在左邊最大傾斜', async () => {
+    fixture.componentRef.setInput('paused', true);
+    fixture.detectChanges();
+    const anim = lens()!.getAnimations()[0] as CSSAnimation;
+    await anim.ready;
+    expect(anim.playState).toBe('paused');
+    expect(Math.abs(angleOf(lens()!))).withContext(`目前 ${angleOf(lens()!).toFixed(2)} 度`).toBeLessThan(0.5);
   });
 
   it('樣板裡靜態寫 paused（沒有值）也算 true', () => {

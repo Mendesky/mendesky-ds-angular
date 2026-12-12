@@ -47,7 +47,10 @@
   width: 200px;
   height: 158px;
   transform-origin: 85% 70%;
-  animation: es-scan 3.2s ease-in-out infinite;
+  // -0.8s（四分之一圈）：從原本畫的姿勢（不旋轉）開始擺，不是從左邊最大傾斜開始。
+  // 一建立就 paused 時（例如使用者打字把清單篩成空的），放大鏡就停在原本畫的姿勢，
+  // 跟減少動態時一樣。擺動的幅度、速度、來回時間都不變
+  animation: es-scan 3.2s ease-in-out -0.8s infinite;
 }
 
 // 使用端要求畫面靜止（paused）：停在當下的位置，改回來從那裡接著擺。
