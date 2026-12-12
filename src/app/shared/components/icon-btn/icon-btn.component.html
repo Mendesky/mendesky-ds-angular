@@ -15,6 +15,9 @@
     [attr.aria-expanded]="ariaExpanded"
     type="button"
     (click)="onClick()"
+    (keydown)="onKeydown($event)"
+    (keyup)="onKeyup($event)"
+    (blur)="onBlur()"
   >
     <span class="icon-btn__icon-wrap">
       <span class="icon-btn__content" [class.icon-btn__content--hidden]="busy"><ng-content></ng-content></span>

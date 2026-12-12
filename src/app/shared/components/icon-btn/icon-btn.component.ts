@@ -62,6 +62,7 @@ export class IconBtnComponent {
    * 載入中：app-spinner 取代圖示，點了不送出。
    * 不加原生 disabled（焦點所在的按鈕一停用，焦點就掉到頁面最上面），改用 aria-busy＋aria-disabled；
    * 也不淡化（停用的 50% 會讓轉圈對比掉到 3:1 以下）。同時設了 disabled 時以 disabled 為準。
+   * 載入中 Enter、Space 不送出、不往外層傳；載入中按下、結束時還按著的 Enter 連發與 Space 放開也不送。
    */
   @Input() loading = false;
 
@@ -161,6 +162,40 @@ export class IconBtnComponent {
 
   onClick(): void {
     if (!this.disabled && !this.loading) this.btnClick.emit();
+  }
+
+  /** 載入中按下的 Enter 或 Space（還沒放開）。按住跨過載入結束時，放開或連發不能再送一次 */
+  private readonly _keysHeldSinceBusy = new Set<string>();
+
+  /**
+   * 載入中焦點留在按鈕上，Enter、Space 會打在按鈕上（原生停用時焦點已經掉走，打不到）：
+   * - 載入中：不讓按鍵觸發點擊，也不往外層傳（外層寫了「按 Enter 送出」的話會再送一次）。
+   * - 載入中按下、載入結束時還按著：Enter 連發、Space 放開都不觸發點擊，放開後才恢復。
+   * 跟 app-button 的 onKeydown／onKeyup／onBlur 是同一套做法，改一處要一起改另一處。
+   */
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (this.busy) {
+      this._keysHeldSinceBusy.add(event.key);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.repeat && this._keysHeldSinceBusy.has(event.key)) event.preventDefault();
+  }
+
+  /** Chrome 在 Space 按下被擋之後，放開本來就不會觸發點擊；這裡另外擋一次，給沒實測的瀏覽器 */
+  onKeyup(event: KeyboardEvent): void {
+    if (!this._keysHeldSinceBusy.delete(event.key)) return;
+    event.preventDefault();
+  }
+
+  /**
+   * 焦點離開按鈕：按著的鍵之後在別的元素上放開，這顆收不到 keyup。不清掉的話，
+   * 下次回來按 Space，放開時會被當成「載入中按下的那一次」擋掉，第一次按沒反應。
+   */
+  onBlur(): void {
+    this._keysHeldSinceBusy.clear();
   }
 
   /**

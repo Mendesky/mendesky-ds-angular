@@ -246,6 +246,77 @@ describe('IconBtnComponent — loading（DS-12）', () => {
     expect(document.activeElement).toBe(button());
   });
 
+  // ── 載入中的按鍵（跟 app-button 同一套）：Enter、Space 不送出、不往外層傳；按住跨過載入結束也不再送 ──
+  const key = (type: 'keydown' | 'keyup', k: string, repeat = false) => {
+    const e = new KeyboardEvent(type, { key: k, repeat, bubbles: true, cancelable: true });
+    button().dispatchEvent(e);
+    return e;
+  };
+
+  it('載入中按 Enter、Space：擋下（不觸發點擊），也不往外層傳；其他鍵照常', () => {
+    set({ loading: true });
+    let outer = 0;
+    const onOuter = () => outer++;
+    (fixture.nativeElement as HTMLElement).addEventListener('keydown', onOuter);
+    for (const k of ['Enter', ' ']) {
+      expect(key('keydown', k).defaultPrevented).withContext(`${k} 擋下`).toBeTrue();
+      key('keyup', k);
+    }
+    expect(outer).withContext('外層收不到').toBe(0);
+    expect(key('keydown', 'Tab').defaultPrevented).withContext('其他鍵照常').toBeFalse();
+    expect(outer).toBe(1);
+    (fixture.nativeElement as HTMLElement).removeEventListener('keydown', onOuter);
+  });
+
+  it('載入中按下、載入結束時還按著：Enter 連發、Space 放開都擋下；放開後恢復', () => {
+    set({ loading: true });
+    key('keydown', 'Enter');
+    key('keydown', ' ');
+    set({ loading: false });
+    expect(key('keydown', 'Enter', true).defaultPrevented).withContext('Enter 連發').toBeTrue();
+    expect(key('keyup', 'Enter').defaultPrevented).withContext('Enter 放開').toBeTrue();
+    expect(key('keydown', ' ', true).defaultPrevented).withContext('Space 連發').toBeTrue();
+    expect(key('keyup', ' ').defaultPrevented).withContext('Space 放開不觸發點擊').toBeTrue();
+    expect(key('keydown', 'Enter').defaultPrevented).withContext('放開後再按 Enter 照常').toBeFalse();
+    expect(key('keydown', ' ').defaultPrevented).withContext('放開後再按 Space 照常').toBeFalse();
+    expect(key('keyup', ' ').defaultPrevented).toBeFalse();
+  });
+
+  it('載入中按住 Space、焦點離開後在別處放開：回來第一次按 Space 照常', () => {
+    set({ loading: true });
+    key('keydown', ' ');
+    // 按著時 Tab 走開：keyup 落在別的元素上，這顆收不到。CI 視窗沒焦點時 focus() 不發 blur，這裡直接送 blur 事件
+    button().dispatchEvent(new FocusEvent('blur'));
+    set({ loading: false });
+    expect(key('keydown', ' ').defaultPrevented).withContext('回來按 Space').toBeFalse();
+    expect(key('keyup', ' ').defaultPrevented).withContext('放開照常觸發點擊').toBeFalse();
+  });
+
+  it('不是載入中：Enter、Space 與連發照常（只擋載入中按下的那一次）', () => {
+    expect(key('keydown', 'Enter').defaultPrevented).toBeFalse();
+    expect(key('keydown', 'Enter', true).defaultPrevented).toBeFalse();
+    key('keyup', 'Enter');
+    expect(key('keydown', ' ').defaultPrevented).toBeFalse();
+    expect(key('keyup', ' ').defaultPrevented).toBeFalse();
+  });
+
+  it('loading 又 disabled：以 disabled 為準，不攔按鍵（原生停用本來就收不到）', () => {
+    set({ loading: true, disabled: true });
+    let outer = 0;
+    const onOuter = () => outer++;
+    (fixture.nativeElement as HTMLElement).addEventListener('keydown', onOuter);
+    expect(key('keydown', 'Enter').defaultPrevented).toBeFalse();
+    expect(outer).toBe(1);
+    key('keyup', 'Enter');
+    (fixture.nativeElement as HTMLElement).removeEventListener('keydown', onOuter);
+    set({ disabled: false, loading: false });
+    expect(key('keydown', 'Enter', true).defaultPrevented).withContext('停用時按下的不算載入中那一次').toBeFalse();
+  });
+
+  it('內層 button 是 type="button"：放在表單裡按 Enter、Space 不會送出表單', () => {
+    expect(button().type).toBe('button');
+  });
+
   it('loading：不淡化；滑鼠事件不落在按鈕上（滑過不變色）', () => {
     set({ loading: true });
     expect(getComputedStyle(button()).opacity).toBe('1');
