@@ -31,6 +31,10 @@ export class EmptyStateComponent {
   /** empty 版本是否顯示插圖。放不下插圖的小區塊（選單、彈窗裡的清單）設 false，只留一行 message。error 版本不受影響。
    *  靜態寫 illustration="false" 也會當成 false（booleanAttribute） */
   @Input({ transform: booleanAttribute }) illustration = true;
+  /** true 時放大鏡停在當下的位置，改回 false 從那裡接著擺（animation-play-state，不拿掉動畫）。
+   *  給使用端在需要畫面靜止時用，例如使用者正在旁邊的輸入框打字。系統要求減少動態時一律不擺，跟這個值無關。
+   *  錯誤版本與 illustration=false 沒有放大鏡，這個值沒有作用。靜態寫 paused 也算 true（booleanAttribute） */
+  @Input({ transform: booleanAttribute }) paused = false;
   /** error 版本的標題：寫哪一塊沒載入 */
   @Input() title = '載入失敗';
   /** error 版本的說明：寫下一步；空字串時不顯示 */
