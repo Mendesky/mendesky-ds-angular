@@ -55,6 +55,8 @@
   --label\/secondary: #ffffff;
   --label\/secondary-dark: #f2f2f2;
   --label\/secondary-darkest: #7d7d7d;
+  /* Color/Grey/80 — 深灰實心標籤（Grey80）。白字對比 5.57:1；Grey 70 #7d7d7d 配白字只有 4.12:1 */
+  --label\/grey-80: #686868;
   --label\/primary: #4ba5b2;
   --label\/accent-golden: #af8e4d;
   --label\/accent-salmon: #b36a56;
