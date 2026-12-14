@@ -56,6 +56,36 @@ class InMenuHostComponent {
   panelOpen = false;
 }
 
+/** 有自己底色、字用 --text/body 的標籤：放在藍底上字色不變 */
+const SELF_BG_LABELS = ['White', 'Grey16', 'Grey25', 'Green', 'KanbanDraft', 'KanbanOpened'] as const;
+/** 透明底的標籤：字直接畫在項目的底色上，跟著換色 */
+const CLEAR_LABELS = ['LightWhite', 'Transparent', 'GreyOutline'] as const;
+
+/** 投影進來的標籤（2026-12-14 第一輪審查）：透明底的字跟著項目換色，有自己底色的字色不變 */
+@Component({
+  standalone: true,
+  imports: [ActionMenuComponent, MenuItemComponent, LabelComponent],
+  template: `
+    <app-action-menu ariaLabel="標籤" [autoFocusFirst]="false">
+      @for (it of rows; track it.id) {
+        <app-menu-item [attr.data-testid]="it.id" [label]="it.label" [selected]="it.selected" [disabled]="it.disabled">
+          @for (c of colors; track c) {
+            <app-label [attr.data-color]="c" [color]="c" size="XS" [text]="c"></app-label>
+          }
+        </app-menu-item>
+      }
+    </app-action-menu>
+  `,
+})
+class LabelsInMenuHostComponent {
+  rows = [
+    { id: 'lab-item', label: '一般', selected: false, disabled: false },
+    { id: 'lab-sel', label: '選中', selected: true, disabled: false },
+    { id: 'lab-off', label: '停用', selected: false, disabled: true },
+  ];
+  colors = [...SELF_BG_LABELS, ...CLEAR_LABELS];
+}
+
 /** 強制色彩模式的組合狀態：選中＋說明、選中＋危險、選中＋危險＋面板開著、面板開著＋說明 */
 @Component({
   standalone: true,
@@ -170,6 +200,7 @@ function emulateForcedColorsCascade(): () => void {
       .replace(/:hover/g, '.fc-hover')
       .replace(/:active/g, '.fc-active')
       .replace(/:focus-visible/g, '.fc-focus')
+      .replace(/\[data-kb-focus\]/g, ':is([data-kb-focus], .fc-focus)')
       // 底色、字色有漸變：不關掉的話，換狀態當下量到的是漸變起點（上一個狀態）的顏色
       + '\n.mi, .mi * { transition: none !important; }';
     const el = document.createElement('style');
@@ -613,7 +644,7 @@ describe('MenuItemComponent', () => {
       fixture.destroy();
     });
 
-    it('沒選中的項目（含危險）滑過、鍵盤焦點、按下：畫 2px 系統醒目色內框；選中的滑過：選取色底加系統字色內框，兩者分得出來', () => {
+    it('沒選中的項目（含危險）滑過、鍵盤焦點、按下：畫 2px 系統醒目色內框；選中的滑過、鍵盤焦點、按下：選取色底加選取字色內框，兩者分得出來', () => {
       const highlight = systemColor('Highlight');
       for (const id of ['copy', 'delete']) {
         for (const st of ['st-hover', 'st-focus', 'st-active']) {
@@ -627,11 +658,26 @@ describe('MenuItemComponent', () => {
         }
         btn(id).classList.remove('st-hover', 'st-focus', 'st-active');
       }
+      // 內框畫在選取色底上（outline-offset -2px），要用跟選取底配對的 HighlightText；
+      // CanvasText 在 Windows 11 的對比主題對 Highlight 只有約 1.44–1.91:1
+      // 這個瀏覽器不在強制色彩模式時，HighlightText 跟 CanvasText 都算成黑色，量算出來的顏色分不出兩者，
+      // 所以另查樣式表：強制色彩下給選中項目內框上色的規則，每一條都要是 HighlightText
+      const ringRules = forcedColorRules('mi--selected')
+        .filter((r) => r.selectorText.replace(/:not\(\.mi--selected\)/g, '').includes('.mi--selected'))
+        .filter((r) => r.style.getPropertyValue('outline-color'));
+      expect(ringRules.length).withContext('強制色彩下選中項目的內框規則').toBeGreaterThan(0);
+      for (const r of ringRules) expect(prop(r, 'outline-color')).withContext(r.selectorText).toBe('highlighttext');
+      const highlightText = systemColor('HighlightText');
       const sel = btn('newest');
-      sel.classList.add('st-hover');
-      expect(getComputedStyle(sel).backgroundColor).toBe(highlight);
-      expect(getComputedStyle(sel).outlineColor).toBe(systemColor('CanvasText'));
-      expect(getComputedStyle(sel).outlineOffset).toBe('-2px');
+      for (const st of ['st-hover', 'st-focus', 'st-active']) {
+        sel.classList.remove('st-hover', 'st-focus', 'st-active');
+        sel.classList.add(st);
+        expect(getComputedStyle(sel).backgroundColor).withContext(st).toBe(highlight);
+        expect(getComputedStyle(sel).outlineStyle).withContext(st).toBe('solid');
+        expect(getComputedStyle(sel).outlineColor).withContext(st).toBe(highlightText);
+        expect(getComputedStyle(sel).outlineOffset).withContext(st).toBe('-2px');
+      }
+      sel.classList.remove('st-hover', 'st-focus', 'st-active');
     });
   });
 
@@ -665,7 +711,7 @@ describe('MenuItemComponent', () => {
 
     afterEach(() => fixture.destroy());
 
-    it('選中或面板開著，再加上說明、危險：平常、滑過、按下、滑過又按下都是選取色底，標題、說明都是選取字色；鍵盤焦點框是系統字色', () => {
+    it('選中或面板開著，再加上說明、危險：平常、滑過、按下、滑過又按下都是選取色底，標題、說明都是選取字色；鍵盤焦點：選中的內框是選取字色，面板開著的外框是系統字色', () => {
       const restore = emulateForcedColorsCascade();
       try {
         const highlight = systemColor('Highlight');
@@ -685,8 +731,11 @@ describe('MenuItemComponent', () => {
               if (el) expect(getComputedStyle(el).color).withContext(`${ctx} ${part}`).toBe(highlightText);
             }
             if (state.includes('fc-focus')) {
-              // 底色、字色不讓瀏覽器換（forced-color-adjust: none），焦點框也就不會被換成系統色，要自己指定
-              expect(style.outlineColor).withContext(`${ctx} 焦點框`).toBe(canvasText);
+              // 底色、字色不讓瀏覽器換（forced-color-adjust: none），焦點框也就不會被換成系統色，要自己指定。
+              // 選中的是畫在選取色底上的內框，用 HighlightText；面板開著（沒選中）的是畫在外面 Canvas 底上的外框，用 CanvasText
+              const selected = id.startsWith('sel-');
+              expect(style.outlineColor).withContext(`${ctx} 焦點框`).toBe(selected ? highlightText : canvasText);
+              if (selected) expect(style.outlineOffset).withContext(`${ctx} 內框位置`).toBe('-2px');
             }
           }
           btn(id).classList.remove('fc-hover', 'fc-active', 'fc-focus');
@@ -783,5 +832,69 @@ describe('MenuItemComponent', () => {
       btn('a').click();
       expect(fixture.componentInstance.clicks).toBe(1);
     });
+  });
+});
+
+describe('MenuItemComponent — 投影進來的標籤字色（透明底跟著換，有底色的不變）', () => {
+  let fixture: ComponentFixture<LabelsInMenuHostComponent>;
+  const labelText = (row: string, color: string) =>
+    getComputedStyle(document.querySelector(`app-menu-item[data-testid="${row}"] app-label[data-color="${color}"] .label__text`) as HTMLElement).color;
+  const labelBg = (row: string, color: string) =>
+    getComputedStyle(document.querySelector(`app-menu-item[data-testid="${row}"] app-label[data-color="${color}"] .label`) as HTMLElement).backgroundColor;
+  const btn = (row: string) => document.querySelector(`app-menu-item[data-testid="${row}"] button`) as HTMLButtonElement;
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(LabelsInMenuHostComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    document.querySelectorAll('app-action-menu').forEach((el) => el.remove());
+  });
+
+  it('沒選中的項目平常：每個標籤照自己的字色（LightWhite 淺灰，其他 #686868）', () => {
+    for (const c of SELF_BG_LABELS) expect(labelText('lab-item', c)).withContext(c).toBe(OPTION_COLORS.body);
+    expect(labelText('lab-item', 'LightWhite')).toBe('rgb(147, 147, 147)');
+    expect(labelText('lab-item', 'Transparent')).toBe(OPTION_COLORS.body);
+    expect(labelText('lab-item', 'GreyOutline')).toBe(OPTION_COLORS.body);
+  });
+
+  it('滑過、鍵盤焦點、按下、選中：透明底標籤的字變白；有自己底色的標籤字還是 #686868、底色不變', () => {
+    const restore = emulateStateCascade('.mi__label');
+    try {
+      const cases: Array<[string, string[]]> = [['lab-item', ['st-hover']], ['lab-item', ['st-focus']], ['lab-item', ['st-active']], ['lab-sel', []], ['lab-sel', ['st-hover']]];
+      for (const [row, st] of cases) {
+        const b = btn(row);
+        b.classList.remove('st-hover', 'st-focus', 'st-active');
+        b.classList.add(...st);
+        const ctx = `${row} ${st.join('+') || '平常'}`;
+        for (const c of CLEAR_LABELS) expect(labelText(row, c)).withContext(`${ctx} ${c}`).toBe(OPTION_COLORS.textOnFill);
+        for (const c of SELF_BG_LABELS) {
+          expect(labelText(row, c)).withContext(`${ctx} ${c} 字`).toBe(OPTION_COLORS.body);
+          expect(labelBg(row, c)).withContext(`${ctx} ${c} 底`).not.toBe(OPTION_COLORS.transparent);
+        }
+        b.classList.remove('st-hover', 'st-focus', 'st-active');
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it('停用：透明底標籤的字跟標題一樣是灰 50；有自己底色的標籤字色不變', () => {
+    for (const c of CLEAR_LABELS) expect(labelText('lab-off', c)).withContext(c).toBe('rgb(170, 170, 170)');
+    for (const c of SELF_BG_LABELS) expect(labelText('lab-off', c)).withContext(c).toBe(OPTION_COLORS.body);
+  });
+
+  it('強制色彩：選中項目裡透明底標籤的字是選取字色，停用項目裡是停用字色', () => {
+    const restore = emulateForcedColorsCascade();
+    try {
+      for (const c of CLEAR_LABELS) {
+        expect(labelText('lab-sel', c)).withContext(`選中 ${c}`).toBe(systemColor('HighlightText'));
+        expect(labelText('lab-off', c)).withContext(`停用 ${c}`).toBe(systemColor('GrayText'));
+      }
+    } finally {
+      restore();
+    }
   });
 });

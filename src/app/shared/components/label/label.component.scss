@@ -22,6 +22,18 @@
 
 /* ─── Color variants ─── */
 
+/* 有自己底色的標籤：字與圖示的顏色跟自己的底配，不跟外面換色。
+   選單項目、結果清單的列、選單裡的 ghost 按鈕在滑過、選中這類實心底狀態，會把 --text/body、--text/title、
+   --text/body-light 換成白色，讓透明底標籤（LightWhite、Transparent、GreyOutline）的字畫在藍底上看得到。
+   有底色的標籤（White、Grey16、Grey25、Green、KanbanDraft、KanbanOpened 用 --text/body）不能跟著變白，
+   不然是白底、淺灰底配白字。initial 讓這三個變數回到未設定，var() 就用標籤自己寫的後備值（跟本體的預設值一樣）。
+   代價：使用端在外層改寫這三個變數，對有底色的標籤也不生效 */
+.label:not(.label--light-white):not(.label--transparent):not(.label--grey-outline) {
+  --text\/body: initial;
+  --text\/title: initial;
+  --text\/body-light: initial;
+}
+
 /* LightWhite: no background, lighter grey text */
 .label--light-white {
   background: transparent;

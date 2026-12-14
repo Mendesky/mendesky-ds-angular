@@ -9,6 +9,10 @@
 //   select--interactive：打開第一個下拉，選第二項，再打開量「目前的值」與其他選項。
 //   autocomplete--interactive：點輸入框打開，量第一個選項。
 //   result-list--groups：量第一列（有說明）。指令面板的結果就是 app-result-list，沒有另外改樣式，不另外量。
+//   menu-item--focus-follows-pointer：用按鈕打開的選單，量焦點跟著滑鼠（2026-12-14 使用者選選項 A）：
+//     滑鼠點開時第一項有焦點但不塗色；鍵盤焦點在第一項、滑鼠移到第三項，焦點跟過去、只有第三項有底色；
+//     滑鼠停在第二項、改按 ↓，只有第三項有底色。滑鼠點開那格另外用 WebKit 量：Safari 把滑鼠點開後程式放的焦點也當成
+//     :focus-visible，只靠 :focus-visible 塗色時第一項會塗滿，Chromium 量不出來。
 // 量之前關掉轉場：轉場 0.15 秒，轉到一半讀到的是中間色。
 //
 // 每一格檢查：
@@ -17,6 +21,7 @@
 //   選中再滑過、鍵盤移到、按下：底色不變，2px 內框（outline offset -2px）#3a9ccd。
 //   停用：滑過、按下時底色、字色跟平常一樣。
 //   強制色彩：滑過、鍵盤移到、按下是 2px 系統醒目色（Highlight）內框；選中是系統醒目色實心底，兩者分得出來。
+//   焦點跟著滑鼠的格：焦點在量的那一項上；nofill＝沒有底色、沒有外側焦點框；only＝選單裡只有這一列有底色。
 // 對比跟門檻比的是沒四捨五入的值；印出來才取到小數第 2 位。
 // 每一格都包在 try 裡：找不到元素、逾時都記成失敗，不丟例外；最後再比對量到的格數，少量一格也算失敗。
 //
@@ -25,7 +30,7 @@
 // 用法：node scripts/check-option-colors.mjs [storybook-static 目錄] [--break '<css>'] [--break-js '<js>']
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
+import { chromium, webkit } from '@playwright/test';
 import { serve } from './check-button-colors.mjs';
 
 export const C = {
@@ -98,10 +103,19 @@ export const CASES = [
   { page: 'select--interactive', target: 'select:1', state: 'normal', forced: true, expect: { forced: 'fill' } },
   { page: 'autocomplete--interactive', target: 'ac:0', state: 'hover', forced: true, expect: { forced: 'outline' } },
   { page: 'result-list--groups', target: 'rl:0', state: 'hover', forced: true, expect: { forced: 'outline' } },
+  // ── 焦點跟著滑鼠（選項 A） ──
+  { page: 'menu-item--focus-follows-pointer', target: 'mi:open-1', state: 'mouseOpen', expect: { nofill: true } },
+  { page: 'menu-item--focus-follows-pointer', target: 'mi:open-1', state: 'mouseOpen', browser: 'webkit', expect: { nofill: true } },
+  { page: 'menu-item--focus-follows-pointer', target: 'mi:open-1', state: 'keyOpen', expect: { bg: C.hover, fg: C.white, only: true } },
+  { page: 'menu-item--focus-follows-pointer', target: 'mi:open-3', state: 'keyThenMouse', expect: { bg: C.hover, fg: C.white, only: true } },
+  { page: 'menu-item--focus-follows-pointer', target: 'mi:open-3', state: 'mouseThenKey', expect: { bg: C.hover, fg: C.white, only: true } },
 ];
 
-const STATES = ['normal', 'hover', 'focus', 'active', 'keyAway'];
-const EXPECT_KEYS = ['bg', 'fg', 'desc', 'ring', 'same', 'forced'];
+/** 焦點跟著滑鼠的狀態：每一格都從還沒打開選單的範例開始 */
+const FLOW_STATES = ['mouseOpen', 'keyOpen', 'keyThenMouse', 'mouseThenKey'];
+const STATES = ['normal', 'hover', 'focus', 'active', 'keyAway', ...FLOW_STATES];
+const EXPECT_KEYS = ['bg', 'fg', 'desc', 'ring', 'same', 'forced', 'nofill', 'only'];
+const BROWSERS = { chromium, webkit };
 const TARGET = /^(mi|btn|select|ac|rl):[\w-]+$/;
 
 /** CASES 打錯字時 runner 不會報錯、只會量錯東西，量之前先檢查 */
@@ -114,6 +128,7 @@ export function caseProblems(cases = CASES) {
     for (const k of Object.keys(c.expect ?? {})) if (!EXPECT_KEYS.includes(k)) problems.push(`${at}：expect 的「${k}」不認得`);
     for (const k of ['bg', 'fg', 'desc']) if (c.expect?.[k] && !/^#[0-9a-f]{6}$/.test(c.expect[k])) problems.push(`${at}：${k}「${c.expect[k]}」不是小寫 6 碼色碼`);
     if (c.forced && !['outline', 'fill'].includes(c.expect?.forced)) problems.push(`${at}：強制色彩的格要寫 forced: 'outline' 或 'fill'`);
+    if (c.browser && !BROWSERS[c.browser]) problems.push(`${at}：瀏覽器「${c.browser}」不是 ${Object.keys(BROWSERS).join('／')}`);
     if (!Object.keys(c.expect ?? {}).length) problems.push(`${at}：沒有要檢查的東西`);
   }
   return problems;
@@ -168,6 +183,8 @@ async function prepare(page, id) {
   } else if (id === 'autocomplete--interactive') {
     await page.locator('app-autocomplete .autocomplete-box').first().click();
     await page.locator('.autocomplete-option').first().waitFor();
+  } else if (id === 'menu-item--focus-follows-pointer') {
+    await page.locator('app-button[data-case="open-trigger"] button').waitFor();
   } else if (id === 'result-list--groups') {
     await page.locator('.rl__option').first().waitFor();
   } else {
@@ -193,6 +210,16 @@ async function read(loc) {
       desc: d ? getComputedStyle(d).color : null,
       outline: { style: cs.outlineStyle, width: cs.outlineWidth, offset: cs.outlineOffset, color: cs.outlineColor },
       focusVisible: el.matches(':focus-visible'),
+      focused: document.activeElement === el,
+      // 同一個選單裡有底色的選項（only 用）
+      filled: (() => {
+        const menu = el.closest('app-action-menu');
+        if (!menu) return [];
+        return Array.from(menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"]'))
+          .filter((o) => getComputedStyle(o).backgroundColor !== 'rgba(0, 0, 0, 0)')
+          .map((o) => o.closest('[data-case]')?.getAttribute('data-case') ?? '?');
+      })(),
+      caseName: el.closest('[data-case]')?.getAttribute('data-case') ?? null,
       highlight,
     };
   });
@@ -208,6 +235,9 @@ async function pointAt(page, loc) {
   if (!b) throw new Error('元素沒有畫在畫面上');
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
 }
+
+/** 等兩幀：焦點移動、標記選項的處理都做完 */
+const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 /** 讓元素進入某個狀態；回傳收尾要做的事 */
 async function enter(page, loc, state) {
@@ -226,6 +256,35 @@ async function enter(page, loc, state) {
     await loc.focus();
     return async () => loc.evaluate((el) => el.blur());
   }
+  if (FLOW_STATES.includes(state)) {
+    const trigger = page.locator('app-button[data-case="open-trigger"] button');
+    const item = (n) => page.locator(`app-menu-item[data-case="open-${n}"] button.mi`);
+    if (state === 'mouseOpen' || state === 'mouseThenKey') {
+      // 真的滑鼠點開：最後一次操作是滑鼠，選單把焦點放到第一項
+      await pointAt(page, trigger);
+      await page.mouse.down();
+      await page.mouse.up();
+    } else {
+      // 鍵盤打開：焦點在按鈕上按 Enter
+      await page.keyboard.press('Shift');
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+    }
+    await item(1).waitFor();
+    // 選單下一幀才把焦點放到第一項。WebKit（Playwright）裡焦點事件會晚一點到，中間 activeElement 可能短暫是 body：
+    // 等到焦點在第一項、再等兩幀、再確認一次，焦點穩了才往下做
+    const onFirst = () => document.activeElement?.closest('app-menu-item[data-case="open-1"]');
+    await page.waitForFunction(onFirst);
+    await settle(page);
+    await page.waitForFunction(onFirst);
+    if (state === 'keyThenMouse') await pointAt(page, item(3));
+    if (state === 'mouseThenKey') {
+      await pointAt(page, item(2));
+      await page.keyboard.press('ArrowDown');
+    }
+    await settle(page);
+    return async () => {};
+  }
   if (state === 'keyAway') {
     // 下拉打開後按 ↓ 把鍵盤移到別的選項：目前的值要留著深藍
     await page.keyboard.press('ArrowDown');
@@ -243,36 +302,54 @@ export async function checkOptionColors(dir, { breakCss = '', breakJs = '', case
   if (problems.length) return { rows, failures: problems, cells };
   const server = await serve(dir);
   const base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch();
+  const launched = new Map();
+  const browserFor = async (name) => {
+    if (!launched.has(name)) launched.set(name, await BROWSERS[name].launch());
+    return launched.get(name);
+  };
   try {
     // 同一頁同一種模式只開一次；每一格量完都把狀態收回
     const groups = new Map();
     for (const c of cases) {
-      const k = `${c.page}|${c.forced ? 'forced' : 'normal'}`;
+      const k = `${c.page}|${c.forced ? 'forced' : 'normal'}|${c.browser ?? 'chromium'}`;
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(c);
     }
     for (const [k, list] of groups) {
-      const [id, mode] = k.split('|');
+      const [id, mode, browserName] = k.split('|');
+      let browser;
+      try {
+        browser = await browserFor(browserName);
+      } catch (e) {
+        for (const c of list) failures.push(`${id} ${c.target} ${c.state}・${browserName}：開不了瀏覽器（${String(e).split('\n')[0]}）`);
+        continue;
+      }
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, forcedColors: mode === 'forced' ? 'active' : 'none' });
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
-      try {
-        await page.goto(`${base}/iframe.html?id=${id}&viewMode=story`);
+      const load = async () => {
+        // 第一次開 WebKit 載範例比較慢，載入給 30 秒；其他步驟照舊 5 秒
+        await page.goto(`${base}/iframe.html?id=${id}&viewMode=story`, { timeout: 30000 });
         await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
         if (breakCss) await page.addStyleTag({ content: breakCss });
         if (breakJs) await page.evaluate(breakJs);
         await prepare(page, id);
+      };
+      try {
+        await load();
       } catch (e) {
         for (const c of list) failures.push(`${id} ${c.target} ${c.state}${c.forced ? '・強制色彩' : ''}：打不開範例（${String(e).split('\n')[0]}）`);
         await context.close();
         continue;
       }
       for (const c of list) {
-        const label = `${id} ${c.target} ${c.state}${c.forced ? '・強制色彩' : ''}`;
+        const label = `${id} ${c.target} ${c.state}${c.forced ? '・強制色彩' : ''}${c.browser ? `・${c.browser}` : ''}`;
         try {
+          // 焦點跟著滑鼠的格每一格都從頭來：重新載入範例，選單關著、滑鼠在左上角
+          if (FLOW_STATES.includes(c.state)) { await load(); await page.mouse.move(1, 1); }
           const loc = await locate(page, c.target);
-          await loc.waitFor();
+          // 焦點跟著滑鼠的格，要量的選項在打開選單後才有（enter 裡會等）
+          if (!FLOW_STATES.includes(c.state)) await loc.waitFor();
           const rest = c.expect.same ? await read(loc) : null;
           const done = await enter(page, loc, c.state);
           const r = await read(loc);
@@ -282,6 +359,14 @@ export async function checkOptionColors(dir, { breakCss = '', breakJs = '', case
           const seen = composite(r.layers);
           const fg = parse(r.fg);
           if (c.state === 'focus' && !r.focusVisible) failures.push(`${label}：沒有進入鍵盤焦點（:focus-visible）`);
+          if (FLOW_STATES.includes(c.state) && !r.focused) failures.push(`${label}：焦點不在這一項（焦點沒有跟過來）`);
+          if (e.nofill) {
+            if (parse(r.bg)?.[3] !== 0) failures.push(`${label}：滑鼠點開時這一項不該有底色，量到 ${hex(parse(r.bg))}`);
+            if (r.outline.style !== 'none') failures.push(`${label}：滑鼠點開時這一項不該有焦點框，量到 ${r.outline.style} ${r.outline.width} ${hex(parse(r.outline.color))}`);
+          }
+          if (e.only && (r.filled.length !== 1 || r.filled[0] !== r.caseName)) {
+            failures.push(`${label}：選單裡應該只有這一列有底色，有底色的是 ${r.filled.join('、') || '（沒有）'}`);
+          }
           if (e.bg && hex(parse(r.bg)) !== e.bg) failures.push(`${label}：底色 ${hex(parse(r.bg))}，應該是 ${e.bg}`);
           if (e.fg && hex(fg) !== e.fg) failures.push(`${label}：字色 ${hex(fg)}，應該是 ${e.fg}`);
           if (e.desc && hex(parse(r.desc)) !== e.desc) failures.push(`${label}：說明字 ${r.desc ? hex(parse(r.desc)) : '找不到'}，應該是 ${e.desc}`);
@@ -317,7 +402,7 @@ export async function checkOptionColors(dir, { breakCss = '', breakJs = '', case
       await context.close();
     }
   } finally {
-    await browser.close();
+    for (const b of launched.values()) await b.close();
     server.close();
   }
   if (cells !== cases.length) failures.push(`量了 ${cells} 格，應該是 ${cases.length} 格`);
@@ -340,6 +425,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息
     process.exitCode = 1;
   } else {
-    console.log(`選項狀態顏色檢查通過：${cells} 格；滑過、鍵盤移到、按下、選中、選中再滑過的顏色照提案 C，選單裡的灰色款照方案一，有底色的字對比都 ≥ 4.5，停用不變，強制色彩下滑過畫內框、選中塗滿`);
+    console.log(`選項狀態顏色檢查通過：${cells} 格；滑過、鍵盤移到、按下、選中、選中再滑過的顏色照提案 C，選單裡的灰色款照方案一，有底色的字對比都 ≥ 4.5，停用不變，強制色彩下滑過畫內框、選中塗滿；焦點跟著滑鼠、選單裡只有一列有底色、滑鼠點開時第一項不塗色（Chromium、WebKit）`);
   }
 }

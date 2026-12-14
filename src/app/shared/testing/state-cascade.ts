@@ -1,5 +1,5 @@
 /**
- * 量 :hover、:active、:focus-visible，以及強制色彩模式（Windows 高對比）下最後勝出的樣式。
+ * 量 :hover、:active、:focus-visible（選單裡是 [data-kb-focus]），以及強制色彩模式（Windows 高對比）下最後勝出的樣式。
  *
  * Karma 的瀏覽器做不出滑過、按住，也開不了強制色彩，所以：
  * 把含 `match` 的樣式表複製一份，偽類換成同權重的 class（st-hover、st-active、st-focus），
@@ -30,6 +30,9 @@ export function emulateStateCascade(match: string, opts: { forcedColors?: boolea
       .replace(/:hover\b/g, '.st-hover')
       .replace(/:active\b/g, '.st-active')
       .replace(/:focus-visible\b/g, '.st-focus')
+      // 選單裡的鍵盤焦點看 [data-kb-focus]（選單只在最後一次操作是鍵盤時掛上，見 menu-context 的 KEYBOARD_FOCUS_ATTR）：
+      // 加 st-focus 也算，真的掛上屬性也照樣算；:is() 的權重取裡面最高的，屬性跟 class 一樣，權重不變
+      .replace(/\[data-kb-focus\]/g, ':is([data-kb-focus], .st-focus)')
       // 底色、字色有漸變：不關掉的話，換狀態當下量到的是漸變起點（上一個狀態）的顏色
       + '\n* { transition: none !important; }';
     const el = document.createElement('style');

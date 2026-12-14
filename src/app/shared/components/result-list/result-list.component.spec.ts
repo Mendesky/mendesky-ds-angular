@@ -2,6 +2,7 @@ import { Component, TemplateRef, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ResultListComponent, ResultListGroup, ResultListItem } from './result-list.component';
 import { OPTION_COLORS, emulateStateCascade, systemColor } from '../../testing/state-cascade';
+import { LabelComponent } from '../label/label.component';
 
 /**
  * app-result-list 是搜尋結果這類「焦點留在輸入框、用上下鍵選一列」的清單。
@@ -613,6 +614,28 @@ class VarTemplateHostComponent {
   groups: ResultListGroup[] = [{ id: 'g', items: [item('a'), item('b')] }];
 }
 
+/** 自訂列裡的標籤（2026-12-14 第一輪審查）：透明底的字跟著列變白，有自己底色的字色不變 */
+const RL_SELF_BG_LABELS = ['White', 'Grey16', 'Grey25', 'Green', 'KanbanDraft', 'KanbanOpened'] as const;
+const RL_CLEAR_LABELS = ['LightWhite', 'Transparent', 'GreyOutline'] as const;
+@Component({
+  standalone: true,
+  imports: [ResultListComponent, LabelComponent],
+  template: `
+    <ng-template #row let-item>
+      @for (c of colors; track c) {
+        <app-label [attr.data-color]="c" [color]="c" size="S" [text]="c"></app-label>
+      }
+      <span>{{ item.label }}</span>
+    </ng-template>
+    <app-result-list ariaLabel="搜尋結果" [groups]="groups" [itemTemplate]="row"></app-result-list>
+  `,
+})
+class LabelTemplateHostComponent {
+  @ViewChild(ResultListComponent) list!: ResultListComponent;
+  groups: ResultListGroup[] = [{ id: 'g', items: [item('a'), item('b')] }];
+  colors = [...RL_SELF_BG_LABELS, ...RL_CLEAR_LABELS];
+}
+
 describe('ResultListComponent 樣式', () => {
   let fixture: ComponentFixture<ResultListComponent>;
   let host: HTMLElement;
@@ -679,7 +702,7 @@ describe('ResultListComponent 樣式', () => {
     beforeEach(() => { restore = emulateStateCascade('.rl__option', { forcedColors: true }); });
     afterEach(() => restore());
 
-    it('選中的列在列裡面畫一圈系統醒目色的外框（底色會被系統拿掉）；按住也一樣；沒選中的沒有', () => {
+    it('選中的列在列裡面畫一圈系統醒目色的外框（底色會被系統拿掉）；沒選中的列平常沒有，按住時也畫', () => {
       fixture.componentInstance.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
       fixture.detectChanges();
       const [active, idle] = options();
@@ -688,9 +711,15 @@ describe('ResultListComponent 樣式', () => {
       expect(a.outlineWidth).toBe('2px');
       expect(a.outlineOffset).toBe('-2px');
       expect(a.outlineColor).toBe(systemColor('Highlight'));
-      active.classList.add('st-active');
-      expect(getComputedStyle(active).outlineColor).toBe(systemColor('Highlight'));
-      expect(getComputedStyle(idle).outlineStyle).toBe('none');
+      expect(getComputedStyle(idle).outlineStyle).withContext('沒選中、沒按住').toBe('none');
+      // 按住還沒選中的列（例如用觸控點一下）：列還不是選中，外框只能來自「按住」那條規則
+      idle.classList.add('st-active');
+      expect(idle.classList).not.toContain('rl__option--active');
+      const i = getComputedStyle(idle);
+      expect(i.outlineStyle).withContext('按住').toBe('solid');
+      expect(i.outlineWidth).withContext('按住').toBe('2px');
+      expect(i.outlineOffset).withContext('按住').toBe('-2px');
+      expect(i.outlineColor).withContext('按住').toBe(systemColor('Highlight'));
     });
   });
 
@@ -959,6 +988,56 @@ describe('ResultListComponent 自訂列範本', () => {
     expect(getComputedStyle(idle.querySelector('.v-light')!).color).toBe('rgb(147, 147, 147)');
     fixture.destroy();
     el.remove();
+  });
+});
+
+describe('ResultListComponent 自訂列裡的標籤', () => {
+  let fixture: ComponentFixture<LabelTemplateHostComponent>;
+  let el: HTMLElement;
+  const rows = () => Array.from(el.querySelectorAll<HTMLElement>('[role="option"]'));
+  const text = (row: HTMLElement, c: string) => getComputedStyle(row.querySelector(`app-label[data-color="${c}"] .label__text`)!).color;
+  const bg = (row: HTMLElement, c: string) => getComputedStyle(row.querySelector(`app-label[data-color="${c}"] .label`)!).backgroundColor;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [LabelTemplateHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(LabelTemplateHostComponent);
+    el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    fixture.detectChanges();
+    fixture.componentInstance.list.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    fixture.detectChanges();
+    rows().forEach(r => (r.style.transition = 'none'));
+  });
+  afterEach(() => { fixture.destroy(); el.remove(); });
+
+  it('選中的列：透明底標籤的字變白；有自己底色的標籤字還是 #686868、底色不變，不會白底白字', () => {
+    const [active, idle] = rows();
+    for (const c of RL_CLEAR_LABELS) expect(text(active, c)).withContext(c).toBe(OPTION_COLORS.textOnFill);
+    for (const c of RL_SELF_BG_LABELS) {
+      expect(text(active, c)).withContext(`${c} 字`).toBe(OPTION_COLORS.body);
+      expect(bg(active, c)).withContext(`${c} 底`).toBe(bg(idle, c));
+      expect(bg(active, c)).withContext(`${c} 底`).not.toBe(OPTION_COLORS.transparent);
+    }
+  });
+
+  it('沒選中的列：每個標籤照自己的字色', () => {
+    const [, idle] = rows();
+    for (const c of RL_SELF_BG_LABELS) expect(text(idle, c)).withContext(c).toBe(OPTION_COLORS.body);
+    expect(text(idle, 'LightWhite')).toBe('rgb(147, 147, 147)');
+    expect(text(idle, 'Transparent')).toBe(OPTION_COLORS.body);
+    expect(text(idle, 'GreyOutline')).toBe(OPTION_COLORS.body);
+  });
+
+  it('按住還沒選中的列：跟選中一樣，透明底的變白、有底色的不變', () => {
+    const restore = emulateStateCascade('.rl__option');
+    try {
+      const [, idle] = rows();
+      idle.classList.add('st-active');
+      for (const c of RL_CLEAR_LABELS) expect(text(idle, c)).withContext(c).toBe(OPTION_COLORS.textOnFill);
+      for (const c of RL_SELF_BG_LABELS) expect(text(idle, c)).withContext(c).toBe(OPTION_COLORS.body);
+    } finally {
+      restore();
+    }
   });
 });
 

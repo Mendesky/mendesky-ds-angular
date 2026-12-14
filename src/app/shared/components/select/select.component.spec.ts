@@ -690,7 +690,7 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
       expect(css(icon(banana)).color).withContext('滑過').toBe(OPTION_COLORS.textOnFill);
     });
 
-    it('強制色彩：移到、滑過、按下畫 2px 系統醒目色內框；目前的值用系統選取色實心底，跟移到重疊時內框換系統字色', () => {
+    it('強制色彩：移到、滑過、按下畫 2px 系統醒目色內框；目前的值用系統選取色實心底，跟移到、滑過、按下重疊時內框換選取字色', () => {
       const r = render({}, 'b');
       click(r);
       key(r, 'ArrowDown');
@@ -707,9 +707,35 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
       }
       expect(css(banana).backgroundColor).toBe(highlight);
       expect(css(banana).color).toBe(systemColor('HighlightText'));
-      banana.classList.add('st-hover');
-      expect(css(banana).backgroundColor).toBe(highlight);
-      expect(css(banana).outlineColor).toBe(systemColor('CanvasText'));
+      // 內框畫在選取色底上，要跟底配對：CanvasText 在 Windows 11 的對比主題對 Highlight 只有約 1.44–1.91:1
+      // 這個瀏覽器不在強制色彩模式時，HighlightText 跟 CanvasText 都算成黑色，量算出來的顏色分不出兩者，
+      // 所以另查樣式表：強制色彩下給「目前的值」內框上色的規則，每一條都要是 HighlightText
+      const ringRules: CSSStyleRule[] = [];
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try { rules = sheet.cssRules; } catch { continue; }
+        for (const r of Array.from(rules)) {
+          if (!(r instanceof CSSMediaRule) || !r.conditionText.includes('forced-colors: active')) continue;
+          for (const inner of Array.from(r.cssRules)) {
+            if (inner instanceof CSSStyleRule && inner.selectorText.includes('panel-option--selected')
+              && inner.style.getPropertyValue('outline-color')) ringRules.push(inner);
+          }
+        }
+      }
+      expect(ringRules.length).withContext('強制色彩下目前的值的內框規則').toBeGreaterThan(0);
+      for (const r of ringRules) {
+        expect(r.style.getPropertyValue('outline-color').toLowerCase()).withContext(r.selectorText).toBe('highlighttext');
+      }
+      const highlightText = systemColor('HighlightText');
+      for (const st of ['st-hover', 'st-active']) {
+        banana.classList.remove('st-hover', 'st-active');
+        banana.classList.add(st);
+        expect(css(banana).backgroundColor).withContext(st).toBe(highlight);
+        expect(css(banana).outlineStyle).withContext(st).toBe('solid');
+        expect(css(banana).outlineColor).withContext(st).toBe(highlightText);
+        expect(css(banana).outlineOffset).withContext(st).toBe('-2px');
+      }
+      banana.classList.remove('st-hover', 'st-active');
     });
 
     it('減少動態：選項的底色、字色直接換，不做過渡', () => {

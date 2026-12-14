@@ -146,7 +146,8 @@
 
 // 強制色彩（Windows 高對比）：底色會被系統換掉。
 // 移到、滑過、按下畫 2px 系統醒目色內框；不塗滿，不然跟目前的值分不出來。
-// 目前的值用系統選取色當實心底（forced-color-adjust: none 擋掉系統換色）；跟移到、滑過、按下重疊時，內框換成系統字色
+// 目前的值用系統選取色當實心底（forced-color-adjust: none 擋掉系統換色）；跟移到、滑過、按下重疊時，內框換成選取字色 HighlightText。
+// 內框畫在選取色底上（outline-offset -2px），要跟底配對：用 CanvasText 時，Windows 11 的對比主題只有約 1.44–1.91:1
 @media (forced-colors: active) {
   .panel-option--active:not(:disabled),
   .panel-option:hover:not(:disabled),
@@ -166,7 +167,7 @@
   .panel-option--selected.panel-option--active:not(:disabled),
   .panel-option--selected:hover:not(:disabled),
   .panel-option--selected:active:not(:disabled) {
-    outline-color: CanvasText;
+    outline-color: HighlightText;
   }
 }
 

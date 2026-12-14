@@ -312,3 +312,30 @@ export const StateColors: Story = {
     moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, DividerComponent, ButtonComponent] },
   }),
 };
+
+// ── 焦點跟著滑鼠：滑鼠移到哪一項，鍵盤焦點就跟過去，選單裡永遠只有一列有底色（2026-12-14 使用者選選項 A）──
+// 只有最後一次操作是鍵盤時，焦點所在的那一項才塗鍵盤焦點的底色：用滑鼠點開時第一項有焦點但不塗色（Safari 也一樣）；
+// 滑鼠停在一項上改按方向鍵時，只有鍵盤移到的那一項有底色。給檢查腳本量（scripts/check-option-colors.mjs），也讓人實際操作
+export const FocusFollowsPointer: Story = {
+  name: '焦點跟著滑鼠',
+  render: () => ({
+    template: `
+      <div style="padding-bottom:200px;">
+        <span style="display:inline-block;">
+          <app-button data-case="open-trigger" variant="ghost" color="neutral" size="S" text="排序"
+            ariaHaspopup="menu" [ariaExpanded]="open" (btnClick)="open = !open"></app-button>
+          @if (open) {
+            <app-action-menu ariaLabel="排序" (closeMenu)="open = false" style="min-width:200px;">
+              <app-menu-item data-case="open-1" label="由新到舊" (itemClick)="open = false"></app-menu-item>
+              <app-menu-item data-case="open-2" label="由舊到新" (itemClick)="open = false"></app-menu-item>
+              <app-menu-item data-case="open-3" label="名稱 A→Z" (itemClick)="open = false"></app-menu-item>
+              <app-menu-item data-case="open-4" label="名稱 Z→A" (itemClick)="open = false"></app-menu-item>
+            </app-action-menu>
+          }
+        </span>
+      </div>
+    `,
+    props: { open: false },
+    moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, ButtonComponent] },
+  }),
+};

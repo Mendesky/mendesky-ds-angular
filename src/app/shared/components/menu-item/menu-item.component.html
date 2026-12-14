@@ -7,6 +7,7 @@
   [class.mi--disabled]="disabled"
   [class.mi--has-desc]="!!description"
   [class.mi--panel-open]="!!opensPanel && panelOpen"
+  [class.mi--in-menu]="inMenu"
   [attr.role]="itemRole"
   [attr.tabindex]="inMenu ? -1 : null"
   [attr.aria-checked]="inMenu && isRadio ? selected : null"

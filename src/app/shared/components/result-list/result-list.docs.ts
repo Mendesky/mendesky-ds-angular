@@ -50,7 +50,7 @@ export const resultListDoc: ComponentApi = {
       name: 'itemTemplate',
       type: 'TemplateRef<ResultListItemContext> | null',
       default: 'null',
-      desc: '每一列的內容範本。範本拿得到那一列（let-item）與它是不是選中（let-active="active"）。不給就顯示圖示、名稱、說明。選中的列是中藍底白字：自訂內容的字用 --text/body、--text/title、--text/body-light 這三個變數時，在選中的列上會自動變白；寫死顏色的不會變，要自己用 let-active 換色。',
+      desc: '每一列的內容範本。範本拿得到那一列（let-item）與它是不是選中（let-active="active"）。不給就顯示圖示、名稱、說明。選中的列是中藍底白字：自訂內容的字用 --text/body、--text/title、--text/body-light 這三個變數時，在選中的列上會自動變白；寫死顏色的不會變，要自己用 let-active 換色。列裡的 app-label：透明底的（LightWhite、Transparent、GreyOutline）跟著變白；有自己底色的（White、Grey16 這類）字色不變，不會白底白字。',
     },
     {
       name: 'loadingText',

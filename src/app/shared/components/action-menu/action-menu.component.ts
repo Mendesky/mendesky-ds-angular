@@ -8,8 +8,11 @@ import { CloseReason, Placement, PortalOverlayRef, PortalPositioningService } fr
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import {
   MENU_CONTEXT, MenuContext, MenuItemDetails, WIDGET_ROLES, expandedMenuTrigger, initialMenuItem, isFormFieldTarget, isInteractiveTarget,
-  menuItemsIn, KEEP_MENU_OPEN_ATTR,
+  menuItemsIn, KEEP_MENU_OPEN_ATTR, KEYBOARD_FOCUS_ATTR, KEYBOARD_MODE_ATTR, isRealPointerMove, lastInputModality,
 } from './menu-context';
+
+/** 直接放在選單裡、當成選項換底色的 ghost 按鈕（見 action-menu.component.scss 的 ghost 段） */
+const GHOST_OPTION_CLASSES = ['btn--ghost-primary', 'btn--ghost-danger', 'btn--ghost-neutral'];
 
 @Component({
   selector: 'app-action-menu',
@@ -369,6 +372,10 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     this.zone.runOutsideAngular(() => {
       window.addEventListener('pointerdown', this._onWindowPointerDown, true);
       host.addEventListener('click', this._onHostClickCapture, true);
+      // 滑鼠每動一下都會進來：放在 Angular 的 zone 外面，不觸發畫面更新
+      host.addEventListener('pointermove', this._onHostPointerMove, { passive: true });
+      host.addEventListener('pointerdown', this._onHostPointerDown, true);
+      host.addEventListener('focusout', this._onHostFocusOut);
     });
     // 原生觸發鈕的 aria-expanded 這時已經是 true；app-button 裡的按鈕比選單晚一步更新，下一幀再認一次、以那次為準
     this._rememberOpenTrigger(false);
@@ -417,6 +424,11 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     const host = this.el.nativeElement as HTMLElement;
     window.removeEventListener('pointerdown', this._onWindowPointerDown, true);
     host.removeEventListener('click', this._onHostClickCapture, true);
+    host.removeEventListener('pointermove', this._onHostPointerMove);
+    host.removeEventListener('pointerdown', this._onHostPointerDown, true);
+    host.removeEventListener('focusout', this._onHostFocusOut);
+    this._setKeyboardFocusMark(null);
+    this._setKeyboardMode(false);
     this._teardownFocusWatch();
     this._overlayRef?.detach();
     const trigger = this._wasMenu ? this._menuTrigger() : null;
@@ -475,6 +487,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   /** 選單模式：記下焦點停在第幾個選單項目（那一項之後被拿掉時用） */
   @HostListener('focusin', ['$event'])
   onFocusIn(event: FocusEvent): void {
+    this._syncKeyboardFocusMark();
     if (!this._isMenu) return;
     const items = menuItemsIn(this.el.nativeElement as HTMLElement);
     const idx = items.indexOf(event.target as HTMLElement);
@@ -485,6 +498,8 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   /** 鍵盤導覽：Arrow Up/Down 移動焦點，Enter/Space 觸發 item，Escape 關閉 */
   @HostListener('keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    // 改用鍵盤操作了：焦點所在的那一項塗上鍵盤焦點的底色（例如滑鼠移過去的那一項，按任何鍵後）
+    this._syncKeyboardFocusMark();
     // 改用鍵盤操作了：之前按下的元素不是接下來關閉的原因（見 ngOnDestroy 的 leaveFocus）
     this._lastPointerTarget = null;
     this._pressedInMenu = false;
@@ -550,6 +565,104 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     if (reason === 'manual') return;
     if (reason === 'click-outside' && this._wasMenu) this._closedByOutsideClick = true;
     this.closeMenu.emit();
+  }
+
+  /** 目前掛著鍵盤焦點標記（KEYBOARD_FOCUS_ATTR）的元素 */
+  private _keyboardFocusEl: HTMLElement | null = null;
+
+  /**
+   * 鍵盤焦點的底色（2026-12-14 使用者選選項 A）：最後一次操作是鍵盤時，焦點所在的那一項掛上標記，
+   * 選單項目、直接放在選單裡的 ghost 按鈕看到標記才塗滿底色；最後一次操作是滑鼠時拿掉。
+   * 滑鼠點開選單時程式把焦點放到第一項，最後一次操作是滑鼠（按下），第一項不塗色，Safari 也一樣。
+   * 在拿到焦點、按鍵、滑鼠按下、滑鼠真的動了的時候重算
+   */
+  private _syncKeyboardFocusMark(): void {
+    const host = this.el.nativeElement as HTMLElement;
+    const active = document.activeElement as HTMLElement | null;
+    const keyboard = lastInputModality() === 'keyboard';
+    this._setKeyboardMode(keyboard);
+    this._setKeyboardFocusMark(keyboard && active && active !== host && host.contains(active) ? active : null);
+  }
+
+  /** 目前是不是「最後一次操作是鍵盤」：選項上掛著 KEYBOARD_MODE_ATTR */
+  private _keyboardMode = false;
+
+  /**
+   * 最後一次操作是鍵盤時，在每個選項上掛 KEYBOARD_MODE_ATTR，選項的滑過不塗色；換成滑鼠時拿掉。
+   * 鍵盤模式下每次都重掛一次：選單內容可能換過（例如載入完成），新的選項也要有
+   */
+  private _setKeyboardMode(on: boolean): void {
+    if (!on && !this._keyboardMode) return;
+    const host = this.el.nativeElement as HTMLElement;
+    if (on) {
+      for (const el of this._optionButtons()) el.setAttribute(KEYBOARD_MODE_ATTR, '');
+    } else {
+      host.querySelectorAll(`[${KEYBOARD_MODE_ATTR}]`).forEach((el) => el.removeAttribute(KEYBOARD_MODE_ATTR));
+    }
+    this._keyboardMode = on;
+  }
+
+  /** 選單的選項：已登記的選單項目，加上直接放在外框裡的 ghost 按鈕（藍、紅、灰三款） */
+  private _optionButtons(): HTMLElement[] {
+    const host = this.el.nativeElement as HTMLElement;
+    const ghosts = Array.from(host.children)
+      .filter((c) => c.tagName === 'APP-BUTTON')
+      .map((c) => c.querySelector<HTMLElement>('button'))
+      .filter((b): b is HTMLElement => !!b && GHOST_OPTION_CLASSES.some((k) => b.classList.contains(k)));
+    return [...menuItemsIn(host), ...ghosts];
+  }
+
+  private _setKeyboardFocusMark(el: HTMLElement | null): void {
+    if (el === this._keyboardFocusEl) return;
+    this._keyboardFocusEl?.removeAttribute(KEYBOARD_FOCUS_ATTR);
+    el?.setAttribute(KEYBOARD_FOCUS_ATTR, '');
+    this._keyboardFocusEl = el;
+  }
+
+  /** 焦點離開掛著標記的那一項：拿掉標記（焦點移到下一項時，focusin 再決定要不要掛）。鍵盤模式照舊，滑鼠動了才拿掉 */
+  private readonly _onHostFocusOut = (event: FocusEvent): void => {
+    if (event.target === this._keyboardFocusEl) this._setKeyboardFocusMark(null);
+  };
+
+  /** 在選單裡按下滑鼠：最後一次操作變成滑鼠，拿掉鍵盤焦點的底色（document 的捕獲階段已經先記下是滑鼠） */
+  private readonly _onHostPointerDown = (): void => {
+    this._syncKeyboardFocusMark();
+  };
+
+  /**
+   * 焦點跟著滑鼠（2026-12-14 使用者選選項 A）：滑鼠移到可用的選單項目、直接放在選單裡的按鈕上，焦點就移過去，
+   * 選單裡永遠只有一列有底色（滑過的那一列），Enter 執行的就是看到的那一項，跟 Windows、Mac 內建選單一樣。
+   * - 只算滑鼠真的動了（isRealPointerMove）：捲動時滑鼠停著不動，瀏覽器補發的移動事件不搶焦點。
+   * - 焦點不在這個選單裡時不搶（例如旁邊打開的面板、autoFocusFirst 設 false 時留在錨點輸入框的焦點）。
+   * - 停用的項目不移過去；包在使用端版面裡的按鈕（面板內容）也不算。
+   * - preventScroll：選單捲動中不因為焦點移動而跳。
+   * 移出選單不把焦點拉回。報讀軟體會念出滑鼠移到的那一項，這是預期的（原生選單也這樣）
+   */
+  private readonly _onHostPointerMove = (event: PointerEvent): void => {
+    if (!isRealPointerMove(event)) return;
+    this._syncKeyboardFocusMark();
+    const host = this.el.nativeElement as HTMLElement;
+    const active = document.activeElement;
+    if (!active || !host.contains(active)) return;
+    const target = this._pointerFollowTarget(event.target);
+    if (!target || target === active) return;
+    target.focus({ preventScroll: true });
+  };
+
+  /**
+   * 滑鼠下面那一項：已登記的選單項目，或直接放在選單外框裡的 ghost 按鈕（藍、紅、灰三款，跟換底色的按鈕同一批）；停用的不算。
+   * 其他按鈕（例如篩選面板底部實心的「套用」）不搶焦點：那是面板的按鈕，不是選項
+   */
+  private _pointerFollowTarget(target: EventTarget | null): HTMLElement | null {
+    if (!(target instanceof Element)) return null;
+    const host = this.el.nativeElement as HTMLElement;
+    const btn = target.closest('button');
+    if (!btn || !host.contains(btn)) return null;
+    if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return null;
+    if (menuItemsIn(host).includes(btn)) return btn;
+    const appButton = btn.closest('app-button');
+    if (!appButton || appButton.parentElement !== host) return null;
+    return GHOST_OPTION_CLASSES.some((c) => btn.classList.contains(c)) ? btn : null;
   }
 
   private get _isMenu(): boolean {

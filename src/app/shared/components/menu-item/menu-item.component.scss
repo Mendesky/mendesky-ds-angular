@@ -33,7 +33,13 @@
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   outline: none;
-  @include mx.focus-ring;
+  // 外側的鍵盤焦點框：選單裡跟底色一樣看 [data-kb-focus]（見下面「沒選中的項目」那段），滑鼠點開選單時第一項不畫框，
+  // Safari 也一樣；選單外照舊看 :focus-visible
+  &:focus-visible:where(:not(.mi--in-menu)),
+  &[data-kb-focus] {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #3a9ccd);
+    outline-offset: var(--focus-ring-offset, 2px);
+  }
 }
 
 :host(.menu-item--in-menu) .mi {
@@ -100,10 +106,16 @@
 //    沒選中的項目：滑過、鍵盤焦點、旁邊的面板開著時中藍底白字；按下深一階。
 //    面板開著跟滑過一樣，滑鼠移進面板後還看得出是哪一項打開的。
 //    鍵盤焦點也給中藍底，跟滑過一樣；外側的焦點框照樣畫（focus-ring mixin）。
+//    「鍵盤焦點」在選單裡看 [data-kb-focus]（app-action-menu 掛在最後一次操作是鍵盤時焦點所在的那一項，名稱同 menu-context 的
+//    KEYBOARD_FOCUS_ATTR，改名要兩邊一起改）：滑鼠點開選單時程式放到第一項的焦點不塗色，Safari 也一樣（2026-12-14 使用者選選項 A）。
+//    選單外沒有 app-action-menu 管，照舊看 :focus-visible；:where() 不加權重，順序照舊，按下的顏色才蓋得過鍵盤焦點
+//    「滑過」在選單裡最後一次操作是鍵盤時不算（app-action-menu 在選項上掛 [data-kb-mode]，名稱同 menu-context 的 KEYBOARD_MODE_ATTR）：
+//    滑鼠停在 B 上、改按方向鍵移到 C 時，只有 C 塗色，選單裡永遠只有一列有底色；滑鼠一動就恢復（2026-12-14 使用者選選項 A）
 //    選中的項目不吃這幾條（:not(.mi--selected)），底色由下面「選中」那段決定
 //    選擇器不用 :is()：Angular 的樣式隔離會把屬性選擇器塞進 :is() 裡，權重變高，按下的顏色就蓋不過滑過
-.mi:not(.mi--disabled):not(.mi--selected):hover,
-.mi:not(.mi--disabled):not(.mi--selected):focus-visible,
+.mi:not(.mi--disabled):not(.mi--selected):hover:where(:not([data-kb-mode])),
+.mi:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
+.mi:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
 .mi--panel-open:not(.mi--disabled):not(.mi--selected) {
   background: var(--option\/hover, #287ea9);
   color: var(--option\/text-on-fill, #ffffff);
@@ -118,8 +130,9 @@
 .mi--danger:not(.mi--disabled):not(.mi--selected) {
   color: var(--button\/error, #c94848);
 }
-.mi--danger:not(.mi--disabled):not(.mi--selected):hover,
-.mi--danger:not(.mi--disabled):not(.mi--selected):focus-visible,
+.mi--danger:not(.mi--disabled):not(.mi--selected):hover:where(:not([data-kb-mode])),
+.mi--danger:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
+.mi--danger:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
 .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected) {
   background: var(--option\/danger-hover, #a53b3b);
   color: var(--option\/text-on-fill, #ffffff);
@@ -136,20 +149,26 @@
   background: var(--option\/selected, #073045);
   color: var(--option\/text-on-fill, #ffffff);
 }
-.mi--selected:not(.mi--disabled):hover,
-.mi--selected:not(.mi--disabled):focus-visible,
+.mi--selected:not(.mi--disabled):hover:where(:not([data-kb-mode])),
+.mi--selected:not(.mi--disabled)[data-kb-focus],
+.mi--selected:not(.mi--disabled):focus-visible:where(:not(.mi--in-menu)),
 .mi--selected:not(.mi--disabled):active {
   outline: 2px solid var(--option\/selected-hover-ring, #3a9ccd);
   outline-offset: -2px;
 }
 
 // ── 有底色（滑過、鍵盤焦點、按下、選中、面板開著）時，標題、說明跟著變白；
-//    投影進來用 --text/body-light 的淺灰字（app-label LightWhite）也一起變白，使用端不用自己寫 ──
-.mi:not(.mi--disabled):hover,
-.mi:not(.mi--disabled):focus-visible,
+//    投影進來用 --text/* 變數的字也一起變白，使用端不用自己寫：透明底的標籤（LightWhite、Transparent、GreyOutline）
+//    字直接畫在藍底上，不換的話 #686868 在中藍上只有約 1.22:1。有自己底色的標籤（White、Grey16 這類）在標籤那邊把
+//    變數還原，字色跟自己的底配，不會白底白字（見 label.component.scss）。結果清單的列、選單裡的 ghost 按鈕同一套做法 ──
+.mi:not(.mi--disabled):hover:where(:not([data-kb-mode])),
+.mi:not(.mi--disabled)[data-kb-focus],
+.mi:not(.mi--disabled):focus-visible:where(:not(.mi--in-menu)),
 .mi:not(.mi--disabled):active,
 .mi--selected:not(.mi--disabled),
 .mi--panel-open:not(.mi--disabled) {
+  --text\/body: var(--option\/text-on-fill, #ffffff);
+  --text\/title: var(--option\/text-on-fill, #ffffff);
   --text\/body-light: var(--option\/text-on-fill, #ffffff);
 
   .mi__label,
@@ -158,8 +177,10 @@
 
 // ── 停用：整項灰 50、沒有底色，滑過與按下都不變 ──
 //    比 --text/disabled（#939393，跟說明文字同色）淺一階：停用原因寫在說明，用 #939393 會跟能用的選項分不清。
-//    標題不加粗；投影進來用 --text/body-light 的淺灰字（app-label LightWhite）也換成灰 50，不會比標題深
+//    標題不加粗；投影進來的透明底標籤（--text/* 變數）也換成灰 50，不會比標題深
 .mi--disabled {
+  --text\/body: var(--color\/grey\/50, #aaaaaa);
+  --text\/title: var(--color\/grey\/50, #aaaaaa);
   --text\/body-light: var(--color\/grey\/50, #aaaaaa);
   color: var(--color\/grey\/50, #aaaaaa);
   cursor: not-allowed;
@@ -171,44 +192,52 @@
 
 // ── 強制色彩模式（Windows 高對比）：瀏覽器會把自訂的底色、字色換成系統色，深藍底和停用灰字都會消失 ──
 //    選中改用系統的選取色（Highlight 底配 HighlightText 字），一樣是實心底、不加打勾，滑過、按下也不變；
-//    投影進來的 LightWhite 標籤跟著用 HighlightText。forced-color-adjust: none 是為了擋掉 Chrome 在字後面墊的
+//    投影進來的透明底標籤跟著用 HighlightText。forced-color-adjust: none 是為了擋掉 Chrome 在字後面墊的
 //    Canvas 底色，不擋的話 HighlightText 的白字疊在白色墊底上會整個看不到；顏色本身都是系統色，照樣跟著使用者的主題。
 //    面板開著的那一項也用選取色：灰底被換掉後跟其他項目分不出來，看不出面板是哪一項打開的；
 //    Windows 原生選單打開子選單時，那一項也是這個樣子。
 //    滑過、鍵盤焦點、按下、危險項目都要各寫一條，權重跟上面一般模式的規則一樣（含 :not(.mi--selected)）：權重比較低就會被蓋過選取色，
 //    而 forced-color-adjust: none 照樣生效，畫面就露出灰底、淺紅底配淺色字。
 //    同樣因為 forced-color-adjust: none，鍵盤焦點框也不會被換成系統色，要自己指定成 CanvasText（焦點框畫在外面的 Canvas 底上）
-//    停用沒有用原生 disabled，要自己換成系統的停用字色 GrayText；LightWhite 標籤也一起換，
+//    停用沒有用原生 disabled，要自己換成系統的停用字色 GrayText；透明底標籤也一起換，
 //    不換的話它的灰 50 會被瀏覽器換成 CanvasText，比停用的標題還醒目。
 //    沒選中的項目滑過、鍵盤焦點、按下：中藍、紅色底會被系統換掉，改畫 2px 系統醒目色內框。
 //    不塗滿：系統只有一種選取色，滑過也塗滿就跟選中分不出來。
-//    選中的項目滑過、鍵盤焦點、按下：選取色底不變，內框換成系統字色（內框本來的焦點框色不會被系統換掉）
+//    選中的項目滑過、鍵盤焦點、按下：選取色底不變，內框換成選取字色 HighlightText（內框本來的焦點框色不會被系統換掉）。
+//    內框畫在選取色底上（outline-offset -2px），要跟底配對：用 CanvasText 時，Windows 11 的對比主題只有約 1.44–1.91:1
 @media (forced-colors: active) {
-  .mi:not(.mi--disabled):not(.mi--selected):not(.mi--panel-open):hover,
-  .mi:not(.mi--disabled):not(.mi--selected):not(.mi--panel-open):focus-visible,
+  .mi:not(.mi--disabled):not(.mi--selected):not(.mi--panel-open):hover:where(:not([data-kb-mode])),
+  .mi:not(.mi--disabled):not(.mi--selected):not(.mi--panel-open)[data-kb-focus],
+  .mi:not(.mi--disabled):not(.mi--selected):not(.mi--panel-open):focus-visible:where(:not(.mi--in-menu)),
   .mi:not(.mi--disabled):not(.mi--selected):not(.mi--panel-open):active {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
 
-  .mi--selected:not(.mi--disabled):hover,
-  .mi--selected:not(.mi--disabled):focus-visible,
+  .mi--selected:not(.mi--disabled):hover:where(:not([data-kb-mode])),
+  .mi--selected:not(.mi--disabled)[data-kb-focus],
+  .mi--selected:not(.mi--disabled):focus-visible:where(:not(.mi--in-menu)),
   .mi--selected:not(.mi--disabled):active {
-    outline-color: CanvasText;
+    outline-color: HighlightText;
   }
 
   .mi--selected:not(.mi--disabled),
-  .mi--selected:not(.mi--disabled):hover,
-  .mi--selected:not(.mi--disabled):focus-visible,
+  .mi--selected:not(.mi--disabled):hover:where(:not([data-kb-mode])),
+  .mi--selected:not(.mi--disabled)[data-kb-focus],
+  .mi--selected:not(.mi--disabled):focus-visible:where(:not(.mi--in-menu)),
   .mi--selected:not(.mi--disabled):active,
   .mi--panel-open:not(.mi--disabled):not(.mi--selected),
-  .mi--panel-open:not(.mi--disabled):not(.mi--selected):hover,
-  .mi--panel-open:not(.mi--disabled):not(.mi--selected):focus-visible,
+  .mi--panel-open:not(.mi--disabled):not(.mi--selected):hover:where(:not([data-kb-mode])),
+  .mi--panel-open:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
+  .mi--panel-open:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
   .mi--panel-open:not(.mi--disabled):not(.mi--selected):active,
   .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected),
-  .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected):hover,
-  .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected):focus-visible,
+  .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected):hover:where(:not([data-kb-mode])),
+  .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
+  .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
   .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected):active {
+    --text\/body: HighlightText;
+    --text\/title: HighlightText;
     --text\/body-light: HighlightText;
     --focus-ring-color: CanvasText;
     forced-color-adjust: none;
@@ -217,6 +246,8 @@
   }
 
   .mi--disabled {
+    --text\/body: GrayText;
+    --text\/title: GrayText;
     --text\/body-light: GrayText;
     color: GrayText;
   }

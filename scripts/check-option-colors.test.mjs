@@ -13,14 +13,16 @@ test('狀態、expect 欄位、色碼打錯會被抓到（不然 runner 只會�
     { ...CASES[0], expect: { bg: '#287EA9' } },
     { ...CASES[0], forced: true, expect: { bg: '#287ea9' } },
     { ...CASES[0], target: 'menu-item' },
+    { ...CASES[0], browser: 'safari' },
   ];
   const problems = caseProblems(bad);
-  assert.equal(problems.length, 5);
+  assert.equal(problems.length, 6);
   assert.match(problems[0], /狀態「pressed」/);
   assert.match(problems[1], /expect 的「bgc」不認得/);
   assert.match(problems[2], /不是小寫 6 碼色碼/);
   assert.match(problems[3], /forced: 'outline' 或 'fill'/);
   assert.match(problems[4], /target「menu-item」格式不對/);
+  assert.match(problems[5], /瀏覽器「safari」不是 chromium／webkit/);
 });
 
 test('對比照 WCAG 2 算：#fff 對 #287ea9 是 4.52、對 #686868 是 5.57', () => {
@@ -45,4 +47,11 @@ test('每一種要量的東西都至少有一格（漏掉一整類時會紅）',
   assert.ok(CASES.some((c) => c.forced && c.expect.forced === 'fill'));
   assert.ok(CASES.some((c) => c.forced && c.expect.forced === 'outline'));
   assert.ok(CASES.some((c) => c.target === 'btn:ghost-neutral' && c.expect.bg === '#686868'));
+});
+
+test('焦點跟著滑鼠（選項 A）：滑鼠點開那格 Chromium、WebKit 各量一次', () => {
+  const cells = CASES.filter((c) => c.state === 'mouseOpen');
+  assert.deepEqual(cells.map((c) => c.browser ?? 'chromium').sort(), ['chromium', 'webkit']);
+  assert.ok(cells.every((c) => c.expect.nofill));
+  for (const state of ['keyThenMouse', 'mouseThenKey']) assert.ok(CASES.some((c) => c.state === state && c.expect.only), state);
 });
