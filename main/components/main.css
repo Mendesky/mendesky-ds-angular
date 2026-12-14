@@ -322,6 +322,23 @@
   --focus-ring-color: var(--button\/action, #3a9ccd);
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+  /* 選項狀態：選單項目、下拉選項、自動完成選項、結果清單的列共用同一組顏色（2026-12-14 提案 C）。
+     值都指向現有色票，這裡只取語意名字；四種清單引用同一個名字，改色時只改這裡。
+     對比都是配白字（--option/text-on-fill）算的。 */
+  /* 滑過、用鍵盤移到（Calm Blue 75）。白字 4.52:1；對白底 4.52:1，看得出移到哪一列 */
+  --option\/hover: var(--color\/calmblue\/75, #287ea9);
+  /* 按下（Calm Blue 80）。白字 6.51:1；跟滑過差一階，是按住當下的回饋 */
+  --option\/pressed: var(--color\/calmblue\/80, #1a6489);
+  /* 選中（Calm Blue 100）。白字 13.84:1；跟滑過的中藍 3.06:1，分得出選中與滑過 */
+  --option\/selected: var(--color\/calmblue\/100, #073045);
+  /* 選中的選項再滑過、按下時，底色不變，改畫 2px 內框。用焦點框色：對選中的深藍 4.49:1、對外側白底 3.08:1 */
+  --option\/selected-hover-ring: var(--focus-ring-color, #3a9ccd);
+  /* 危險項滑過（Red 90）。白字 6.39:1 */
+  --option\/danger-hover: var(--color\/red\/90, #a53b3b);
+  /* 危險項按下（Red 100）。白字 8.88:1 */
+  --option\/danger-pressed: var(--color\/red\/100, #812e2e);
+  /* 上面幾種實心底上的字、說明字與圖示。淺灰 #f1f3f5 在中藍上只有 4.06:1，所以一律白字 */
+  --option\/text-on-fill: var(--text\/body-lightest, #ffffff);
 }
 
 *, *::before, *::after {
