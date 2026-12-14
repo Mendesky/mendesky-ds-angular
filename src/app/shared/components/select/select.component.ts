@@ -138,6 +138,11 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
       const opts = this.filteredOptions();
       this.panelRef?.setInput('options', opts);
     });
+    /* 目前的值變動時（使用端在面板開著時改值）同步到 panel */
+    effect(() => {
+      const val = this.value();
+      this.panelRef?.setInput('selectedValue', val);
+    });
   }
 
   /* ── CVA ── */
@@ -285,6 +290,7 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
 
     this.panelRef.setInput('options',      this.filteredOptions());
     this.panelRef.setInput('activeIndex',  initIdx);
+    this.panelRef.setInput('selectedValue', this.value());
     this.panelRef.setInput('width',        rect.width);
 
     this.panelRef.instance.optionSelected.subscribe((val: any) => {

@@ -210,6 +210,7 @@ export const commandPaletteDoc: ComponentApi = {
       content: 'itemSelect 之後面板不會自己關。開啟那一筆要等後端時，自己擋住重複觸發（例如加一個「開啟中」的旗標）：使用者連按兩下 Enter 會收到兩次 itemSelect。',
     },
     '「只有一筆結果時按 Enter 直接開」這類規則由使用端在 querySubmit 裡決定，元件不做。',
+    '結果的列就是 app-result-list，顏色跟它一樣：選中的列是中藍底白字，按住深一階（--option/* token，2026-12-14 提案 C）。',
     '面板要一直留在範本裡，用 isOpen 開關。用 @if 把整個面板拿掉的話，關閉時的清空通知（queryChange 空字串）送不出來，退場動畫也不會跑。',
     '按了重試鈕之後，焦點會回到輸入框：重試鈕接著會消失，焦點不放回去會掉出面板。',
     '不放在 paletteEnd 的投影內容會出現在清單上面，適合放一行說明，例如可以搜尋的範圍。',

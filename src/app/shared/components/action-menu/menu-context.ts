@@ -113,3 +113,67 @@ export function isInteractiveTarget(target: Element | null): boolean {
 export function isFormFieldTarget(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(FORM_FIELD_SELECTOR);
 }
+
+/**
+ * 選單裡用鍵盤移到的那一項掛這個屬性（由 app-action-menu 管）：選單項目、選單裡的 ghost 按鈕只在有它時塗滿鍵盤焦點的底色。
+ * 不看 :focus-visible：Safari 用滑鼠點開選單時，程式放到第一項的焦點也算 :focus-visible，第一項會整塊塗色
+ * （2026-12-14 使用者選選項 A：只有最後一次操作是鍵盤時，焦點所在的那一項才塗色）
+ */
+export const KEYBOARD_FOCUS_ATTR = 'data-kb-focus';
+
+/**
+ * 最後一次操作是鍵盤時，app-action-menu 在選單的每個選項上掛這個屬性：選項的「滑過」不塗色，
+ * 滑鼠停在 B 上、改按方向鍵移到 C 時只有 C 有底色（2026-12-14 使用者選選項 A：選單裡永遠只有一列有底色）
+ */
+export const KEYBOARD_MODE_ATTR = 'data-kb-mode';
+
+/** 最後一次操作是鍵盤還是滑鼠（手指也算 pointer）；還沒有任何操作時是 null */
+let lastInput: 'keyboard' | 'pointer' | null = null;
+/** 上一次看到滑鼠的位置（移動或按下）；還沒看過是 null */
+let lastPointerAt: { x: number; y: number } | null = null;
+/** 最近一個「滑鼠真的動了」的 pointermove 事件 */
+let lastRealPointerMove: Event | null = null;
+
+/** 最後一次操作是鍵盤還是滑鼠 */
+export function lastInputModality(): 'keyboard' | 'pointer' | null {
+  return lastInput;
+}
+
+/**
+ * 這個 pointermove 是不是滑鼠真的動了：位置跟上一次看到的不一樣才算。
+ * 捲動清單時滑鼠停著不動，瀏覽器還是會補發移動事件（同一個位置）；還沒看過滑鼠在哪裡時，第一個移動事件也不算（同 app-result-list）。
+ * 手指不算：觸控沒有「滑過」
+ */
+export function isRealPointerMove(event: Event): boolean {
+  return event === lastRealPointerMove;
+}
+
+/*
+ * 記住最後一次操作是鍵盤還是滑鼠、滑鼠在哪裡。
+ * 這支檔案一載入就開始聽，不能等選項建立：打開選單的那一下（在觸發鈕上按 Enter、按快捷鍵）發生時，
+ * 選單和選項都還不存在，等選項建立才聽就漏掉，頁面載入後第一次用鍵盤打開選單會看不到說明（2026-11-12 三瀏覽器實測）。
+ * 在 document 的捕獲階段聽，比選單、頁面自己的處理早一步；整個頁面共用一份，一直留著。
+ * 監聽加在 zone.js 的根 zone（Angular 的 zone 外面）：這支檔案若在延遲載入的區塊裡、於 Angular 的 zone 內載入，
+ * 每按一次鍵盤、每動一下滑鼠都會多跑一次畫面更新
+ */
+if (typeof document !== 'undefined') {
+  const listen = (): void => {
+    document.addEventListener('keydown', () => { lastInput = 'keyboard'; }, true);
+    document.addEventListener('pointerdown', (e) => {
+      lastInput = 'pointer';
+      lastPointerAt = { x: e.clientX, y: e.clientY };
+    }, true);
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const prev = lastPointerAt;
+      if (prev && prev.x === e.clientX && prev.y === e.clientY) return;
+      lastPointerAt = { x: e.clientX, y: e.clientY };
+      if (!prev) return;
+      lastInput = 'pointer';
+      lastRealPointerMove = e;
+    }, { capture: true, passive: true });
+  };
+  const zone = (globalThis as { Zone?: { root: { run(fn: () => void): void } } }).Zone;
+  if (zone) zone.root.run(listen);
+  else listen();
+}

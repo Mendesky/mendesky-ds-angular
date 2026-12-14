@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AutocompleteComponent, AutocompleteOption } from './autocomplete.component';
 import { SelectComponent } from '../select/select.component';
 import { finishAnimations } from '../../testing/animations';
+import { OPTION_COLORS, emulateStateCascade, systemColor } from '../../testing/state-cascade';
 
 /**
  * 面板寬度必須等於輸入框寬度。
@@ -312,5 +313,84 @@ describe('AutocompleteComponent — clearable', () => {
         .toBe(OPTION.label);
       fixture.destroy();
     });
+  });
+});
+
+describe('AutocompleteComponent — 選項的滑過、移到、按下（提案 C）', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let restore: (() => void) | null = null;
+  const options = () => Array.from(document.querySelectorAll<HTMLElement>('app-autocomplete-panel .autocomplete-option'));
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.opts = LONG_INDUSTRY;
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input.autocomplete-input') as HTMLInputElement;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    finishAnimations();
+  });
+
+  afterEach(() => {
+    restore?.();
+    restore = null;
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-autocomplete-panel').forEach((el) => el.remove());
+  });
+
+  it('移到的選項（長到換行的那筆）：中藍底白字；沒移到的：淺灰底灰字', () => {
+    options().forEach((o) => (o.style.transition = 'none'));
+    const [active, idle] = options();
+    expect(active.classList).toContain('autocomplete-option--active');
+    expect(getComputedStyle(active).backgroundColor).toBe(OPTION_COLORS.hover);
+    expect(getComputedStyle(active).color).toBe(OPTION_COLORS.textOnFill);
+    expect(getComputedStyle(idle).backgroundColor).toBe('rgb(241, 243, 245)');
+    expect(getComputedStyle(idle).color).toBe(OPTION_COLORS.body);
+  });
+
+  it('滑過：中藍白字；按下（含滑過又按下）：比滑過深一階 calmblue/80、白字', () => {
+    restore = emulateStateCascade('.autocomplete-option');
+    const [, idle] = options();
+    idle.classList.add('st-hover');
+    expect(getComputedStyle(idle).backgroundColor).toBe(OPTION_COLORS.hover);
+    expect(getComputedStyle(idle).color).toBe(OPTION_COLORS.textOnFill);
+    idle.classList.add('st-active');
+    expect(getComputedStyle(idle).backgroundColor).toBe(OPTION_COLORS.pressed);
+    idle.classList.remove('st-hover');
+    expect(getComputedStyle(idle).backgroundColor).toBe(OPTION_COLORS.pressed);
+    expect(getComputedStyle(idle).color).toBe(OPTION_COLORS.textOnFill);
+  });
+
+  it('強制色彩：移到、滑過、按下畫 2px 系統醒目色內框（底色會被系統換掉）；沒移到的沒有', () => {
+    restore = emulateStateCascade('.autocomplete-option', { forcedColors: true });
+    const [active, idle] = options();
+    const highlight = systemColor('Highlight');
+    expect(getComputedStyle(active).outlineStyle).toBe('solid');
+    expect(getComputedStyle(active).outlineOffset).toBe('-2px');
+    expect(getComputedStyle(active).outlineColor).toBe(highlight);
+    expect(getComputedStyle(idle).outlineStyle).toBe('none');
+    for (const st of ['st-hover', 'st-active']) {
+      idle.classList.remove('st-hover', 'st-active');
+      idle.classList.add(st);
+      expect(getComputedStyle(idle).outlineColor).withContext(st).toBe(highlight);
+    }
+  });
+
+  it('減少動態：選項的底色、字色直接換，不做過渡', () => {
+    let found = false;
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try { rules = sheet.cssRules; } catch { continue; }
+      for (const rule of Array.from(rules)) {
+        if (!(rule instanceof CSSMediaRule) || !/prefers-reduced-motion:\s*reduce/.test(rule.conditionText)) continue;
+        for (const inner of Array.from(rule.cssRules)) {
+          if (inner instanceof CSSStyleRule && inner.selectorText.includes('.autocomplete-option') && inner.style.transition.includes('none')) found = true;
+        }
+      }
+    }
+    expect(found).withContext('找不到自動完成選項的減少動態規則').toBeTrue();
   });
 });

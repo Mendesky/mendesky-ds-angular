@@ -2,6 +2,7 @@ import { ApplicationRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { SelectComponent, SelectOption } from './select.component';
 import { finishAnimations } from '../../testing/animations';
+import { OPTION_COLORS, emulateStateCascade, systemColor } from '../../testing/state-cascade';
 import { FieldComponent } from '../field/field.component';
 
 describe('SelectComponent — options equality（防 CD loop 回歸）', () => {
@@ -591,18 +592,168 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
   });
 
-  it('下拉清單：移到的選項藍底白字；停用的選項變淡、點了不會選', () => {
+  it('下拉清單：移到的選項中藍底白字；停用的選項變淡、點了不會選', () => {
     const r = render();
     key(r, 'ArrowDown');
     finishAnimations();
     const [first, , cherry] = options();
-    expect(css(first).backgroundColor).toBe('rgb(58, 156, 205)');
-    expect(css(first).color).toBe('rgb(241, 243, 245)');
+    options().forEach((o) => (o.style.transition = 'none'));
+    expect(css(first).backgroundColor).toBe(OPTION_COLORS.hover);
+    expect(css(first).color).toBe(OPTION_COLORS.textOnFill);
     expect(css(cherry).opacity).toBe('0.45');
     cherry.click();
     r.f.detectChanges();
     expect(r.f.componentInstance.value()).toBeNull();
     expect(panel()).not.toBeNull();
+  });
+
+  describe('目前的值、按下、強制色彩（提案 C）', () => {
+    let restore: (() => void) | null = null;
+    afterEach(() => { restore?.(); restore = null; });
+    const noTransition = () => options().forEach((o) => (o.style.transition = 'none'));
+
+    it('沒有值：沒有選項標成目前的值', () => {
+      const r = render();
+      click(r);
+      expect(document.querySelectorAll('app-select-panel .panel-option--selected').length).toBe(0);
+    });
+
+    it('打開時目前的值是最深藍白字、跟移到的選項重疊時加 2px 內框；按 ↓ 移走後仍是最深藍、內框拿掉，移到的選項是中藍', () => {
+      const r = render({}, 'b');
+      click(r);
+      finishAnimations();
+      noTransition();
+      const banana = options()[1];
+      expect(banana.classList).toContain('panel-option--selected');
+      expect(css(banana).backgroundColor).toBe(OPTION_COLORS.selected);
+      expect(css(banana).color).toBe(OPTION_COLORS.textOnFill);
+      expect(activeLabel()).toBe('Banana');
+      expect(css(banana).outlineStyle).toBe('solid');
+      expect(css(banana).outlineWidth).toBe('2px');
+      expect(css(banana).outlineOffset).toBe('-2px');
+      expect(css(banana).outlineColor).toBe(OPTION_COLORS.ring);
+      key(r, 'ArrowDown');
+      noTransition();
+      expect(activeLabel()).toBe('Durian');
+      expect(css(banana).backgroundColor).toBe(OPTION_COLORS.selected);
+      expect(css(banana).outlineStyle).toBe('none');
+      expect(css(options()[3]).backgroundColor).toBe(OPTION_COLORS.hover);
+      expect(css(options()[3]).color).toBe(OPTION_COLORS.textOnFill);
+    });
+
+    it('目前的值是停用的選項：照停用的樣子（變淡），不標成目前的值的深藍', () => {
+      const r = render({}, 'c');
+      click(r);
+      noTransition();
+      const cherry = options()[2];
+      expect(css(cherry).opacity).toBe('0.45');
+      expect(css(cherry).backgroundColor).not.toBe(OPTION_COLORS.selected);
+    });
+
+    it('滑過：中藍白字；按下（含滑過又按下）：比滑過深一階 calmblue/80；目前的值滑過、按下：底色不變、加內框', () => {
+      const r = render({}, 'b');
+      click(r);
+      key(r, 'ArrowDown'); // 移到的選項換到 Durian，Apple、Banana 都不是移到的選項
+      restore = emulateStateCascade('.panel-option');
+      const [apple, banana] = options();
+      apple.classList.add('st-hover');
+      expect(css(apple).backgroundColor).toBe(OPTION_COLORS.hover);
+      expect(css(apple).color).toBe(OPTION_COLORS.textOnFill);
+      apple.classList.add('st-active');
+      expect(css(apple).backgroundColor).toBe(OPTION_COLORS.pressed);
+      expect(css(apple).color).toBe(OPTION_COLORS.textOnFill);
+      apple.classList.remove('st-hover');
+      expect(css(apple).backgroundColor).toBe(OPTION_COLORS.pressed);
+      for (const st of [['st-hover'], ['st-active'], ['st-hover', 'st-active']]) {
+        banana.classList.remove('st-hover', 'st-active');
+        banana.classList.add(...st);
+        expect(css(banana).backgroundColor).withContext(st.join('+')).toBe(OPTION_COLORS.selected);
+        expect(css(banana).outlineColor).withContext(st.join('+')).toBe(OPTION_COLORS.ring);
+        expect(css(banana).outlineOffset).withContext(st.join('+')).toBe('-2px');
+      }
+    });
+
+    it('有狀態標記的選項：平常驚嘆號是紅色；是目前的值、移到、滑過時跟著字變白', () => {
+      const r = render({ options: [{ value: 'a', label: 'Apple', status: { label: '需處理' } }, { value: 'b', label: 'Banana', status: { label: '需處理' } }] }, 'a');
+      click(r);
+      key(r, 'ArrowDown');
+      noTransition();
+      restore = emulateStateCascade('.panel-option');
+      const [apple, banana] = options();
+      expect(activeLabel()).toContain('Banana');
+      const icon = (o: Element) => o.querySelector('.panel-status') as HTMLElement;
+      expect(css(icon(apple)).color).withContext('目前的值').toBe(OPTION_COLORS.textOnFill);
+      expect(css(icon(banana)).color).withContext('移到').toBe(OPTION_COLORS.textOnFill);
+      key(r, 'ArrowUp');
+      expect(css(icon(banana)).color).withContext('平常').toBe(RED);
+      banana.classList.add('st-hover');
+      expect(css(icon(banana)).color).withContext('滑過').toBe(OPTION_COLORS.textOnFill);
+    });
+
+    it('強制色彩：移到、滑過、按下畫 2px 系統醒目色內框；目前的值用系統選取色實心底，跟移到、滑過、按下重疊時內框換選取字色', () => {
+      const r = render({}, 'b');
+      click(r);
+      key(r, 'ArrowDown');
+      restore = emulateStateCascade('.panel-option', { forcedColors: true });
+      const [apple, banana, , durian] = options();
+      const highlight = systemColor('Highlight');
+      expect(css(durian).outlineColor).withContext('移到').toBe(highlight);
+      expect(css(durian).outlineOffset).withContext('移到').toBe('-2px');
+      for (const st of ['st-hover', 'st-active']) {
+        apple.classList.remove('st-hover', 'st-active');
+        apple.classList.add(st);
+        expect(css(apple).outlineStyle).withContext(st).toBe('solid');
+        expect(css(apple).outlineColor).withContext(st).toBe(highlight);
+      }
+      expect(css(banana).backgroundColor).toBe(highlight);
+      expect(css(banana).color).toBe(systemColor('HighlightText'));
+      // 內框畫在選取色底上，要跟底配對：CanvasText 在 Windows 11 的對比主題對 Highlight 只有約 1.44–1.91:1
+      // 這個瀏覽器不在強制色彩模式時，HighlightText 跟 CanvasText 都算成黑色，量算出來的顏色分不出兩者，
+      // 所以另查樣式表：強制色彩下給「目前的值」內框上色的規則，每一條都要是 HighlightText
+      const ringRules: CSSStyleRule[] = [];
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try { rules = sheet.cssRules; } catch { continue; }
+        for (const r of Array.from(rules)) {
+          if (!(r instanceof CSSMediaRule) || !r.conditionText.includes('forced-colors: active')) continue;
+          for (const inner of Array.from(r.cssRules)) {
+            if (inner instanceof CSSStyleRule && inner.selectorText.includes('panel-option--selected')
+              && inner.style.getPropertyValue('outline-color')) ringRules.push(inner);
+          }
+        }
+      }
+      expect(ringRules.length).withContext('強制色彩下目前的值的內框規則').toBeGreaterThan(0);
+      for (const r of ringRules) {
+        expect(r.style.getPropertyValue('outline-color').toLowerCase()).withContext(r.selectorText).toBe('highlighttext');
+      }
+      const highlightText = systemColor('HighlightText');
+      for (const st of ['st-hover', 'st-active']) {
+        banana.classList.remove('st-hover', 'st-active');
+        banana.classList.add(st);
+        expect(css(banana).backgroundColor).withContext(st).toBe(highlight);
+        expect(css(banana).outlineStyle).withContext(st).toBe('solid');
+        expect(css(banana).outlineColor).withContext(st).toBe(highlightText);
+        expect(css(banana).outlineOffset).withContext(st).toBe('-2px');
+      }
+      banana.classList.remove('st-hover', 'st-active');
+    });
+
+    it('減少動態：選項的底色、字色直接換，不做過渡', () => {
+      const r = render();
+      click(r);
+      let found = false;
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try { rules = sheet.cssRules; } catch { continue; }
+        for (const rule of Array.from(rules)) {
+          if (!(rule instanceof CSSMediaRule) || !/prefers-reduced-motion:\s*reduce/.test(rule.conditionText)) continue;
+          for (const inner of Array.from(rule.cssRules)) {
+            if (inner instanceof CSSStyleRule && inner.selectorText.includes('.panel-option') && inner.style.transition.includes('none')) found = true;
+          }
+        }
+      }
+      expect(found).withContext('找不到下拉選項的減少動態規則').toBeTrue();
+    });
   });
 
   it('下拉清單：可輸入模式篩不到東西時顯示「無符合結果」', () => {

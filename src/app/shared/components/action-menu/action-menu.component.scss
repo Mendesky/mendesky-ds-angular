@@ -76,6 +76,121 @@
   }
 }
 
+// 選單裡的 ghost 按鈕：跟選單項目（app-menu-item）同一組 --option/* 顏色（2026-12-14 提案 C）。
+// 平台多數選單的選項還是 app-button，使用端不用改，放進選單就一致；選單外的同款按鈕不變。
+// 只換「直接放在 app-action-menu 裡」的按鈕（> app-button；中間的 @if、@for、ng-container 不產生元素，不影響）：
+// 那些是選單的選項。包在使用端自己版面裡的按鈕（例如把 app-action-menu 當面板外框，裡面放 div 排版的通知面板）
+// 是面板內容，照一般按鈕的顏色。不能用「有沒有 app-menu-item」分：只放 app-button 的選單也是選單。
+// 底色變深時，按鈕裡透明底標籤（LightWhite、Transparent、GreyOutline）的字跟著變白（換 --text/* 變數）；
+// 有自己底色的標籤在標籤那邊把變數還原，字色不變（見 label.component.scss）
+// 滑過、鍵盤焦點中藍白字，按下深一階；紅色款滑過 red/90、按下 red/100，都配白字。外側的鍵盤焦點框照舊。
+// 鍵盤焦點看 [data-kb-focus]（選單掛在最後一次操作是鍵盤時焦點所在的那一項，名稱同 menu-context 的 KEYBOARD_FOCUS_ATTR），
+// 不看 :focus-visible：滑鼠點開選單時程式放到第一顆的焦點不塗色，Safari 也一樣（2026-12-14 使用者選選項 A）
+// 灰色款是中性動作，跟往前走的藍色款用途不同，維持灰色（2026-12-14 使用者選方案一）：滑過、鍵盤焦點深灰
+// --button/neutral-darker-hover 白字（5.57:1；原本 #939393 配淺字只有 2.76:1），按下深一階 --button/neutral-darkest-actived（7.69:1）。
+// 停用（原生 disabled 與 aria-disabled）不套。處理中的灰底在按鈕那邊用 !important，不受影響
+$ghost-on: ':not(:disabled):not([aria-disabled="true"])';
+// 底色變深時，按鈕裡用 --text/* 變數的字（透明底標籤）跟著變白
+@mixin text-on-fill {
+  --text\/body: var(--option\/text-on-fill, #ffffff);
+  --text\/title: var(--option\/text-on-fill, #ffffff);
+  --text\/body-light: var(--option\/text-on-fill, #ffffff);
+}
+:host ::ng-deep > app-button {
+  .btn--ghost-primary#{$ghost-on}:hover:where(:not([data-kb-mode])),
+  .btn--ghost-primary#{$ghost-on}[data-kb-focus] {
+    @include text-on-fill;
+    background: var(--option\/hover, #287ea9);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+  .btn--ghost-primary#{$ghost-on}:active {
+    @include text-on-fill;
+    background: var(--option\/pressed, #1a6489);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+
+  .btn--ghost-danger#{$ghost-on}:hover:where(:not([data-kb-mode])),
+  .btn--ghost-danger#{$ghost-on}[data-kb-focus] {
+    @include text-on-fill;
+    background: var(--option\/danger-hover, #a53b3b);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+  .btn--ghost-danger#{$ghost-on}:active {
+    @include text-on-fill;
+    background: var(--option\/danger-pressed, #812e2e);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+
+  .btn--ghost-neutral#{$ghost-on}:hover:where(:not([data-kb-mode])),
+  .btn--ghost-neutral#{$ghost-on}[data-kb-focus] {
+    @include text-on-fill;
+    background: var(--button\/neutral-darker-hover, #686868);
+    color: var(--text\/body-lightest, #ffffff);
+  }
+  .btn--ghost-neutral#{$ghost-on}:active {
+    @include text-on-fill;
+    background: var(--button\/neutral-darkest-actived, #535353);
+    color: var(--text\/body-lightest, #ffffff);
+  }
+
+  // 最後一次操作是鍵盤時（選單在選項上掛 [data-kb-mode]，名稱同 menu-context 的 KEYBOARD_MODE_ATTR），滑鼠停著的那顆不算滑過：
+  // 選單裡永遠只有鍵盤焦點那一列有底色，滑鼠一動就恢復（2026-12-14 使用者選選項 A）。上面的滑過規則已經排除它，
+  // 這裡再蓋掉按鈕自己的滑過底色，換回平常的樣子（字色同 button.component.scss 的 ghost 款、有說明時同上面的說明字）
+  .btn--ghost-primary#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active),
+  .btn--ghost-neutral#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active) {
+    background: transparent;
+    color: #686868;
+  }
+  .btn--ghost-danger#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active) {
+    background: transparent;
+    color: #c94848;
+  }
+  .btn--has-desc#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active) {
+    .btn__text { color: var(--text\/title, #1c1c2e); }
+    .btn__desc { color: var(--text\/body, #686868); }
+  }
+
+  // 外側的鍵盤焦點框也只在最後一次操作是鍵盤時畫：滑鼠點開選單時程式放到第一顆的焦點，Safari 會當成 :focus-visible
+  .btn--ghost-primary:focus-visible:not([data-kb-focus]),
+  .btn--ghost-danger:focus-visible:not([data-kb-focus]),
+  .btn--ghost-neutral:focus-visible:not([data-kb-focus]) {
+    outline: none;
+  }
+
+  // 說明字：12px 以下的小字要 4.5:1，--text/body-light（#939393）在白底只有 3.07:1，改 --text/body（5.57:1）。
+  // 滑過、按下時按鈕自己會把標題、說明換成按鈕的字色；鍵盤焦點按鈕不換，這裡補上
+  .btn--ghost-primary.btn--has-desc .btn__desc,
+  .btn--ghost-danger.btn--has-desc .btn__desc,
+  .btn--ghost-neutral.btn--has-desc .btn__desc {
+    color: var(--text\/body, #686868);
+  }
+  .btn--ghost-primary.btn--has-desc#{$ghost-on}[data-kb-focus],
+  .btn--ghost-danger.btn--has-desc#{$ghost-on}[data-kb-focus],
+  .btn--ghost-neutral.btn--has-desc#{$ghost-on}[data-kb-focus] {
+    .btn__text,
+    .btn__desc { color: inherit; }
+  }
+}
+
+// 強制色彩（Windows 高對比）：底色會被系統換掉，選單裡的 ghost 按鈕滑過、鍵盤焦點、按下改畫 2px 系統醒目色內框，
+// 跟選單項目一樣
+@media (forced-colors: active) {
+  :host ::ng-deep > app-button {
+    .btn--ghost-primary#{$ghost-on}:hover:where(:not([data-kb-mode])),
+    .btn--ghost-primary#{$ghost-on}[data-kb-focus],
+    .btn--ghost-primary#{$ghost-on}:active,
+    .btn--ghost-danger#{$ghost-on}:hover:where(:not([data-kb-mode])),
+    .btn--ghost-danger#{$ghost-on}[data-kb-focus],
+    .btn--ghost-danger#{$ghost-on}:active,
+    .btn--ghost-neutral#{$ghost-on}:hover:where(:not([data-kb-mode])),
+    .btn--ghost-neutral#{$ghost-on}[data-kb-focus],
+    .btn--ghost-neutral#{$ghost-on}:active {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
 // 補充說明面板（選項設了 details）：外框跟選單一樣，看起來是同一套浮層。搬到 body，座標由元件算
 .am-details {
   position: fixed;

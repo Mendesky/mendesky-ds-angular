@@ -333,3 +333,57 @@ describe('LabelComponent — 規格寫明的部位、狀態與報讀', () => {
     }
   });
 });
+
+describe('LabelComponent — 放在會把文字變數換成白色的底上（選單項目、結果清單的列滑過或選中）', () => {
+  // 選單項目、結果清單的列、選單裡的 ghost 按鈕在實心底狀態把 --text/body、--text/title、--text/body-light 換成白
+  const WHITE = 'rgb(255, 255, 255)';
+  const CLEAR = ['LightWhite', 'Transparent', 'GreyOutline'];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [LabelComponent] }).compileComponents();
+  });
+
+  function measure(color: string, swapVars: boolean): { text: string; icon: string; bg: string } {
+    const wrap = document.createElement('div');
+    if (swapVars) {
+      wrap.style.setProperty('--text/body', WHITE);
+      wrap.style.setProperty('--text/title', WHITE);
+      wrap.style.setProperty('--text/body-light', WHITE);
+    }
+    document.body.appendChild(wrap);
+    const fixture = TestBed.createComponent(LabelComponent);
+    fixture.componentInstance.color = color as LabelComponent['color'];
+    fixture.componentInstance.text = '標籤';
+    fixture.componentInstance.showRightIcon = true;
+    fixture.detectChanges();
+    wrap.appendChild(fixture.nativeElement as HTMLElement);
+    const root = (fixture.nativeElement as HTMLElement).querySelector('.label') as HTMLElement;
+    const out = {
+      text: getComputedStyle(root.querySelector('.label__text')!).color,
+      icon: getComputedStyle(root.querySelector('.label__icon')!).color,
+      bg: getComputedStyle(root).backgroundColor,
+    };
+    fixture.destroy();
+    wrap.remove();
+    return out;
+  }
+
+  it('每一種顏色：有自己底色的標籤字與圖示不變；透明底（LightWhite、Transparent、GreyOutline）的字與圖示跟著變白', () => {
+    const colors = Object.keys((TestBed.createComponent(LabelComponent).componentInstance as unknown as { COLOR_CSS: Record<string, string> }).COLOR_CSS);
+    expect(colors.length).toBeGreaterThan(20);
+    for (const c of colors) {
+      const before = measure(c, false);
+      const after = measure(c, true);
+      if (CLEAR.includes(c)) {
+        expect(before.bg).withContext(`${c} 是透明底`).toBe('rgba(0, 0, 0, 0)');
+        expect(after.text).withContext(`${c} 字`).toBe(WHITE);
+        expect(after.icon).withContext(`${c} 圖示`).toBe(WHITE);
+      } else {
+        expect(before.bg).withContext(`${c} 有自己的底色`).not.toBe('rgba(0, 0, 0, 0)');
+        expect(after.text).withContext(`${c} 字`).toBe(before.text);
+        expect(after.icon).withContext(`${c} 圖示`).toBe(before.icon);
+        expect(after.bg).withContext(`${c} 底`).toBe(before.bg);
+      }
+    }
+  });
+});

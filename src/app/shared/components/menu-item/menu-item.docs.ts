@@ -14,7 +14,7 @@ export const menuItemDoc: ComponentApi = {
       name: 'description',
       type: 'string',
       default: "''",
-      desc: '顯示在文字下方的說明。有值時文字變成粗體標題（一般項目是深色，tone 是 danger 時維持紅字），說明用淺灰色；一行最寬 16em（約 16 個字），超過就換行。內層按鈕用 aria-describedby 指向它，不算進名稱。停用時用它寫原因。空字串不顯示。',
+      desc: '顯示在文字下方的說明。有值時文字變成粗體標題（一般項目是深色，tone 是 danger 時維持紅字），說明用灰色（--text/body，跟一般文字同色；--text/body-light 在白底只有 3.07:1，小字不夠）；一行最寬 16em（約 16 個字），超過就換行。內層按鈕用 aria-describedby 指向它，不算進名稱。停用時用它寫原因。空字串不顯示。',
     },
     {
       name: 'icon',
@@ -26,7 +26,7 @@ export const menuItemDoc: ComponentApi = {
       name: 'tone',
       type: 'MenuItemTone',
       default: "'neutral'",
-      desc: "'neutral' | 'danger'。danger 是紅字的危險動作，滑過、按下跟 ghost 危險按鈕一樣。",
+      desc: "'neutral' | 'danger'。danger 是紅字的危險動作。滑過、鍵盤移到、面板開著時是紅底白字（--option/danger-hover），按下再深一階（--option/danger-pressed）。",
     },
     {
       name: 'disabled',
@@ -38,7 +38,7 @@ export const menuItemDoc: ComponentApi = {
       name: 'selected',
       type: 'boolean | null',
       default: 'null',
-      desc: '不設（null）是一般動作；設成 true／false 就是一組單選裡的一個值，true 是選中（深藍實心底）。在 app-action-menu 裡輸出 role="menuitemradio" 與 aria-checked；在選單外輸出 aria-pressed。',
+      desc: '不設（null）是一般動作；設成 true／false 就是一組單選裡的一個值，true 是選中（最深藍實心底白字，不加打勾）；選中的項目再滑過、鍵盤移到、按下時底色不變，改畫 2px 內框。在 app-action-menu 裡輸出 role="menuitemradio" 與 aria-checked；在選單外輸出 aria-pressed。',
     },
     {
       name: 'opensPanel',
@@ -50,7 +50,7 @@ export const menuItemDoc: ComponentApi = {
       name: 'panelOpen',
       type: 'boolean',
       default: 'false',
-      desc: '旁邊的面板開著沒。設了 opensPanel 才有作用：輸出成 aria-expanded，true 時跟滑過一樣亮著（危險項目是淺紅底）。面板開關由使用端自己管。',
+      desc: '旁邊的面板開著沒。設了 opensPanel 才有作用：輸出成 aria-expanded，true 時跟滑過一樣是中藍底白字（危險項目是紅底白字）。面板開關由使用端自己管。',
     },
     {
       name: 'keepMenuOpen',
@@ -153,7 +153,9 @@ export const menuItemDoc: ComponentApi = {
       type: 'warn',
       content: '要聽 (itemClick)，不要在 app-menu-item 上聽 (click)。停用的項目沒有用原生 disabled，裡面按鈕的 click 事件照樣會冒到外框，(click) 在停用時也會觸發。',
     },
-    '投影進來的 app-label 用 LightWhite 時，字色來自 CSS 變數 --text/body-light。滑過、按下、選中、面板開著時元件會把這個變數改成淺色，所以標籤字會跟著變白；停用時改成灰 50，跟標題一樣。其他寫死顏色的自訂內容不會變。',
+    '狀態顏色跟 app-select 的下拉選項、app-autocomplete 的選項、app-result-list 的列共用同一組 --option/* token（2026-12-14 提案 C）：滑過、鍵盤移到是中藍底白字（--option/hover），按下深一階（--option/pressed），選中是最深藍底白字（--option/selected）。鍵盤移到時除了中藍底，外側的焦點框照舊畫；選中的項目再滑過、鍵盤移到、按下時，底色不變，改畫 2px 內框（--option/selected-hover-ring）。強制色彩模式（Windows 高對比）下滑過、鍵盤移到、按下改畫系統醒目色內框，選中用系統選取色實心底，兩者分得出來。',
+    '在 app-action-menu 裡，焦點跟著滑鼠，選單裡永遠只有一列有底色（2026-12-14 選定，跟 Windows、Mac 內建選單一樣）。滑鼠移到可用的項目，焦點就移過去，按 Enter 執行的就是看到的那一項；停用的項目不搶焦點，滑鼠移出選單焦點留在原處；焦點不在選單裡時（例如 autoFocusFirst 設 false、焦點留在錨點輸入框）不搶。捲動時滑鼠停著不動不算移動。「鍵盤移到」的底色和外側焦點框只在最後一次操作是鍵盤時才有：用滑鼠點開選單時第一項有焦點但不塗色，Safari 也一樣。滑鼠停在一項上改按方向鍵時，只有鍵盤移到的那一項有底色，滑鼠下那一項不算滑過，滑鼠一動就恢復。報讀軟體會念出滑鼠移到的那一項。選單外的 app-menu-item 照舊：鍵盤焦點的底色看瀏覽器的鍵盤焦點（:focus-visible），焦點不跟著滑鼠。',
+    '投影進來的 app-label：透明底的（LightWhite、Transparent、GreyOutline）字直接畫在項目的底色上，字色來自 CSS 變數 --text/body、--text/title、--text/body-light。滑過、鍵盤移到、按下、選中、面板開著時元件把這三個變數改成白色，標籤字跟著變白；停用時改成灰 50，跟標題一樣。有自己底色的標籤（White、Grey16、Grey25、Green 這類）字色跟自己的底配，不會變白。自訂內容用這三個變數的字也一樣會變；寫死顏色的不會變。',
     'ancestorAnchorEl 要的是元素，不是元件。用 viewChild(\'exportItem\', { read: ElementRef }) 取到 ElementRef，傳它的 nativeElement（app-menu-item 的元素）；不傳的話，點面板裡面會把外面的選單當成點外面關掉，再按一次「匯出」也會先關掉面板、放開時又打開。',
     '補充說明面板由外層的 app-action-menu 畫，搬到 body 底下，所以一個選單同時只有一塊。面板寬 320px，放在選單右邊隔 8px、頂端對齊那一列；右邊放不下改放左邊，下面放不下往上移。左右都放不下 320px 時放在空間大的那邊、縮窄到放得下，不到 200px 就不顯示；面板不蓋住選單，疊放層級跟選單一樣。頁面捲動、選單移動或視窗大小改變時跟著重新對齊。點面板算點在選單裡：選單不關，底下的東西也不會被點到，焦點留在選單的那一項。觸控裝置上不顯示（條件是 (hover: none) and (pointer: coarse)），所以一定要知道的事不要只寫在 details。',
     '文字後面的自訂內容放在內層按鈕裡、沒有 aria-hidden，報讀軟體會把它接在 label 後面一起念進名稱，例如「項目 C 圖片 已封存」。',

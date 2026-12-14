@@ -78,7 +78,8 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # webkit：check-option-colors 有一格要在 WebKit 量（Safari 把滑鼠點開選單後程式放的焦點也當成 :focus-visible）
+      - run: npx playwright install --with-deps chromium webkit
       - run: node --test scripts/smoke-storybook.browser.mjs
       - run: bash scripts/build-storybook-site.sh storybook-static
       - run: node scripts/smoke-storybook.mjs storybook-static
@@ -94,3 +95,5 @@ jobs:
       - run: node scripts/check-button-loading.mjs storybook-static
       # 頭像滑過、按下、鍵盤焦點、強制色彩、減少動態，兩個字放不放得進圓（要 Noto Sans TC）：同上，在範例網站量
       - run: node scripts/check-avatar.mjs storybook-static
+      # 選單項目、選單裡的 ghost 按鈕、下拉、自動完成、搜尋結果的滑過、鍵盤移到、按下、選中、強制色彩（2026-12-14 提案 C）：同上，在範例網站量
+      - run: node scripts/check-option-colors.mjs storybook-static

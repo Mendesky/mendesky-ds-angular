@@ -280,3 +280,62 @@ export const OutsideMenu: Story = {
     moduleMetadata: { imports: [MenuItemComponent] },
   }),
 };
+
+// ── 狀態顏色：給檢查腳本量（scripts/check-option-colors.mjs），也讓人一次看到每種狀態 ──
+// 左邊是放 app-menu-item 的選單；右邊是放 ghost 按鈕的動作選單，選單會統一換掉按鈕滑過、鍵盤焦點、按下的顏色
+export const StateColors: Story = {
+  name: '狀態顏色',
+  render: () => ({
+    template: `
+      <div style="display:flex;gap:280px;align-items:flex-start;">
+        ${inMenu(`
+          <app-action-menu ariaLabel="排序與操作" style="min-width:240px;">
+            <app-menu-item data-case="item" label="由新到舊" [selected]="sort === 'newest'" (itemClick)="sort = 'newest'"></app-menu-item>
+            <app-menu-item data-case="selected" label="由舊到新" [selected]="sort === 'oldest'" (itemClick)="sort = 'oldest'"></app-menu-item>
+            <app-divider role="separator"></app-divider>
+            <app-menu-item data-case="desc" label="匯出" description="下載成試算表檔"></app-menu-item>
+            <app-menu-item data-case="disabled" label="封存" description="已封存的項目不能再封存" [disabled]="true"></app-menu-item>
+            <app-menu-item data-case="danger" label="刪除" tone="danger" description="刪除後無法復原"></app-menu-item>
+          </app-action-menu>
+        `, 340)}
+        ${inMenu(`
+          <app-action-menu style="min-width:240px;">
+            <app-button data-case="ghost-primary" variant="ghost" size="S" leftIcon="Plus" text="新增項目" [fullWidth]="true"></app-button>
+            <app-button data-case="ghost-neutral" variant="ghost" color="neutral" size="S" leftIcon="Edit" text="編輯項目" description="修改名稱與說明" [fullWidth]="true"></app-button>
+            <app-button data-case="ghost-neutral-off" variant="ghost" color="neutral" size="S" text="移到另一組" [disabled]="true" [fullWidth]="true"></app-button>
+            <app-button data-case="ghost-danger" variant="ghost" color="danger" size="S" leftIcon="Trash-Del" text="刪除項目" [fullWidth]="true"></app-button>
+          </app-action-menu>
+        `, 340)}
+      </div>
+    `,
+    props: { sort: 'oldest' },
+    moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, DividerComponent, ButtonComponent] },
+  }),
+};
+
+// ── 焦點跟著滑鼠：滑鼠移到哪一項，鍵盤焦點就跟過去，選單裡永遠只有一列有底色（2026-12-14 使用者選選項 A）──
+// 只有最後一次操作是鍵盤時，焦點所在的那一項才塗鍵盤焦點的底色：用滑鼠點開時第一項有焦點但不塗色（Safari 也一樣）；
+// 滑鼠停在一項上改按方向鍵時，只有鍵盤移到的那一項有底色。給檢查腳本量（scripts/check-option-colors.mjs），也讓人實際操作
+export const FocusFollowsPointer: Story = {
+  name: '焦點跟著滑鼠',
+  render: () => ({
+    template: `
+      <div style="padding-bottom:200px;">
+        <span style="display:inline-block;">
+          <app-button data-case="open-trigger" variant="ghost" color="neutral" size="S" text="排序"
+            ariaHaspopup="menu" [ariaExpanded]="open" (btnClick)="open = !open"></app-button>
+          @if (open) {
+            <app-action-menu ariaLabel="排序" (closeMenu)="open = false" style="min-width:200px;">
+              <app-menu-item data-case="open-1" label="由新到舊" (itemClick)="open = false"></app-menu-item>
+              <app-menu-item data-case="open-2" label="由舊到新" (itemClick)="open = false"></app-menu-item>
+              <app-menu-item data-case="open-3" label="名稱 A→Z" (itemClick)="open = false"></app-menu-item>
+              <app-menu-item data-case="open-4" label="名稱 Z→A" (itemClick)="open = false"></app-menu-item>
+            </app-action-menu>
+          }
+        </span>
+      </div>
+    `,
+    props: { open: false },
+    moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, ButtonComponent] },
+  }),
+};

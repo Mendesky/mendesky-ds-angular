@@ -9,7 +9,7 @@ export const labelDoc: ComponentApi = {
       name: 'color',
       type: 'LabelColor',
       default: "'LightWhite'",
-      desc: 'White | Transparent | GreyOutline | LightWhite | SoftBlue | Red | Salmon | Salmon90 (#794234 實心白字，深一階的 Salmon) | Green | Grey25 | Blue | SeaGreen | Grey70 | Grey80 (#686868 實心白字，白字 5.57:1，深一階的 Grey70) | Grey16 | Error | GreenAll | Golden | Purple (#8b5c91 實心白字) | GreenOutline (白底 #5a8c2c 框與字、字重 600) | KanbanDraft (#d3d3d3) | KanbanOpened (#bac6fd) | KanbanDealClosed (#8293da) | KanbanArchiving (#5866a0) | KanbanArchived (#333d66)',
+      desc: 'White | Transparent | GreyOutline | LightWhite | SoftBlue | Red | Salmon | Salmon90 (#794234 實心白字，深一階的 Salmon) | Green | Grey25 | Blue | SeaGreen | Grey70 | Grey80 (#686868 實心白字，白字 5.57:1，深一階的 Grey70) | Grey16 | Error | GreenAll | Golden | Purple (#8b5c91 實心白字) | GreenOutline (白底 #5a8c2c 框與字、字重 600) | KanbanDraft (#d3d3d3) | KanbanOpened (#bac6fd) | KanbanDealClosed (#8293da) | KanbanArchiving (#5866a0) | KanbanArchived (#333d66)。放在選單項目、結果清單的列、選單裡的 ghost 按鈕上，那一項滑過或選中變成實心底時：透明底的 LightWhite、Transparent、GreyOutline 字跟著變白；其他有自己底色的顏色字色不變（標籤在自己身上把 --text/body、--text/title、--text/body-light 還原成預設值），所以在外層改寫這三個變數，對有底色的標籤也不生效。',
     },
     {
       name: 'size',
