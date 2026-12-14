@@ -1157,4 +1157,28 @@ describe('SelectComponent — 改值不讓整頁更新往後延', () => {
     expect(selected()).toEqual(['乙']);
     f.destroy();
   });
+
+  it('面板開著時按清除鈕：面板不關，也不再標任何選項', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent] }).compileComponents();
+    const f = TestBed.createComponent(SelectComponent);
+    f.componentRef.setInput('options', SYNC_OPTS);
+    f.componentRef.setInput('clearable', true);
+    f.componentInstance.writeValue('a');
+    f.detectChanges();
+    f.componentInstance.open();
+    const appRef = TestBed.inject(ApplicationRef);
+    appRef.tick();
+    const selected = () =>
+      Array.from(document.body.querySelectorAll('.panel-option--selected')).map(e => (e.textContent ?? '').trim());
+    expect(selected()).toEqual(['甲']);
+    const clear = (f.nativeElement as HTMLElement).querySelector('.select-clear') as HTMLButtonElement;
+    expect(clear).withContext('清除鈕要出現').not.toBeNull();
+    clear.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    appRef.tick();
+    expect(f.componentInstance.isOpen()).withContext('面板還開著').toBeTrue();
+    expect(document.body.querySelector('app-select-panel')).withContext('面板還在畫面上').not.toBeNull();
+    expect(f.componentInstance.value()).toBeNull();
+    expect(selected()).toEqual([]);
+    f.destroy();
+  });
 });
