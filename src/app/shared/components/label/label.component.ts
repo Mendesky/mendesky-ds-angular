@@ -5,7 +5,7 @@ import { IconComponent } from '../icon/icon.component';
 export type LabelColor =
   | 'White' | 'Transparent' | 'GreyOutline' | 'LightWhite'
   | 'SoftBlue' | 'Red' | 'Salmon' | 'Salmon90' | 'Green'
-  | 'Grey25' | 'Blue' | 'SeaGreen' | 'Grey70'
+  | 'Grey25' | 'Blue' | 'SeaGreen' | 'Grey70' | 'Grey80'
   | 'Grey16' | 'Error' | 'GreenAll' | 'Golden'
   | 'Purple' | 'GreenOutline'
   | 'KanbanDraft' | 'KanbanOpened' | 'KanbanDealClosed' | 'KanbanArchiving' | 'KanbanArchived';
@@ -47,6 +47,7 @@ export class LabelComponent {
     Blue:        'label--blue',
     SeaGreen:    'label--sea-green',
     Grey70:      'label--grey70',
+    Grey80:      'label--grey80',
     Grey16:      'label--grey16',
     Error:       'label--error',
     GreenAll:    'label--green-all',
@@ -76,6 +77,7 @@ export class LabelComponent {
     Salmon:      'text--white',   // white（橙底）
     Salmon90:    'text--white',   // white（深鮭魚底 #794234，對比 7.95:1）
     Grey70:      'text--white',   // white（深灰底）
+    Grey80:      'text--white',   // white（更深一階的灰底 #686868，對比 5.57:1）
     Golden:      'text--white',   // white（金底）
     GreenAll:    'text--white',   // white（淺綠底）
     Error:       'text--white',   // white（紅底）
@@ -103,6 +105,7 @@ export class LabelComponent {
     Salmon:      'icon--white',
     Salmon90:    'icon--white',
     Grey70:      'icon--white',
+    Grey80:      'icon--white',
     Golden:      'icon--white',
     GreenAll:    'icon--white',
     Error:       'icon--white',

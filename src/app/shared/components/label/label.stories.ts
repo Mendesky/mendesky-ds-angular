@@ -12,7 +12,7 @@ const meta: Meta<LabelComponent> = {
       options: [
         'White', 'Transparent', 'GreyOutline', 'LightWhite',
         'SoftBlue', 'Red', 'Salmon', 'Salmon90', 'Green',
-        'Grey25', 'Blue', 'SeaGreen', 'Grey70',
+        'Grey25', 'Blue', 'SeaGreen', 'Grey70', 'Grey80',
         'Grey16', 'Error', 'GreenAll', 'Golden',
       ],
       description: '顏色語意',
@@ -67,6 +67,7 @@ export const AllColors: Story = {
         <app-label color="Salmon"      size="L" text="Salmon"></app-label>
         <app-label color="Salmon90"    size="L" text="Salmon90"></app-label>
         <app-label color="Grey70"      size="L" text="Grey70"></app-label>
+        <app-label color="Grey80"      size="L" text="Grey80"></app-label>
         <app-label color="Grey25"      size="L" text="Grey25"></app-label>
         <app-label color="Grey16"      size="L" text="Grey16"></app-label>
         <app-label color="Red"         size="L" text="Red（回補）"></app-label>

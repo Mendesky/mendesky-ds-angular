@@ -89,6 +89,52 @@ describe('LabelComponent — 類別標示 variant（Purple / GreenOutline）', (
     expect(getComputedStyle(labelEl).backgroundColor).toBe('rgb(121, 66, 52)');
   });
 
+  it('Grey80：深灰底（#686868）白字、白色圖示，每個尺寸的字 ≥ 4.5:1、圖示 ≥ 3:1', () => {
+    component.color = 'Grey80';
+    expect(component.hostClasses['label--grey80']).toBeTrue();
+    expect(component.textClass).toBe('text--white');
+    expect(component.iconColorClass).toBe('icon--white');
+
+    const rgb = (c: string) => (c.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+    const lum = (c: string) => {
+      const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => {
+      const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+      return (x + 0.05) / (y + 0.05);
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    try {
+      const measure = (color: string, size: string) => {
+        const f = TestBed.createComponent(LabelComponent);
+        f.componentRef.setInput('color', color);
+        f.componentRef.setInput('size', size);
+        f.componentRef.setInput('text', '標籤');
+        f.componentRef.setInput('leftIconName', 'Close');
+        host.appendChild(f.nativeElement);
+        f.detectChanges();
+        const box = f.nativeElement.querySelector('.label') as HTMLElement;
+        return {
+          bg: getComputedStyle(box).backgroundColor,
+          text: getComputedStyle(box.querySelector('.label__text') as HTMLElement).color,
+          icon: getComputedStyle(box.querySelector('.label__icon') as HTMLElement).color,
+        };
+      };
+      for (const size of ['L', 'M', 'S', 'XS', 'XXS']) {
+        const { bg, text, icon } = measure('Grey80', size);
+        expect(bg).withContext(size).toBe('rgb(104, 104, 104)');
+        expect(text).withContext(size).toBe('rgb(255, 255, 255)');
+        expect(icon).withContext(size).toBe('rgb(255, 255, 255)');
+        expect(ratio(text, bg)).withContext(`${size} 字`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(icon, bg)).withContext(`${size} 圖示`).toBeGreaterThanOrEqual(3);
+      }
+    } finally {
+      host.remove();
+    }
+  });
+
   it('三張顏色對照表的 key 完全一致——新增 variant 只改其中一張會被抓出來', () => {
     const colorKeys = Object.keys((component as any).COLOR_CSS).sort();
     const textKeys  = Object.keys((component as any).TEXT_CLASS).sort();
