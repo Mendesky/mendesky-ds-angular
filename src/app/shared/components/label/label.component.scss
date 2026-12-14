@@ -100,6 +100,11 @@
   background: var(--label\/secondary-darkest, #7d7d7d);
 }
 
+/* Grey80：深一階的灰（Color/Grey/80）。白字對比 5.57:1；Grey70 #7d7d7d 配白字只有 4.12:1，不到 4.5:1 */
+.label--grey80 {
+  background: var(--label\/grey-80, #686868);
+}
+
 /* Grey16 */
 .label--grey16 {
   background: #e8e8e8;

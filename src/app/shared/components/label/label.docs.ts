@@ -3,13 +3,13 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const labelDoc: ComponentApi = {
   id: 'label',
   selector: 'app-label',
-  summary: 'color: White|GreyOutline|Grey70|SoftBlue|Salmon|Golden|SeaGreen|Red|Purple|GreenOutline|Kanban×5 等（完整值域見 props）· size: XXS|XS|S|M|L · text · [showLeftIcon] leftIconName（指定左側 app-icon，覆蓋內建打勾）· [wrap] 長文字折行 / [truncate] 單行省略',
+  summary: 'color: White|GreyOutline|Grey70|Grey80|SoftBlue|Salmon|Golden|SeaGreen|Red|Purple|GreenOutline|Kanban×5 等（完整值域見 props）· size: XXS|XS|S|M|L · text · [showLeftIcon] leftIconName（指定左側 app-icon，覆蓋內建打勾）· [wrap] 長文字折行 / [truncate] 單行省略',
   props: [
     {
       name: 'color',
       type: 'LabelColor',
       default: "'LightWhite'",
-      desc: 'White | Transparent | GreyOutline | LightWhite | SoftBlue | Red | Salmon | Salmon90 (#794234 實心白字，深一階的 Salmon) | Green | Grey25 | Blue | SeaGreen | Grey70 | Grey16 | Error | GreenAll | Golden | Purple (#8b5c91 實心白字) | GreenOutline (白底 #5a8c2c 框與字、字重 600) | KanbanDraft (#d3d3d3) | KanbanOpened (#bac6fd) | KanbanDealClosed (#8293da) | KanbanArchiving (#5866a0) | KanbanArchived (#333d66)',
+      desc: 'White | Transparent | GreyOutline | LightWhite | SoftBlue | Red | Salmon | Salmon90 (#794234 實心白字，深一階的 Salmon) | Green | Grey25 | Blue | SeaGreen | Grey70 | Grey80 (#686868 實心白字，白字 5.57:1，深一階的 Grey70) | Grey16 | Error | GreenAll | Golden | Purple (#8b5c91 實心白字) | GreenOutline (白底 #5a8c2c 框與字、字重 600) | KanbanDraft (#d3d3d3) | KanbanOpened (#bac6fd) | KanbanDealClosed (#8293da) | KanbanArchiving (#5866a0) | KanbanArchived (#333d66)',
     },
     {
       name: 'size',

@@ -89,6 +89,86 @@ describe('LabelComponent — 類別標示 variant（Purple / GreenOutline）', (
     expect(getComputedStyle(labelEl).backgroundColor).toBe('rgb(121, 66, 52)');
   });
 
+  it('Grey80：深灰底（#686868）白字、白色圖示，每個尺寸的字 ≥ 4.5:1、圖示 ≥ 3:1', () => {
+    component.color = 'Grey80';
+    expect(component.hostClasses['label--grey80']).toBeTrue();
+    expect(component.textClass).toBe('text--white');
+    expect(component.iconColorClass).toBe('icon--white');
+
+    const rgb = (c: string) => (c.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+    const lum = (c: string) => {
+      const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => {
+      const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+      return (x + 0.05) / (y + 0.05);
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    try {
+      const measure = (color: string, size: string) => {
+        const f = TestBed.createComponent(LabelComponent);
+        f.componentRef.setInput('color', color);
+        f.componentRef.setInput('size', size);
+        f.componentRef.setInput('text', '標籤');
+        f.componentRef.setInput('leftIconName', 'Close');
+        host.appendChild(f.nativeElement);
+        f.detectChanges();
+        const box = f.nativeElement.querySelector('.label') as HTMLElement;
+        // 圖示量 SVG 裡每個圖形實際畫出來的顏色（stroke、fill 去掉 none），不是外層 span 的 color
+        const painted = (Array.from(box.querySelectorAll('.label__icon svg *')) as SVGElement[]).flatMap((el) => {
+          const st = getComputedStyle(el);
+          return [st.stroke, st.fill].filter((c) => c && c !== 'none');
+        });
+        return {
+          bg: getComputedStyle(box).backgroundColor,
+          text: getComputedStyle(box.querySelector('.label__text') as HTMLElement).color,
+          painted,
+        };
+      };
+      for (const size of ['L', 'M', 'S', 'XS', 'XXS']) {
+        const { bg, text, painted } = measure('Grey80', size);
+        expect(bg).withContext(size).toBe('rgb(104, 104, 104)');
+        expect(text).withContext(size).toBe('rgb(255, 255, 255)');
+        expect(painted.length).withContext(`${size} 圖示沒畫出任何圖形`).toBeGreaterThan(0);
+        expect(new Set(painted)).withContext(`${size} 圖示`).toEqual(new Set(['rgb(255, 255, 255)']));
+        expect(ratio(text, bg)).withContext(`${size} 字`).toBeGreaterThanOrEqual(4.5);
+        for (const c of new Set(painted)) expect(ratio(c, bg)).withContext(`${size} 圖示`).toBeGreaterThanOrEqual(3);
+      }
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('Grey80 的底色讀 --label/grey-80：token 改值時跟著變；token 不存在時用備用色 #686868', () => {
+    // 上一條量到 #686868，分不出是 token 給的還是備用色給的。這裡在外層把 token 改掉：
+    // 樣式裡的變數名打錯，底色就不會跟著變；把 token 設成 initial（等於沒定義），量到的就是備用色，備用色寫錯會被抓到
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    try {
+      const bgWith = (token: string | null) => {
+        if (token === null) host.style.removeProperty('--label/grey-80');
+        else host.style.setProperty('--label/grey-80', token);
+        const f = TestBed.createComponent(LabelComponent);
+        f.componentRef.setInput('color', 'Grey80');
+        host.appendChild(f.nativeElement);
+        f.detectChanges();
+        const bg = getComputedStyle(f.nativeElement.querySelector('.label') as HTMLElement).backgroundColor;
+        f.destroy();
+        return bg;
+      };
+      expect(bgWith('rgb(1, 2, 3)')).withContext('token 改值，底色要跟著變').toBe('rgb(1, 2, 3)');
+      expect(bgWith('initial')).withContext('token 不存在，用備用色').toBe('rgb(104, 104, 104)');
+      // 本體 core.scss 有載入：沒有蓋掉時，量到的是本體 token 的值
+      expect(bgWith(null)).withContext('本體 token 的值').toBe('rgb(104, 104, 104)');
+      expect(getComputedStyle(document.documentElement).getPropertyValue('--label/grey-80').trim())
+        .withContext('本體 core.scss 要有 --label/grey-80').toBe('#686868');
+    } finally {
+      host.remove();
+    }
+  });
+
   it('三張顏色對照表的 key 完全一致——新增 variant 只改其中一張會被抓出來', () => {
     const colorKeys = Object.keys((component as any).COLOR_CSS).sort();
     const textKeys  = Object.keys((component as any).TEXT_CLASS).sort();
