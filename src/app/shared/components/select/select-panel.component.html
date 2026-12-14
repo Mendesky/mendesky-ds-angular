@@ -7,6 +7,7 @@
       type="button"
       [class.panel-option--disabled]="opt.disabled"
       [class.panel-option--active]="i === activeIndex"
+      [class.panel-option--selected]="isSelected(opt)"
       [disabled]="opt.disabled"
       (mousedown)="$event.preventDefault()"
       (click)="select(opt)">

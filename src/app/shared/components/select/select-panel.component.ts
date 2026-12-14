@@ -19,6 +19,15 @@ import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 export class SelectPanelComponent implements OnChanges {
   @Input() options: SelectOption[] = [];
   @Input() activeIndex = -1;
+  /**
+   * 選取框目前的值：面板打開時一直標成「選中」（最深藍），鍵盤移到別的選項也留著，看得出現在選的是哪個。
+   * 只是外觀：選取框本身已經念得出目前的值。null／undefined 表示還沒選
+   */
+  @Input() selectedValue: unknown = null;
+
+  isSelected(option: SelectOption): boolean {
+    return this.selectedValue != null && !option.disabled && option.value === this.selectedValue;
+  }
   /** min-width 對齊 trigger 寬度（px）；top/left/z-index 由 PortalPositioningService 負責 */
   @Input() width = 0;
 

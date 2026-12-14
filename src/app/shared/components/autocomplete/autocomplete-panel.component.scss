@@ -67,11 +67,33 @@
      autocomplete 這裡**允許換行**——行業代號等長選項（實測最長 30 字行業名）截斷後
      看不出是哪一筆；面板寬度已鎖在 trigger 寬（autocomplete-panel.component.ts 的 max-width）。 */
 
+  // 滑過、鍵盤移到：中藍底白字；按下深一階。跟下拉選項、選單項目、結果清單的列同一組 --option/* token
+  // （2026-12-14 提案 C）。白字對中藍 4.52:1（原本 #3a9ccd 配 #f1f3f5 只有 2.77:1）。
+  // 沒有「目前的值」的樣子：已選的值顯示成輸入框裡的標籤，面板不列出來
   &:hover,
   &--active {
-    background: var(--button\/action, #3a9ccd);
-    color: #f1f3f5;
+    background: var(--option\/hover, #287ea9);
+    color: var(--option\/text-on-fill, #ffffff);
   }
+  &:active {
+    background: var(--option\/pressed, #1a6489);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+}
+
+// 強制色彩（Windows 高對比）：底色會被系統換掉，移到、滑過、按下改畫 2px 系統醒目色內框
+@media (forced-colors: active) {
+  .autocomplete-option--active,
+  .autocomplete-option:hover,
+  .autocomplete-option:active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+// 減少動態：底色、字色直接換，不做 0.15 秒的過渡
+@media (prefers-reduced-motion: reduce) {
+  .autocomplete-option { transition: none; }
 }
 
 .autocomplete-no-result {

@@ -141,6 +141,7 @@ export const actionMenuDoc: ComponentApi = {
       type: 'info',
       content: '打開時面板從觸發鈕那一側放大淡入（150ms），關閉時縮回觸發鈕再消失（100ms）；使用者設了減少動態時只淡入淡出，不縮放。關閉動畫要使用端在 app.config 的 providers 加 { provide: REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false }（從 @angular/platform-browser 匯入）：Angular 17 預設在元件銷毀時拿掉它的樣式，沒設的話關閉就直接消失，不播動畫。這是整個應用程式的設定：設成 false 後，每種元件的樣式第一次用到就一直留在頁面上（數量以元件種類為上限）。縮回的 100ms 裡面板還在頁面上，點不到、報讀軟體讀不到，id 與 data-testid 已經拿掉；e2e 用 class 或標籤找面板時，要排除 .ds-overlay-leaving。',
     },
+    '放在選單裡的 ghost 按鈕（app-button variant="ghost"），滑過、鍵盤焦點、按下的顏色由選單統一換掉，使用端不用改（2026-12-14 提案 C）。藍色款跟 app-menu-item 一樣：滑過、鍵盤焦點中藍底白字（--option/hover），按下深一階（--option/pressed）。紅色款滑過紅底白字（--option/danger-hover），按下深一階（--option/danger-pressed）。灰色款是中性動作，維持灰色：滑過、鍵盤焦點深灰底白字（--button/neutral-darker-hover），按下深一階（--button/neutral-darkest-actived）。有說明的按鈕，說明字平常用 --text/body，有底色時跟標題一起變白。停用的按鈕不變。選單外的同款按鈕不受影響。強制色彩模式（Windows 高對比）下三種都改畫系統醒目色內框。',
     '本體說明裡負責 anchor 追蹤與 z-index 遞增的「浮層定位服務」，在 Angular 是 PortalPositioningService；app-action-menu 內部用它做定位與 anchor 追蹤。',
     '父層不需要額外寫 @HostListener 處理 click-outside：PortalPositioningService 在 document 上以 capture-phase pointerdown 偵測外部點擊，點到外部時 app-action-menu emit (closeMenu)。',
     'z-index 的下限是 PortalPositioningService 裡的常數 Z_INDEX_FLOOR（9999），每開一個 portal +1。',

@@ -62,10 +62,31 @@
   transition: background 150ms var(--ease-enter),
               color 150ms var(--ease-enter);
 
+  // 滑過、鍵盤移到：中藍底白字；按下深一階。跟選單項目、結果清單的列同一組 --option/* token（2026-12-14 提案 C）。
+  // 白字對中藍 4.52:1（原本 #3a9ccd 配 #f1f3f5 只有 2.77:1）
   &:hover:not(:disabled),
   &--active:not(:disabled) {
-    background: var(--button\/action, #3a9ccd);
-    color: #f1f3f5;
+    background: var(--option\/hover, #287ea9);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+  &:active:not(:disabled) {
+    background: var(--option\/pressed, #1a6489);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+
+  // 目前的值：最深藍底白字，鍵盤移到別的選項也留著。滑過、移到、按下時底色不變，改畫 2px 內框
+  // （對深藍 4.49:1）。寫在滑過、按下後面、權重較高，蓋過它們的底色
+  &--selected:not(:disabled),
+  &--selected:hover:not(:disabled),
+  &--selected:active:not(:disabled) {
+    background: var(--option\/selected, #073045);
+    color: var(--option\/text-on-fill, #ffffff);
+  }
+  &--selected.panel-option--active:not(:disabled),
+  &--selected:hover:not(:disabled),
+  &--selected:active:not(:disabled) {
+    outline: 2px solid var(--option\/selected-hover-ring, #3a9ccd);
+    outline-offset: -2px;
   }
 
   &--disabled,
@@ -85,7 +106,7 @@
   color: var(--input\/prompt, #939393);
 }
 
-/* ── 狀態標記：文字後面接紅色驚嘆號；選項變成藍底時跟著文字變淺色 ── */
+/* ── 狀態標記：文字後面接紅色驚嘆號；選項變成藍底時跟著文字變白 ── */
 .panel-option__label {
   min-width: 0;
   overflow: hidden;
@@ -101,7 +122,9 @@
 }
 
 .panel-option:hover:not(:disabled) .panel-status,
-.panel-option--active:not(:disabled) .panel-status {
+.panel-option:active:not(:disabled) .panel-status,
+.panel-option--active:not(:disabled) .panel-status,
+.panel-option--selected:not(:disabled) .panel-status {
   color: currentColor;
 }
 
@@ -119,4 +142,35 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+// 強制色彩（Windows 高對比）：底色會被系統換掉。
+// 移到、滑過、按下畫 2px 系統醒目色內框；不塗滿，不然跟目前的值分不出來。
+// 目前的值用系統選取色當實心底（forced-color-adjust: none 擋掉系統換色）；跟移到、滑過、按下重疊時，內框換成系統字色
+@media (forced-colors: active) {
+  .panel-option--active:not(:disabled),
+  .panel-option:hover:not(:disabled),
+  .panel-option:active:not(:disabled) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .panel-option--selected:not(:disabled),
+  .panel-option--selected:hover:not(:disabled),
+  .panel-option--selected:active:not(:disabled) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .panel-option--selected.panel-option--active:not(:disabled),
+  .panel-option--selected:hover:not(:disabled),
+  .panel-option--selected:active:not(:disabled) {
+    outline-color: CanvasText;
+  }
+}
+
+// 減少動態：底色、字色直接換，不做 0.15 秒的過渡
+@media (prefers-reduced-motion: reduce) {
+  .panel-option { transition: none; }
 }

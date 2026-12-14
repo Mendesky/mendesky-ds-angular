@@ -44,7 +44,7 @@
 }
 
 // 加強的群組標題（groupAppearance="heading"）：組多、列多時讓組的邊界一眼看得出來。
-// 不加底色：淺灰底跟滑過／選中的列同色，會被看成選中。分隔線只是裝飾，組的身分由標題文字表達
+// 不加底色：標題有底色，看起來像一列選項。分隔線只是裝飾，組的身分由標題文字表達
 :host(.rl--heading) {
   .rl__group + .rl__group,
   .rl__option + .rl__group,
@@ -79,17 +79,23 @@
   transition: background 150ms var(--ease-enter, ease-out);
 }
 
-// 選中（鍵盤移到或滑鼠滑過）：淺灰底加一圈焦點框顏色的外框，字色不變。
-// 只靠淺灰底對白底是 1.11:1，鍵盤使用者看不出選到哪一列；外框對白底 3.08:1。
-// 外框畫在列裡面（offset 負值），不會被清單的捲動邊界裁掉
-.rl__option--active {
-  background: var(--color\/white\/20, #f1f3f5);
-  outline: 2px solid var(--focus-ring-color, #3a9ccd);
-  outline-offset: -2px;
+// 選中（鍵盤移到或滑鼠滑過）：中藍底白字，跟選單項目、下拉選項的滑過同一組顏色（2026-12-14 提案 C）。
+// 白字對中藍 4.52:1；中藍對白底 4.52:1，看得出選到哪一列，所以不另外畫外框。
+// 列裡的文字變數一起換成白：使用端自訂列（itemTemplate）的字用 --text/body 這些變數時，跟著變白字，
+// 不用每個使用端各寫一次（選單項目處理 LightWhite 標籤也是這樣做）。
+// 按住也一樣：用觸控點一下時，列還沒被選中就先按下去了
+.rl__option--active,
+.rl__option:active {
+  --text\/body: var(--option\/text-on-fill, #ffffff);
+  --text\/title: var(--option\/text-on-fill, #ffffff);
+  --text\/body-light: var(--option\/text-on-fill, #ffffff);
+  background: var(--option\/hover, #287ea9);
+  color: var(--option\/text-on-fill, #ffffff);
 }
 
+// 按下：比滑過深一階
 .rl__option:active {
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--option\/pressed, #1a6489);
 }
 
 .rl__icon {
@@ -115,7 +121,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  // 同群組標題：選中的淺灰底上 --text/body-light 只有 2.76:1
+  // 不用更淡的 --text/body-light：12px 的字在白底要 4.5:1，它只有 3.07:1。選中的列上這個變數換成白
   color: var(--text\/body, #686868);
   font-size: 12px;
   font-weight: 400;
@@ -151,9 +157,10 @@
   border: 0;
 }
 
-// 強制色彩：底色會被系統拿掉，選中改用外框
+// 強制色彩：底色會被系統拿掉，選中（含按住）改用畫在列裡面的系統醒目色外框
 @media (forced-colors: active) {
-  .rl__option--active {
+  .rl__option--active,
+  .rl__option:active {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

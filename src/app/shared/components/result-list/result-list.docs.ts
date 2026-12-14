@@ -50,7 +50,7 @@ export const resultListDoc: ComponentApi = {
       name: 'itemTemplate',
       type: 'TemplateRef<ResultListItemContext> | null',
       default: 'null',
-      desc: '每一列的內容範本。範本拿得到那一列（let-item）與它是不是選中（let-active="active"）。不給就顯示圖示、名稱、說明。',
+      desc: '每一列的內容範本。範本拿得到那一列（let-item）與它是不是選中（let-active="active"）。不給就顯示圖示、名稱、說明。選中的列是中藍底白字：自訂內容的字用 --text/body、--text/title、--text/body-light 這三個變數時，在選中的列上會自動變白；寫死顏色的不會變，要自己用 let-active 換色。',
     },
     {
       name: 'loadingText',
@@ -183,6 +183,7 @@ onKeydown(event: KeyboardEvent): void {
     },
   ],
   usageNotes: [
+    '列的顏色跟 app-menu-item、app-select 的下拉選項、app-autocomplete 的選項共用同一組 --option/* token（2026-12-14 提案 C）：選中的列（鍵盤移到或滑鼠滑過）是中藍底白字（--option/hover），按住深一階（--option/pressed）。中藍底對白色清單底 4.52:1，所以不另外畫外框。強制色彩模式（Windows 高對比）下底色會被系統換掉，選中的列改畫系統醒目色內框。',
     'handleKeydown(event) 回傳 true 表示這一下元件用掉了：↓↑ 移動選中，選中時 Enter 發 itemSelect；用掉的按鍵已經取消預設動作、不往外傳。沒選中的 Enter、其他按鍵、輸入法選字中、按著 Alt／Ctrl／⌘ 都回傳 false，交給你處理。',
     '只轉輸入框上的按鍵。清除鈕或旁邊按鈕上的 Enter 是按那顆按鈕，轉進來會變成選取清單裡的列。',
     {

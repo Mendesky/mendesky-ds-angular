@@ -10,6 +10,7 @@ import { SelectComponent } from '../select/select.component';
 import { NumberInputComponent } from '../number-input/number-input.component';
 import { UploadDropzoneComponent } from '../upload-dropzone/upload-dropzone.component';
 import { DatePickerComponent } from '../date-picker/date-picker.component';
+import { OPTION_COLORS, emulateStateCascade, systemColor } from '../../testing/state-cascade';
 
 /**
  * 重點：fixture 根元素本身就掛在 document.body，直接斷言根元素 parent 是恆真。
@@ -3224,5 +3225,173 @@ describe('ActionMenuComponent — 規格寫明的部位與可行／不可行', (
     expect(Math.abs(m.left - rect(outer).left)).toBeLessThanOrEqual(1);
     expect(rect(btn).left - m.left).toBeGreaterThan(100);
     expect(Math.round(m.top - rect(outer).bottom)).toBe(6);
+  });
+});
+
+/** 選單裡的 ghost 按鈕（2026-12-14 提案 C，使用者選「DS 在動作選單裡處理」）；選單外的同款按鈕當對照組 */
+@Component({
+  standalone: true,
+  imports: [ActionMenuComponent, ButtonComponent],
+  template: `
+    <app-button data-testid="outside" variant="ghost" size="S" text="選單外的按鈕"></app-button>
+    <app-button data-testid="outside-danger" variant="ghost" color="danger" size="S" text="選單外的刪除"></app-button>
+    <app-button data-testid="outside-neutral" variant="ghost" color="neutral" size="S" text="選單外的編輯"></app-button>
+    <app-action-menu ariaLabel="更多">
+      <app-button data-testid="primary" variant="ghost" size="S" text="新增項目"></app-button>
+      <app-button data-testid="primary-desc" variant="ghost" size="S" text="新增組合" description="把幾個項目放在一起"></app-button>
+      <app-button data-testid="danger" variant="ghost" color="danger" size="S" text="刪除此項目" description="刪除後無法復原"></app-button>
+      <app-button data-testid="off" variant="ghost" size="S" text="停用的動作" [disabled]="true"></app-button>
+      <app-button data-testid="neutral" variant="ghost" color="neutral" size="S" text="編輯項目"></app-button>
+      <app-button data-testid="neutral-desc" variant="ghost" color="neutral" size="S" text="複製項目" description="建立一份內容相同的新項目"></app-button>
+      <app-button data-testid="neutral-off" variant="ghost" color="neutral" size="S" text="封存項目" [disabled]="true"></app-button>
+    </app-action-menu>
+  `,
+})
+class GhostInMenuHostComponent {}
+
+describe('ActionMenuComponent — 選單裡的 ghost 按鈕跟選單項目同一組顏色（提案 C）', () => {
+  let fixture: ComponentFixture<GhostInMenuHostComponent>;
+  let restore: () => void;
+  const btn = (id: string) => document.querySelector(`app-button[data-testid="${id}"] button`) as HTMLButtonElement;
+  const set = (id: string, states: string[]) => {
+    const b = btn(id);
+    b.classList.remove('st-hover', 'st-active', 'st-focus');
+    b.classList.add(...states);
+    return getComputedStyle(b);
+  };
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(GhostInMenuHostComponent);
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    restore = emulateStateCascade('.btn--ghost');
+  });
+
+  afterEach(() => {
+    restore();
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-action-menu').forEach(el => el.remove());
+  });
+
+  it('藍色款：滑過、鍵盤焦點中藍白字；按下（含滑過又按下）calmblue/80 白字', () => {
+    for (const st of [['st-hover'], ['st-focus']]) {
+      const c = set('primary', st);
+      expect(c.backgroundColor).withContext(st.join()).toBe(OPTION_COLORS.hover);
+      expect(c.color).withContext(st.join()).toBe(OPTION_COLORS.textOnFill);
+    }
+    for (const st of [['st-active'], ['st-hover', 'st-active']]) {
+      const c = set('primary', st);
+      expect(c.backgroundColor).withContext(st.join('+')).toBe(OPTION_COLORS.pressed);
+      expect(c.color).withContext(st.join('+')).toBe(OPTION_COLORS.textOnFill);
+    }
+  });
+
+  it('紅色款：平常紅字；滑過、鍵盤焦點 red/90 白字；按下 red/100 白字', () => {
+    expect(set('danger', []).color).toBe(OPTION_COLORS.danger);
+    for (const st of [['st-hover'], ['st-focus']]) {
+      const c = set('danger', st);
+      expect(c.backgroundColor).withContext(st.join()).toBe(OPTION_COLORS.dangerHover);
+      expect(c.color).withContext(st.join()).toBe(OPTION_COLORS.textOnFill);
+    }
+    for (const st of [['st-active'], ['st-hover', 'st-active']]) {
+      const c = set('danger', st);
+      expect(c.backgroundColor).withContext(st.join('+')).toBe(OPTION_COLORS.dangerPressed);
+      expect(c.color).withContext(st.join('+')).toBe(OPTION_COLORS.textOnFill);
+    }
+  });
+
+  it('有說明的按鈕：平常說明字是 --text/body 灰；滑過、鍵盤焦點、按下時標題與說明都是白', () => {
+    const desc = (id: string) => btn(id).querySelector('.btn__desc') as HTMLElement;
+    const title = (id: string) => btn(id).querySelector('.btn__text') as HTMLElement;
+    for (const id of ['primary-desc', 'danger']) {
+      set(id, []);
+      expect(getComputedStyle(desc(id)).color).withContext(`${id} 平常說明`).toBe(OPTION_COLORS.body);
+      for (const st of [['st-hover'], ['st-focus'], ['st-active']]) {
+        set(id, st);
+        expect(getComputedStyle(title(id)).color).withContext(`${id} ${st} 標題`).toBe(OPTION_COLORS.textOnFill);
+        expect(getComputedStyle(desc(id)).color).withContext(`${id} ${st} 說明`).toBe(OPTION_COLORS.textOnFill);
+      }
+    }
+  });
+
+  it('灰色款（2026-12-14 使用者選方案一）：平常灰字；滑過、鍵盤焦點深灰 #686868 白字；按下 #535353 白字', () => {
+    expect(set('neutral', []).color).toBe(OPTION_COLORS.body);
+    for (const st of [['st-hover'], ['st-focus']]) {
+      const c = set('neutral', st);
+      expect(c.backgroundColor).withContext(st.join()).toBe('rgb(104, 104, 104)');
+      expect(c.color).withContext(st.join()).toBe(OPTION_COLORS.textOnFill);
+    }
+    for (const st of [['st-active'], ['st-hover', 'st-active'], ['st-focus', 'st-active']]) {
+      const c = set('neutral', st);
+      expect(c.backgroundColor).withContext(st.join('+')).toBe('rgb(83, 83, 83)');
+      expect(c.color).withContext(st.join('+')).toBe(OPTION_COLORS.textOnFill);
+    }
+  });
+
+  it('灰色款有說明：平常說明字 --text/body 灰；滑過、鍵盤焦點、按下時標題與說明都是白', () => {
+    const desc = btn('neutral-desc').querySelector('.btn__desc') as HTMLElement;
+    const title = btn('neutral-desc').querySelector('.btn__text') as HTMLElement;
+    set('neutral-desc', []);
+    expect(getComputedStyle(desc).color).toBe(OPTION_COLORS.body);
+    for (const st of [['st-hover'], ['st-focus'], ['st-active']]) {
+      set('neutral-desc', st);
+      expect(getComputedStyle(title).color).withContext(`${st} 標題`).toBe(OPTION_COLORS.textOnFill);
+      expect(getComputedStyle(desc).color).withContext(`${st} 說明`).toBe(OPTION_COLORS.textOnFill);
+    }
+  });
+
+  it('停用的灰色款：滑過、按下維持停用的樣子', () => {
+    const rest = set('neutral-off', []);
+    const bg = rest.backgroundColor;
+    const fg = rest.color;
+    for (const st of [['st-hover'], ['st-active'], ['st-focus']]) {
+      const c = set('neutral-off', st);
+      expect(c.backgroundColor).withContext(st.join()).toBe(bg);
+      expect(c.color).withContext(st.join()).toBe(fg);
+    }
+  });
+
+  it('停用的按鈕：滑過、按下維持停用的灰底，不變成藍底', () => {
+    const rest = set('off', []).backgroundColor;
+    expect(rest).not.toBe(OPTION_COLORS.hover);
+    for (const st of [['st-hover'], ['st-active']]) {
+      expect(set('off', st).backgroundColor).withContext(st.join()).toBe(rest);
+    }
+  });
+
+  it('選單外的同款按鈕不受影響：藍色款按下維持 #0f4a67、紅色款滑過維持 #ff7373、灰色款滑過維持 #939393', () => {
+    expect(set('outside', ['st-active']).backgroundColor).toBe('rgb(15, 74, 103)');
+    expect(set('outside-danger', ['st-hover']).backgroundColor).toBe('rgb(255, 115, 115)');
+    expect(set('outside-neutral', ['st-hover']).backgroundColor).toBe('rgb(147, 147, 147)');
+    expect(set('outside-neutral', ['st-active']).backgroundColor).toBe('rgb(104, 104, 104)');
+  });
+});
+
+describe('ActionMenuComponent — 強制色彩模式：選單裡的 ghost 按鈕滑過、按下畫內框', () => {
+  it('滑過、鍵盤焦點、按下：2px 系統醒目色內框（底色會被系統換掉）', () => {
+    const fixture = TestBed.createComponent(GhostInMenuHostComponent);
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    const restore = emulateStateCascade('.btn--ghost', { forcedColors: true });
+    try {
+      const highlight = systemColor('Highlight');
+      for (const id of ['primary', 'danger', 'neutral']) {
+        for (const st of ['st-hover', 'st-focus', 'st-active']) {
+          const b = document.querySelector(`app-button[data-testid="${id}"] button`) as HTMLButtonElement;
+          b.classList.remove('st-hover', 'st-focus', 'st-active');
+          b.classList.add(st);
+          const c = getComputedStyle(b);
+          expect(c.outlineStyle).withContext(`${id} ${st}`).toBe('solid');
+          expect(c.outlineOffset).withContext(`${id} ${st}`).toBe('-2px');
+          expect(c.outlineColor).withContext(`${id} ${st}`).toBe(highlight);
+        }
+      }
+    } finally {
+      restore();
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      document.querySelectorAll('app-action-menu').forEach(el => el.remove());
+    }
   });
 });

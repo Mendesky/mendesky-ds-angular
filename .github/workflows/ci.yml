@@ -94,3 +94,5 @@ jobs:
       - run: node scripts/check-button-loading.mjs storybook-static
       # 頭像滑過、按下、鍵盤焦點、強制色彩、減少動態，兩個字放不放得進圓（要 Noto Sans TC）：同上，在範例網站量
       - run: node scripts/check-avatar.mjs storybook-static
+      # 選單項目、選單裡的 ghost 按鈕、下拉、自動完成、搜尋結果的滑過、鍵盤移到、按下、選中、強制色彩（2026-12-14 提案 C）：同上，在範例網站量
+      - run: node scripts/check-option-colors.mjs storybook-static

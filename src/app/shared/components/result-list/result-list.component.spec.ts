@@ -1,6 +1,7 @@
 import { Component, TemplateRef, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ResultListComponent, ResultListGroup, ResultListItem } from './result-list.component';
+import { OPTION_COLORS, emulateStateCascade, systemColor } from '../../testing/state-cascade';
 
 /**
  * app-result-list 是搜尋結果這類「焦點留在輸入框、用上下鍵選一列」的清單。
@@ -589,6 +590,29 @@ function mediaRule(condition: RegExp, selectorPart: string): CSSStyleRule | null
   return null;
 }
 
+/** 自訂列內容：字色用 DS 的文字變數，跟使用端自訂的列一樣 */
+@Component({
+  standalone: true,
+  imports: [ResultListComponent],
+  styles: [`
+    .v-body { color: var(--text\\/body, #686868); }
+    .v-title { color: var(--text\\/title, #1c1c2e); }
+    .v-light { color: var(--text\\/body-light, #939393); }
+  `],
+  template: `
+    <ng-template #row let-item>
+      <span class="v-title">{{ item.label }}</span>
+      <span class="v-body">內文</span>
+      <span class="v-light">補充</span>
+    </ng-template>
+    <app-result-list ariaLabel="搜尋結果" [groups]="groups" [itemTemplate]="row"></app-result-list>
+  `,
+})
+class VarTemplateHostComponent {
+  @ViewChild(ResultListComponent) list!: ResultListComponent;
+  groups: ResultListGroup[] = [{ id: 'g', items: [item('a'), item('b')] }];
+}
+
 describe('ResultListComponent 樣式', () => {
   let fixture: ComponentFixture<ResultListComponent>;
   let host: HTMLElement;
@@ -606,34 +630,68 @@ describe('ResultListComponent 樣式', () => {
 
   const options = () => Array.from(host.querySelectorAll<HTMLElement>('[role="option"]'));
 
-  it('選中的列有底色，沒選中的沒有；字的顏色一樣', () => {
+  it('選中的列（鍵盤移到或滑鼠滑過）：中藍底、白字；沒選中的列沒有底色、灰字', () => {
     fixture.componentInstance.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
     fixture.detectChanges();
     // 底色有 0.15 秒的過渡，先關掉再量
     options().forEach(o => (o.style.transition = 'none'));
     const [active, idle] = options().map(o => getComputedStyle(o));
-    expect(active.backgroundColor).not.toBe(idle.backgroundColor);
-    expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(active.color).toBe(idle.color);
+    // 白字對中藍 4.52:1；中藍對白底 4.52:1，看得出選到哪一列
+    expect(active.backgroundColor).toBe(OPTION_COLORS.hover);
+    expect(active.color).toBe(OPTION_COLORS.textOnFill);
+    expect(idle.backgroundColor).toBe(OPTION_COLORS.transparent);
+    expect(idle.color).toBe(OPTION_COLORS.body);
   });
 
-  it('選中的列另外有一圈焦點框顏色的外框（畫在列裡面）；沒選中的沒有', () => {
+  it('選中的列不另外畫外框：中藍底本身對白底就有 4.52:1', () => {
     fixture.componentInstance.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
     fixture.detectChanges();
     const [active, idle] = options().map(o => getComputedStyle(o));
-    expect(active.outlineStyle).toBe('solid');
-    expect(active.outlineWidth).toBe('2px');
-    expect(active.outlineOffset).toBe('-2px');
-    // 淺灰底對白底只有 1.11:1，看不出選到哪一列；外框 #3a9ccd 對白底 3.08:1
-    expect(active.outlineColor).toBe('rgb(58, 156, 205)');
+    expect(active.outlineStyle).toBe('none');
     expect(idle.outlineStyle).toBe('none');
   });
 
-  it('強制色彩：選中的列加系統醒目色的外框', () => {
-    const rule = mediaRule(/forced-colors:\s*active/, '.rl__option--active');
-    expect(rule).withContext('找不到強制色彩的規則').not.toBeNull();
-    expect(rule!.style.outlineStyle).toBe('solid');
-    expect(rule!.style.outlineColor.toLowerCase()).toBe('highlight');
+  describe('按住滑鼠', () => {
+    let restore: () => void;
+    beforeEach(() => { restore = emulateStateCascade('.rl__option'); });
+    afterEach(() => restore());
+
+    it('按住選中的列：比滑過深一階 calmblue/80、白字', () => {
+      fixture.componentInstance.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+      fixture.detectChanges();
+      const [active] = options();
+      active.classList.add('st-active');
+      expect(getComputedStyle(active).backgroundColor).toBe(OPTION_COLORS.pressed);
+      expect(getComputedStyle(active).color).toBe(OPTION_COLORS.textOnFill);
+    });
+
+    it('用觸控點還沒選中的列：按住當下也是 calmblue/80 白字，不會變成深底灰字', () => {
+      const [, idle] = options();
+      idle.classList.add('st-active');
+      expect(idle.classList).not.toContain('rl__option--active');
+      expect(getComputedStyle(idle).backgroundColor).toBe(OPTION_COLORS.pressed);
+      expect(getComputedStyle(idle).color).toBe(OPTION_COLORS.textOnFill);
+    });
+  });
+
+  describe('強制色彩模式（Windows 高對比）', () => {
+    let restore: () => void;
+    beforeEach(() => { restore = emulateStateCascade('.rl__option', { forcedColors: true }); });
+    afterEach(() => restore());
+
+    it('選中的列在列裡面畫一圈系統醒目色的外框（底色會被系統拿掉）；按住也一樣；沒選中的沒有', () => {
+      fixture.componentInstance.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+      fixture.detectChanges();
+      const [active, idle] = options();
+      const a = getComputedStyle(active);
+      expect(a.outlineStyle).toBe('solid');
+      expect(a.outlineWidth).toBe('2px');
+      expect(a.outlineOffset).toBe('-2px');
+      expect(a.outlineColor).toBe(systemColor('Highlight'));
+      active.classList.add('st-active');
+      expect(getComputedStyle(active).outlineColor).toBe(systemColor('Highlight'));
+      expect(getComputedStyle(idle).outlineStyle).toBe('none');
+    });
   });
 
   it('減少動態：底色直接換，不做過渡', () => {
@@ -882,5 +940,64 @@ describe('ResultListComponent 自訂列範本', () => {
     fixture.componentInstance.list.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
     fixture.detectChanges();
     expect(rows().map(r => r.getAttribute('data-active'))).toEqual(['true', 'false']);
+  });
+
+  it('自訂列裡用 --text/body、--text/title、--text/body-light 的字：選中的列上自動變白字，沒選中的照原本的灰', async () => {
+    await TestBed.configureTestingModule({ imports: [VarTemplateHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(VarTemplateHostComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    fixture.detectChanges();
+    fixture.componentInstance.list.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    fixture.detectChanges();
+    const [active, idle] = Array.from(el.querySelectorAll<HTMLElement>('[role="option"]'));
+    for (const cls of ['.v-body', '.v-title', '.v-light']) {
+      expect(getComputedStyle(active.querySelector(cls)!).color).withContext(`選中的列 ${cls}`).toBe(OPTION_COLORS.textOnFill);
+    }
+    expect(getComputedStyle(idle.querySelector('.v-body')!).color).toBe(OPTION_COLORS.body);
+    expect(getComputedStyle(idle.querySelector('.v-title')!).color).toBe('rgb(28, 28, 46)');
+    expect(getComputedStyle(idle.querySelector('.v-light')!).color).toBe('rgb(147, 147, 147)');
+    fixture.destroy();
+    el.remove();
+  });
+});
+
+describe('ResultListComponent 預設列的說明字與圖示', () => {
+  it('選中的列：名稱、說明小字、圖示都是白；沒選中的列說明小字是 --text/body 灰', async () => {
+    await TestBed.configureTestingModule({ imports: [ResultListComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(ResultListComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('ariaLabel', '搜尋結果');
+    fixture.componentRef.setInput('groups', [{ id: 'g', items: [
+      { id: 'a', label: '項目 A', description: '說明 A', icon: 'Setting' },
+      { id: 'b', label: '項目 B', description: '說明 B', icon: 'Setting' },
+    ] }]);
+    fixture.detectChanges();
+    fixture.componentInstance.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    fixture.detectChanges();
+    const [active, idle] = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]'));
+    expect(getComputedStyle(active.querySelector('.rl__label')!).color).toBe(OPTION_COLORS.textOnFill);
+    expect(getComputedStyle(active.querySelector('.rl__desc')!).color).toBe(OPTION_COLORS.textOnFill);
+    expect(getComputedStyle(active.querySelector('.rl__icon')!).color).toBe(OPTION_COLORS.textOnFill);
+    expect(getComputedStyle(idle.querySelector('.rl__desc')!).color).toBe(OPTION_COLORS.body);
+    fixture.destroy();
+    host.remove();
+  });
+
+  it('加強群組標題：下一列選中時，標題字色不變（標題不在列裡面）', async () => {
+    await TestBed.configureTestingModule({ imports: [ResultListComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(ResultListComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('ariaLabel', '搜尋結果');
+    fixture.componentRef.setInput('groups', TWO_GROUPS);
+    fixture.componentRef.setInput('groupAppearance', 'heading');
+    fixture.detectChanges();
+    fixture.componentInstance.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    fixture.detectChanges();
+    expect(getComputedStyle(host.querySelector('.rl__group-label')!).color).toBe('rgb(28, 28, 46)');
+    fixture.destroy();
+    host.remove();
   });
 });
