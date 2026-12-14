@@ -138,18 +138,25 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
       const opts = this.filteredOptions();
       this.panelRef?.setInput('options', opts);
     });
-    /* 目前的值變動時（使用端在面板開著時改值）同步到 panel */
-    effect(() => {
-      const val = this.value();
-      this.panelRef?.setInput('selectedValue', val);
-    });
+  }
+
+  /**
+   * 改值一律走這裡，順便把目前的值同步給開著的面板（使用端在面板開著時改值）。
+   * 不用 effect：effect 被弄髒時會排一個 microtask，排著的期間 NgZone 不算穩定，
+   * ApplicationRef.tick 就往後延。ngModel 第一次 CD 之後才非同步 writeValue，
+   * 結果掛在 appRef 上的浮層（例如表單錯誤提示）在同一拍裡畫不出來，
+   * 使用端的元件測試在 detectChanges 後立刻斷言就會讀到空白（ds-angular v0.21.33）。
+   */
+  private _setValue(val: any): void {
+    this.value.set(val);
+    this.panelRef?.setInput('selectedValue', val);
   }
 
   /* ── CVA ── */
   private onChange  = (_: any) => {};
   private onTouched = () => {};
 
-  writeValue(val: any): void        { this.value.set(val ?? null); }
+  writeValue(val: any): void        { this._setValue(val ?? null); }
   registerOnChange(fn: any): void   { this.onChange = fn; }
   registerOnTouched(fn: any): void  { this.onTouched = fn; }
   setDisabledState(d: boolean): void { this.isDisabled.set(d); }
@@ -157,7 +164,7 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
   clearValue(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    this.value.set(null);
+    this._setValue(null);
     this.onChange(null);
     this.onTouched();
   }
@@ -268,7 +275,7 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
     const idx  = this.activeIndex();
     const opts = this.filteredOptions();
     if (idx >= 0 && idx < opts.length && !opts[idx].disabled) {
-      this.value.set(opts[idx].value);
+      this._setValue(opts[idx].value);
       this.onChange(opts[idx].value);
     }
     this.close();
@@ -294,7 +301,7 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
     this.panelRef.setInput('width',        rect.width);
 
     this.panelRef.instance.optionSelected.subscribe((val: any) => {
-      this.value.set(val);
+      this._setValue(val);
       this.onChange(val);
       this.close();
       // iOS Safari 安全網：touchend 可能比 mousedown 更早 blur 觸發 input，

@@ -1,9 +1,12 @@
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, NgZone } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { SelectComponent, SelectOption } from './select.component';
 import { finishAnimations } from '../../testing/animations';
 import { OPTION_COLORS, emulateStateCascade, systemColor } from '../../testing/state-cascade';
 import { FieldComponent } from '../field/field.component';
+import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
 
 describe('SelectComponent — options equality（防 CD loop 回歸）', () => {
   let fixture: ComponentFixture<SelectComponent>;
@@ -1076,5 +1079,106 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(css(opt).textOverflow).toBe('ellipsis');
     expect(opt.scrollWidth).toBeGreaterThan(opt.clientWidth);
     expect(Math.abs(panel()!.getBoundingClientRect().width - r.box.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+  });
+});
+
+/* ── 改值不能讓整頁更新往後延（ds-angular v0.21.33 回歸）──
+ * v0.21.33 在建構子加了一個 effect，值一變就同步給面板。effect 被弄髒時會排一個 microtask，
+ * 排著的期間 NgZone 不算穩定，ApplicationRef.tick 往後延；ngModel 又是第一次 CD 之後才非同步寫值。
+ * 結果掛在 appRef 上的浮層（表單錯誤提示）在同一拍裡畫不出來，平台的元件測試在 detectChanges 後
+ * 立刻斷言就讀到空白。改成改值時直接同步（_setValue），不排任何工作。 */
+const SYNC_OPTS: SelectOption[] = [
+  { value: 'a', label: '甲' },
+  { value: 'b', label: '乙' },
+];
+
+@Component({
+  standalone: true,
+  imports: [SelectComponent, FormsModule, ErrorTooltipDirective],
+  template: `
+    <app-select [options]="opts" [ngModel]="v"></app-select>
+    <input data-case="field" [appErrorTooltip]="err" />
+  `,
+})
+class SelectWithErrorTooltipHostComponent {
+  opts = SYNC_OPTS;
+  v: string | null = 'a';
+  err = '';
+}
+
+describe('SelectComponent — 改值不讓整頁更新往後延', () => {
+  afterEach(() => document.body.querySelectorAll('app-form-error-portal, app-select-panel').forEach(e => e.remove()));
+
+  it('writeValue 之後 NgZone 沒有排隊中的 microtask', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent] }).compileComponents();
+    const f = TestBed.createComponent(SelectComponent);
+    f.componentRef.setInput('options', SYNC_OPTS);
+    f.detectChanges();
+    await f.whenStable();
+    const zone = TestBed.inject(NgZone);
+    zone.run(() => f.componentInstance.writeValue('b'));
+    expect(zone.hasPendingMicrotasks).toBeFalse();
+    expect(f.componentInstance.value()).toBe('b');
+    f.destroy();
+  });
+
+  it('同一輪裡打開錯誤提示又寫值：這一輪結束時錯誤提示就畫出文字（平台 p2-1 公司手機的情境）', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectWithErrorTooltipHostComponent] }).compileComponents();
+    const f = TestBed.createComponent(SelectWithErrorTooltipHostComponent);
+    f.detectChanges();
+    await f.whenStable();
+    const select = f.debugElement.query(By.directive(SelectComponent)).componentInstance as SelectComponent;
+    const zone = TestBed.inject(NgZone);
+    zone.run(() => {
+      f.componentInstance.err = '格式不對';
+      f.detectChanges();      // 錯誤提示浮層在這裡建立、掛上 appRef，要等這一輪結束的整頁更新才畫字
+      select.writeValue('b'); // 同一輪裡 ngModel 把值寫進選取框
+    });
+    const portal = document.body.querySelector('app-form-error-portal');
+    expect(portal).not.toBeNull();
+    expect((portal?.textContent ?? '').trim()).toContain('格式不對');
+    f.destroy();
+  });
+
+  it('面板開著時從外面改值，面板跟著標示新的值（原本 effect 負責的事）', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent] }).compileComponents();
+    const f = TestBed.createComponent(SelectComponent);
+    f.componentRef.setInput('options', SYNC_OPTS);
+    f.componentInstance.writeValue('a');
+    f.detectChanges();
+    f.componentInstance.open();
+    const appRef = TestBed.inject(ApplicationRef);
+    appRef.tick();
+    const selected = () =>
+      Array.from(document.body.querySelectorAll('.panel-option--selected')).map(e => (e.textContent ?? '').trim());
+    expect(selected()).toEqual(['甲']);
+    f.componentInstance.writeValue('b');
+    appRef.tick();
+    expect(selected()).toEqual(['乙']);
+    f.destroy();
+  });
+
+  it('面板開著時按清除鈕：面板不關，也不再標任何選項', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent] }).compileComponents();
+    const f = TestBed.createComponent(SelectComponent);
+    f.componentRef.setInput('options', SYNC_OPTS);
+    f.componentRef.setInput('clearable', true);
+    f.componentInstance.writeValue('a');
+    f.detectChanges();
+    f.componentInstance.open();
+    const appRef = TestBed.inject(ApplicationRef);
+    appRef.tick();
+    const selected = () =>
+      Array.from(document.body.querySelectorAll('.panel-option--selected')).map(e => (e.textContent ?? '').trim());
+    expect(selected()).toEqual(['甲']);
+    const clear = (f.nativeElement as HTMLElement).querySelector('.select-clear') as HTMLButtonElement;
+    expect(clear).withContext('清除鈕要出現').not.toBeNull();
+    clear.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    appRef.tick();
+    expect(f.componentInstance.isOpen()).withContext('面板還開著').toBeTrue();
+    expect(document.body.querySelector('app-select-panel')).withContext('面板還在畫面上').not.toBeNull();
+    expect(f.componentInstance.value()).toBeNull();
+    expect(selected()).toEqual([]);
+    f.destroy();
   });
 });
