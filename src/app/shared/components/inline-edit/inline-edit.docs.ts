@@ -144,8 +144,9 @@ readonly error = computed(() => this.draft().trim() ? '' : '名稱不能空白')
 onRenameClosed(id: string, reason: 'key' | 'blur') {
   this.renamingId.set(null);
   // 按 Enter／Esc 收起：輸入框被拿掉，焦點沒有地方去，放回入口（等畫面換回一般的樣子再放）。
+  // 等兩幀：app 開了合併檢查（eventCoalescing）時，畫面在下一幀才換回，只等一幀時入口還不存在。
   // 點到別處收起：焦點已經在使用者點的地方，不要搶
-  if (reason === 'key') requestAnimationFrame(() => this.focusMenuButton(id));
+  if (reason === 'key') requestAnimationFrame(() => requestAnimationFrame(() => this.focusMenuButton(id)));
 }`,
     },
   ],

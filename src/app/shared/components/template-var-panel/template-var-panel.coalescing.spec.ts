@@ -66,11 +66,71 @@ describe('TemplateVarPanelComponent — 合併檢查下點 ⓘ 打開面板', ()
     // 比較 body 底下面板的數量，不是找有沒有：整包跑時別的 spec 可能留下 .tvp-panel
     const inBody = () => document.querySelectorAll('body > .tvp-panel').length;
     const before = inBody();
+    const docListen = spyOn(document, 'addEventListener').and.callThrough();
+    const winListen = spyOn(window, 'addEventListener').and.callThrough();
+    const panelEvents = ['mousedown', 'keydown', 'scroll', 'resize'];
     trigger().click();
     fixture.componentInstance.closePanel('destroy');
     await waitFrames(4);
 
     expect(panel()).toBeNull();
     expect(inBody()).withContext('沒有面板被搬到 body').toBe(before);
+    const added = [...docListen.calls.allArgs(), ...winListen.calls.allArgs()]
+      .map((a) => a[0] as string)
+      .filter((type) => panelEvents.includes(type));
+    expect(added).withContext('沒有掛上面板的監聽').toEqual([]);
   });
 });
+
+/**
+ * 捲動、縮放時面板每一幀都跟著觸發點：面板是 fixed、搬到 body，觸發點一移動就要同一幀重新定位，晚一幀就會脫開。
+ * 捲動不改面板內容，不用等畫面更新：用單層 rAF。合併檢查開或關都一樣，兩種都測。
+ */
+for (const coalescing of [true, false]) {
+  describe(`TemplateVarPanelComponent — 捲動時每一幀都跟著觸發點（合併檢查${coalescing ? '開' : '關'}）`, () => {
+    let fixture: ComponentFixture<TemplateVarPanelComponent>;
+    let cleanup: () => void;
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [TemplateVarPanelComponent],
+        providers: coalescing ? [...COALESCING_PROVIDERS] : [],
+        schemas: [NO_ERRORS_SCHEMA],
+      }).compileComponents();
+      fixture = TestBed.createComponent(TemplateVarPanelComponent);
+      fixture.componentInstance.varDefs = [{ key: 'DocumentTitle', label: '文件標題', group: 'basic' }];
+      fixture.componentInstance.variables = { DocumentTitle: '文件A' };
+      cleanup = attachWithAutoDetect(fixture);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.position = 'fixed';
+      host.style.top = '40px';
+      host.style.left = '400px';
+      await waitFrames(2);
+    });
+
+    afterEach(() => {
+      fixture.componentInstance.closePanel('destroy');
+      cleanup();
+    });
+
+    const trigger = () => (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+    const panel = () => fixture.componentInstance.panelRef?.nativeElement ?? null;
+
+    it('觸發點連續 6 幀往下移、每次發 scroll → 每一幀面板上緣都在觸發點下緣 6px', async () => {
+      trigger().click();
+      await waitFrames(4);
+      const p = panel()!;
+      const gapNow = () => parseFloat(p.style.top) - trigger().getBoundingClientRect().bottom;
+      expect(p.parentNode).withContext('前提：面板搬到 body').toBe(document.body);
+      expect(gapNow()).withContext('前提：面板在觸發點下方、沒被夾住').toBeCloseTo(6, 0);
+
+      const host = fixture.nativeElement as HTMLElement;
+      for (let i = 1; i <= 6; i++) {
+        host.style.top = `${40 + i * 7}px`;
+        document.dispatchEvent(new Event('scroll'));
+        await waitFrames(1);
+        expect(gapNow()).withContext(`第 ${i} 幀`).toBeCloseTo(6, 0);
+      }
+    });
+  });
+}

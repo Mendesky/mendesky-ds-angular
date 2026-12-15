@@ -2,7 +2,7 @@ import { provideZoneChangeDetection } from '@angular/core';
 import { ComponentFixture } from '@angular/core/testing';
 
 /**
- * 開啟合併檢查（eventCoalescing）的測試設定：使用端的 app 可能開了它（主要的使用端有開），TestBed 預設沒開。
+ * 開啟合併檢查（eventCoalescing）的測試設定：使用端的 app 可能開了它，TestBed 預設沒開。
  *
  * 開了之後，事件處理完不會馬上更新畫面，而是在下一個 requestAnimationFrame 才更新。
  * 事件裡排的單層 rAF、setTimeout(0) 會比那次更新早跑、讀到舊畫面。不開的話這類時序問題測不出來。

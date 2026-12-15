@@ -76,12 +76,19 @@ describe('DatePanelComponent — 合併檢查下換格子，焦點落在新格�
     expect(focusIn(grid('month-grid'))).withContext('焦點在月份格').toBeTrue();
   });
 
-  it('換格子後兩幀內面板就被拿掉：不報錯', async () => {
+  /**
+   * 面板拿掉時，還在等的聚焦要取消，不去碰已拿掉的面板。
+   * rAF 裡丟的錯由 Jasmine 的全域錯誤處理接住、讓這條失敗；另外直接確認聚焦沒有執行
+   */
+  it('換格子後兩幀內面板就被拿掉：還在等的聚焦取消、不報錯', async () => {
     await setup({ mode: 'day', minYear: 100, maxYear: 115, initYear: 110, initMonth: 5 });
+    const focusGrid = spyOn(fixture.componentInstance as unknown as { focusCurrentGrid: () => void }, 'focusCurrentGrid')
+      .and.callThrough();
     (el.querySelector('.dp-panel__year-toggle') as HTMLButtonElement).click();
     cleanup();
     cleanup = () => {};
+    expect(el.isConnected).withContext('前提：面板已拿掉').toBeFalse();
     await waitFrames(4);
-    expect(document.activeElement).not.toBeNull();
+    expect(focusGrid).withContext('面板拿掉後不再聚焦').not.toHaveBeenCalled();
   });
 });

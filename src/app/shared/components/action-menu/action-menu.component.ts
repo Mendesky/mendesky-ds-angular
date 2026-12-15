@@ -172,7 +172,9 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   private _detailsOwner: object | null = null;
   private _details: MenuItemDetails | null = null;
   /** 等下一幀量面板高度、重算位置的 requestAnimationFrame */
-  private _cancelDetailsLayout: (() => void) | null = null;
+  private _detailsFrame: number | null = null;
+  /** 換項目後、等畫面更新完再量一次的排程（取消函式） */
+  private _cancelDetailsAfterRender: (() => void) | null = null;
   private _detailsListening = false;
   /**
    * 選單被定位服務移動時（改外框的 style），面板跟著重算。只聽捲動不夠：捲動事件先到面板、後到定位服務，
@@ -344,9 +346,12 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
         this._detailsMoveObserver.observe(this.el.nativeElement as HTMLElement, { attributes: true, attributeFilter: ['style'] });
       });
     }
-    // 先用面板現在的高度放一次（換選項時是上一項的高度，第一次出現時不管高度），下一幀量到新內容的高度再修正
+    // 先用面板現在的高度放一次（換選項時是上一項的高度，第一次出現時不管高度），下一幀量到新內容的高度再修正。
+    // 使用端沒開合併檢查時，畫面在這個事件裡就更新了，下一幀那次在第一次繪製前就修正好。
+    // 開了合併檢查時，畫面在下一幀才更新、下一幀那次量到的還是舊內容，所以畫面更新完再量一次
     this._layoutDetails();
     this._scheduleDetailsLayout();
+    this._scheduleDetailsLayoutAfterRender();
   }
 
   /**
@@ -1014,15 +1019,28 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   }
 
   /**
-   * 畫面更新後再算一次位置：那時面板已經畫出新內容，量得到高度。
-   * 用 runAfterRender（兩層 rAF）不用單層：使用端開了合併檢查時畫面在下一幀才更新，單層 rAF 比它早跑，
-   * 量到的是上一項的高度（見 services/run-after-render.ts）。
-   * 排在 Angular zone 外、callback 也留在外面：等待與量位置不觸發畫面檢查，_layoutDetails 要改狀態時自己回到 zone
+   * 下一幀再算一次位置。捲動、縮放、選單被移動時也走這裡：面板內容沒變，同一幀就跟上，一幀最多一次
    */
   private _scheduleDetailsLayout(): void {
-    if (this._cancelDetailsLayout !== null) return;
-    this._cancelDetailsLayout = this.zone.runOutsideAngular(() => runAfterRender(() => {
-      this._cancelDetailsLayout = null;
+    if (this._detailsFrame !== null) return;
+    this.zone.runOutsideAngular(() => {
+      this._detailsFrame = requestAnimationFrame(() => {
+        this._detailsFrame = null;
+        this._layoutDetails();
+      });
+    });
+  }
+
+  /**
+   * 換項目後，畫面更新完再算一次位置：那時面板已經畫出新內容，量得到高度。
+   * 使用端開了合併檢查時畫面在下一幀才更新，單層 rAF 比它早跑，量到上一項的高度（見 services/run-after-render.ts）。
+   * 每次換項目都取消還在等的那一筆再重排：舊的那筆可能在新項目畫出來之前就跑。
+   * 排在 Angular zone 外、callback 也留在外面：等待與量位置不觸發畫面檢查，_layoutDetails 要改狀態時自己回到 zone
+   */
+  private _scheduleDetailsLayoutAfterRender(): void {
+    this._cancelDetailsAfterRender?.();
+    this._cancelDetailsAfterRender = this.zone.runOutsideAngular(() => runAfterRender(() => {
+      this._cancelDetailsAfterRender = null;
       this._layoutDetails();
     }));
   }
@@ -1030,8 +1048,12 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   private _hideDetails(): void {
     this._detailsOwner = null;
     this._details = null;
-    this._cancelDetailsLayout?.();
-    this._cancelDetailsLayout = null;
+    if (this._detailsFrame !== null) {
+      cancelAnimationFrame(this._detailsFrame);
+      this._detailsFrame = null;
+    }
+    this._cancelDetailsAfterRender?.();
+    this._cancelDetailsAfterRender = null;
     if (this._detailsListening) {
       this._detailsListening = false;
       window.removeEventListener('scroll', this._onDetailsViewportChange, { capture: true });

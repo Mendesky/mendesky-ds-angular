@@ -4,9 +4,9 @@ import { injectRunAfterRender, runAfterRender } from './run-after-render';
 import { COALESCING_PROVIDERS, attachWithAutoDetect, waitFrames } from '../testing/coalescing';
 
 /**
- * 使用端開了 eventCoalescing（平台的 app.config.ts）：事件處理完不會馬上更新畫面，改在下一個 rAF 才更新。
+ * 使用端開了 eventCoalescing 時：事件處理完不會馬上更新畫面，改在下一個 rAF 才更新。
  * 事件裡「改狀態 → 等畫面出來 → 聚焦／捲動／量尺寸」的程式，等待方式必須撐過那一次 rAF。
- * 這裡用跟平台相同的設定（eventCoalescing: true、真的點擊、自動偵測變更）驗證。
+ * 這裡用跟使用端相同的設定（eventCoalescing: true、真的點擊、自動偵測變更）驗證。
  */
 @Component({
   standalone: true,
