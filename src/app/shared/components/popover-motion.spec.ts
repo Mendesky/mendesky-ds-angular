@@ -118,7 +118,8 @@ const KINDS: Kind[] = [
     name: '變數插入面板',
     gap: 6,
     trigger: () => q('.tvp-trigger'),
-    open: async (f) => { q('.tvp-trigger').click(); f.detectChanges(); await frame(); f.detectChanges(); return live('.tvp-panel')[0]; },
+    // 搬到 body、定位要等畫面更新完（兩幀，見 services/run-after-render.ts）；搬之前面板隱藏，搬完才算「打開的那一刻」
+    open: async (f) => { q('.tvp-trigger').click(); f.detectChanges(); await frame(); await frame(); f.detectChanges(); return live('.tvp-panel')[0]; },
     close: async (f) => { q('.tvp-trigger').click(); f.detectChanges(); },
   },
 ];

@@ -11,6 +11,7 @@ import { SelectComponent, SelectOption } from '../select/select.component';
 import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
 import { TEMPLATE_VAR_GROUPS, TEMPLATE_VAR_CONTEXT_TEXT } from './template-var-panel.tokens';
 import { injectOverlayLeave } from '../../services/overlay-leave';
+import { injectRunAfterRender } from '../../services/run-after-render';
 
 type CloseReason = 'outside' | 'chipClick' | 'esc' | 'anchorGone' | 'destroy' | 'toggle';
 
@@ -104,6 +105,11 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   private elRef = inject(ElementRef);
   private cdr   = inject(ChangeDetectorRef);
   /**
+   * 等這次狀態改變畫到畫面上之後再執行：面板在 @if 裡，打開或篩選後要等畫面更新才量得到、拿得到。
+   * 使用端開了合併檢查時畫面在下一幀才更新，單層 rAF 比它早跑（見 services/run-after-render.ts）
+   */
+  private readonly afterRender = injectRunAfterRender();
+  /**
    * 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接收起（見 services/overlay-leave.ts）。
    * 一般關閉時這個元件還在，但面板裡的下拉選單會跟著 @if 銷毀，編輯器也可能在 100ms 內被整個拿掉，樣式一樣會不見，
    * 所以跟其他四個彈出元件一樣看設定
@@ -126,7 +132,10 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   private _anchorEl: HTMLElement | null = null;
   /** inline 模式錨定的游標 rect（取代按鈕 _anchorEl 定位） */
   private _anchorRect: DOMRect | null = null;
-  private _rafId: number | null = null;
+  /** 內容改變後、等畫面更新再重新定位的排程（取消函式） */
+  private _cancelUpdate: (() => void) | null = null;
+  /** 捲動、縮放後同一幀重新定位的 requestAnimationFrame */
+  private _syncFrame: number | null = null;
 
   // ── Bound handlers (stable references for addEventListener / removeEventListener) ──
   private readonly _onDocMousedown = (e: MouseEvent) => {
@@ -147,8 +156,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     }
   };
 
-  private readonly _onScroll = () => this._scheduleUpdate();
-  private readonly _onResize = () => this._scheduleUpdate();
+  private readonly _onScroll = () => this._schedulePositionSync();
+  private readonly _onResize = () => this._schedulePositionSync();
 
   // ── Computed ──
   /** 去除 HTML/markdown 標記取純文字，供搜尋比對 resolved value（避免誤命中 < > * 等標記字元）。 */
@@ -208,7 +217,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     this.showPanel = true;
     this.cdr.markForCheck();
 
-    requestAnimationFrame(() => {
+    // 面板畫出來之後才接手（搬到 body、定位、選第一項）
+    this.afterRender(() => {
       const panelEl = this.panelRef?.nativeElement;
       if (!panelEl || !this.showPanel) return;
       this._panelEl  = panelEl;
@@ -315,8 +325,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     this.showPanel = true;
     this.cdr.markForCheck();
 
-    // Wait for Angular to render the panel (next animation frame after CD completes).
-    requestAnimationFrame(() => {
+    // 面板畫出來之後才接手（搬到 body、掛監聽、定位）
+    this.afterRender(() => {
       const panelEl = this.panelRef?.nativeElement;
       if (!panelEl || !this.showPanel) return;
 
@@ -344,9 +354,11 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     document.removeEventListener('scroll',    this._onScroll,    { capture: true });
     window.removeEventListener('resize',      this._onResize);
 
-    if (this._rafId !== null) {
-      cancelAnimationFrame(this._rafId);
-      this._rafId = null;
+    this._cancelUpdate?.();
+    this._cancelUpdate = null;
+    if (this._syncFrame !== null) {
+      cancelAnimationFrame(this._syncFrame);
+      this._syncFrame = null;
     }
 
     // Move panel back to :host so Angular can cleanly destroy it via @if.
@@ -427,10 +439,29 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     this._panelEl.style.right  = 'auto';
   }
 
+  /**
+   * 內容改變（篩選、換情境）後重新定位，排兩次：
+   * - 下一幀先修一次：使用端沒開合併檢查時，畫面在這個事件裡就更新了，這一次在第一次繪製前就放對位置。
+   * - 畫面更新完再修一次：開了合併檢查時，畫面在下一幀才更新，上面那次量到的還是舊內容。
+   * 第二次每次都取消還在等的那一筆再重排：舊的那筆可能在新內容畫出來之前就跑，量到上一次的高度
+   */
   private _scheduleUpdate(): void {
-    if (this._rafId !== null) return;
-    this._rafId = requestAnimationFrame(() => {
-      this._rafId = null;
+    this._schedulePositionSync();
+    this._cancelUpdate?.();
+    this._cancelUpdate = this.afterRender(() => {
+      this._cancelUpdate = null;
+      this._updatePosition();
+    });
+  }
+
+  /**
+   * 捲動、縮放後重新定位：面板內容沒變，只是觸發點移動了，不用等畫面更新。
+   * 用單層 rAF，一幀最多一次，面板每一幀都跟著觸發點（面板是 fixed，晚一幀就會跟觸發點脫開）
+   */
+  private _schedulePositionSync(): void {
+    if (this._syncFrame !== null) return;
+    this._syncFrame = requestAnimationFrame(() => {
+      this._syncFrame = null;
       this._updatePosition();
     });
   }

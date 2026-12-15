@@ -44,6 +44,14 @@
 }
 
 /* Floating panel — portaled to document.body, positioned by _updatePosition() */
+
+// 面板畫出來、還沒搬到 body 定位前的那一兩幀不顯示（搬家要等畫面更新完，見 services/run-after-render.ts）。
+// 不然會在元件原地淡淡閃一幀再跳到定位處。搬到 body 後不在 :host 裡，這條就不再成立；
+// 搬家時進場動畫重新開始，第一個看得到的畫面就是定好位的
+:host .tvp-panel {
+  visibility: hidden;
+}
+
 .tvp-panel {
   position: fixed;
   z-index: 2000;

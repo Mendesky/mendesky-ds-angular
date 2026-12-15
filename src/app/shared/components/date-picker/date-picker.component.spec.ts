@@ -6,6 +6,7 @@ import { FieldComponent } from '../field/field.component';
 import { DialogComponent } from '../dialog/dialog.component';
 import { ModalShellComponent } from '../modal-shell/modal-shell.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { waitFrames } from '../../testing/coalescing';
 
 // ── 報讀名稱（2026-11-05）──────────────────────────────────────
 // 原本按鈕只念目前文字（值或提示文字），聽不出是哪個欄位；清除鈕寫死念「清除起始日」，用在結束日期也這樣念。
@@ -262,6 +263,8 @@ describe('DatePickerComponent — 面板的鍵盤操作', () => {
     fixture.detectChanges();
     appRef.tick();
     await new Promise((r) => setTimeout(r, 0));
+    // 換格子後的聚焦等兩幀（畫面更新後才聚焦，見 services/run-after-render.ts）
+    await waitFrames(2);
     fixture.detectChanges();
     appRef.tick();
     await fixture.whenStable();
@@ -617,6 +620,8 @@ describe('DatePickerComponent — 期別模式', () => {
     fixture.detectChanges();
     appRef.tick();
     await new Promise((r) => setTimeout(r, 0));
+    // 換格子後的聚焦等兩幀（畫面更新後才聚焦，見 services/run-after-render.ts）
+    await waitFrames(2);
     fixture.detectChanges();
     appRef.tick();
     await fixture.whenStable();
@@ -870,6 +875,8 @@ describe('DatePickerComponent — Esc 不傳給外層', () => {
     fixture.detectChanges();
     appRef.tick();
     await new Promise((r) => setTimeout(r, 0));
+    // 換格子後的聚焦等兩幀（畫面更新後才聚焦，見 services/run-after-render.ts）
+    await waitFrames(2);
     fixture.detectChanges();
     appRef.tick();
     await fixture.whenStable();
@@ -1145,6 +1152,8 @@ describe('DatePickerComponent — 點外面關面板不捲動頁面', () => {
     fixture.detectChanges();
     appRef.tick();
     await new Promise((r) => setTimeout(r, 0));
+    // 換格子後的聚焦等兩幀（畫面更新後才聚焦，見 services/run-after-render.ts）
+    await waitFrames(2);
     fixture.detectChanges();
     appRef.tick();
     await fixture.whenStable();
