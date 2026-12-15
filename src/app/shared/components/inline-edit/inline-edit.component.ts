@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { InputComponent } from '../input/input.component';
 import { SpinnerComponent } from '../spinner/spinner.component';
+import { injectRunAfterRender } from '../../services/run-after-render';
 
 /** 編輯是怎麼收起的：key＝按 Enter 或 Esc；blur＝焦點離開輸入框（點到別處、按 Tab） */
 export type InlineEditCloseReason = 'key' | 'blur';
@@ -78,6 +79,8 @@ export class InlineEditComponent implements OnChanges, OnInit, AfterViewInit {
   readonly isEditing = signal(false);
   /** 最後一次送出的文字，saving 時顯示它 */
   protected pendingText: string | null = null;
+  /** 等外層這次的畫面更新完再執行（元件銷毀時自動取消；見 services/run-after-render.ts） */
+  private readonly afterRender = injectRunAfterRender();
   /** 送出被錯誤訊息擋下時，給報讀軟體念的那段訊息；改字或收起就清掉 */
   protected blockedMessage = '';
   private draft = '';
@@ -222,8 +225,9 @@ export class InlineEditComponent implements OnChanges, OnInit, AfterViewInit {
       this.pendingText = next;
       this.commit.emit(next);
       // 使用端沒有在 (commit) 裡進入 saving（先換值的用法）：剛送出的文字用不到，清掉。
-      // 等一個 macrotask：saving 是輸入，要等外層重繪後才看得到新值
-      setTimeout(() => {
+      // saving 是輸入，要等外層這次的畫面更新後才看得到新值。不用 setTimeout(0)：使用端開了合併檢查時，
+      // 畫面在下一幀才更新，setTimeout(0) 比它早跑，看到的還是 false，存檔中就先跳回舊值
+      this.afterRender(() => {
         if (!this.saving) this.pendingText = null;
       });
     }

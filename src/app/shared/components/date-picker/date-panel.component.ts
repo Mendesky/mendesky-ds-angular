@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { IconBtnComponent } from '../icon-btn/icon-btn.component';
 import { CellBtnComponent } from '../cell-btn/cell-btn.component';
+import { injectRunAfterRender } from '../../services/run-after-render';
 
 @Component({
   selector: 'app-date-panel',
@@ -55,6 +56,11 @@ export class DatePanelComponent implements OnInit, AfterViewInit, AfterViewCheck
   }
 
   private readonly el = inject(ElementRef<HTMLElement>);
+  /**
+   * 換格子後等畫面更新完再聚焦：新格子在 @if 裡，要等這次點擊的畫面更新後才存在。
+   * 使用端開了合併檢查時，畫面在下一幀才更新，setTimeout(0) 比它早跑、會聚焦到舊格子（見 run-after-render.ts）
+   */
+  private readonly afterRender = injectRunAfterRender();
 
   /**
    * 最近一次操作是不是鍵盤。鍵盤移焦點時要求瀏覽器畫焦點框：
@@ -113,7 +119,7 @@ export class DatePanelComponent implements OnInit, AfterViewInit, AfterViewCheck
     if (this.mode === 'year') return;
     this.viewState.set('year-grid');
     // 展開後把焦點/捲動落在目前顯示的年份，遠年一鍵到位（focus 會把 cell 捲進可視區）
-    setTimeout(() => this.focusCurrentGrid());
+    this.afterRender(() => this.focusCurrentGrid());
   }
 
   /**
@@ -277,7 +283,7 @@ export class DatePanelComponent implements OnInit, AfterViewInit, AfterViewCheck
     }
     this.displayYear.set(year);
     this.viewState.set('month-grid');
-    setTimeout(() => this.focusCurrentGrid());
+    this.afterRender(() => this.focusCurrentGrid());
   }
 
   /** 年份清單中不可選超過 maxDate 的未來年（配合 date-picker 的 maxDate；yearRange 上限通常已含 maxYear 收斂）。 */
@@ -289,7 +295,7 @@ export class DatePanelComponent implements OnInit, AfterViewInit, AfterViewCheck
     if (this.mode === 'day') {
       this.selectedMonth.set(month);
       this.viewState.set('day-grid');
-      setTimeout(() => this.focusCurrentGrid());
+      this.afterRender(() => this.focusCurrentGrid());
     } else {
       this.dateSelected.emit({ year: this.displayYear(), month, day: 0 });
     }
@@ -301,7 +307,7 @@ export class DatePanelComponent implements OnInit, AfterViewInit, AfterViewCheck
 
   backToMonths(): void {
     this.viewState.set('month-grid');
-    setTimeout(() => this.focusCurrentGrid());
+    this.afterRender(() => this.focusCurrentGrid());
   }
 
   prevMonth(): void {

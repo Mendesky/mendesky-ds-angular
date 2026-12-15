@@ -11,6 +11,7 @@ import { SelectComponent, SelectOption } from '../select/select.component';
 import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
 import { TEMPLATE_VAR_GROUPS, TEMPLATE_VAR_CONTEXT_TEXT } from './template-var-panel.tokens';
 import { injectOverlayLeave } from '../../services/overlay-leave';
+import { injectRunAfterRender } from '../../services/run-after-render';
 
 type CloseReason = 'outside' | 'chipClick' | 'esc' | 'anchorGone' | 'destroy' | 'toggle';
 
@@ -104,6 +105,11 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   private elRef = inject(ElementRef);
   private cdr   = inject(ChangeDetectorRef);
   /**
+   * 等這次狀態改變畫到畫面上之後再執行：面板在 @if 裡，打開或篩選後要等畫面更新才量得到、拿得到。
+   * 使用端開了合併檢查時畫面在下一幀才更新，單層 rAF 比它早跑（見 services/run-after-render.ts）
+   */
+  private readonly afterRender = injectRunAfterRender();
+  /**
    * 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接收起（見 services/overlay-leave.ts）。
    * 一般關閉時這個元件還在，但面板裡的下拉選單會跟著 @if 銷毀，編輯器也可能在 100ms 內被整個拿掉，樣式一樣會不見，
    * 所以跟其他四個彈出元件一樣看設定
@@ -126,7 +132,7 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   private _anchorEl: HTMLElement | null = null;
   /** inline 模式錨定的游標 rect（取代按鈕 _anchorEl 定位） */
   private _anchorRect: DOMRect | null = null;
-  private _rafId: number | null = null;
+  private _cancelUpdate: (() => void) | null = null;
 
   // ── Bound handlers (stable references for addEventListener / removeEventListener) ──
   private readonly _onDocMousedown = (e: MouseEvent) => {
@@ -208,7 +214,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     this.showPanel = true;
     this.cdr.markForCheck();
 
-    requestAnimationFrame(() => {
+    // 面板畫出來之後才接手（搬到 body、定位、選第一項）
+    this.afterRender(() => {
       const panelEl = this.panelRef?.nativeElement;
       if (!panelEl || !this.showPanel) return;
       this._panelEl  = panelEl;
@@ -315,8 +322,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     this.showPanel = true;
     this.cdr.markForCheck();
 
-    // Wait for Angular to render the panel (next animation frame after CD completes).
-    requestAnimationFrame(() => {
+    // 面板畫出來之後才接手（搬到 body、掛監聽、定位）
+    this.afterRender(() => {
       const panelEl = this.panelRef?.nativeElement;
       if (!panelEl || !this.showPanel) return;
 
@@ -344,10 +351,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     document.removeEventListener('scroll',    this._onScroll,    { capture: true });
     window.removeEventListener('resize',      this._onResize);
 
-    if (this._rafId !== null) {
-      cancelAnimationFrame(this._rafId);
-      this._rafId = null;
-    }
+    this._cancelUpdate?.();
+    this._cancelUpdate = null;
 
     // Move panel back to :host so Angular can cleanly destroy it via @if.
     if (this._panelEl && this._panelEl.parentNode === document.body) {
@@ -428,9 +433,10 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   }
 
   private _scheduleUpdate(): void {
-    if (this._rafId !== null) return;
-    this._rafId = requestAnimationFrame(() => {
-      this._rafId = null;
+    if (this._cancelUpdate !== null) return;
+    // 篩選後清單的高度要等畫面更新才量得到
+    this._cancelUpdate = this.afterRender(() => {
+      this._cancelUpdate = null;
       this._updatePosition();
     });
   }

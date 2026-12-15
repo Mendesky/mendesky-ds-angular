@@ -234,6 +234,8 @@ describe('MenuItemComponent 補充說明面板（details）', () => {
     expect(opening.length).toBeGreaterThan(0);
     hover(fixture, 'b');
     await Promise.all(opening.map((a) => a.finished));
+    // 動畫結束後重新對齊要等畫面更新完（兩幀）；動畫結束事件跟 finished 誰先誰後不一定，多等一幀
+    await nextFrame();
     await nextFrame();
     await nextFrame();
     fixture.detectChanges();
@@ -505,6 +507,8 @@ describe('MenuItemComponent 補充說明面板（details）', () => {
       });
       hover(fixture, 'a');
       const row = document.querySelector('[data-testid="a"]')!.getBoundingClientRect();
+      // 量到新內容的高度、重新定位要等畫面更新完（兩幀）
+      await nextFrame();
       await nextFrame();
       fixture.detectChanges();
       const p = panel()!.getBoundingClientRect();

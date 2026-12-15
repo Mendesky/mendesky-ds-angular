@@ -21,7 +21,7 @@ describe('DatePanelComponent — 年份清單導航（點年份標題快速跳�
     expect(component.viewState()).toBe('month-grid');
     component.openYearGrid();
     expect(component.viewState()).toBe('year-grid');
-    tick(); // flush openYearGrid 內的 focus setTimeout
+    tick(); // 這條只驗切換；換格子後的聚焦（等兩幀）在 date-panel.coalescing.spec.ts 驗
     fixture.detectChanges();
   }));
 

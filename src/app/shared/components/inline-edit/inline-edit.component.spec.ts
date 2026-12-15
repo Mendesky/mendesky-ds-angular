@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InlineEditComponent } from './inline-edit.component';
+import { waitFrames } from '../../testing/coalescing';
 
 /**
  * 按 Enter／Esc 收起後，元件會在 document 上吃掉同一個鍵的連發，直到放開。測試裡沒有真的放開按鍵，
@@ -573,7 +574,8 @@ describe('InlineEditComponent', () => {
     startEditing();
     type('第二季');
     press(input()!, 'Enter'); // 使用端不設 saving，也還沒換 value
-    await new Promise(r => setTimeout(r, 0));
+    // 元件等外層畫面更新完（兩幀）才判斷使用端有沒有進入 saving
+    await waitFrames(2);
     host.saving.set(true);
     fixture.detectChanges();
     expect(display()!.textContent!.trim()).toBe('第一季');

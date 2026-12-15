@@ -6,6 +6,7 @@ import {
 import { PortalTeleportDirective } from '../../directives/portal-teleport.directive';
 import { CloseReason, Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
+import { runAfterRender } from '../../services/run-after-render';
 import {
   MENU_CONTEXT, MenuContext, MenuItemDetails, WIDGET_ROLES, expandedMenuTrigger, initialMenuItem, isFormFieldTarget, isInteractiveTarget,
   menuItemsIn, KEEP_MENU_OPEN_ATTR, KEYBOARD_FOCUS_ATTR, KEYBOARD_MODE_ATTR, isRealPointerMove, lastInputModality,
@@ -171,7 +172,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   private _detailsOwner: object | null = null;
   private _details: MenuItemDetails | null = null;
   /** 等下一幀量面板高度、重算位置的 requestAnimationFrame */
-  private _detailsFrame: number | null = null;
+  private _cancelDetailsLayout: (() => void) | null = null;
   private _detailsListening = false;
   /**
    * 選單被定位服務移動時（改外框的 style），面板跟著重算。只聽捲動不夠：捲動事件先到面板、後到定位服務，
@@ -1012,24 +1013,25 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     this.zone.run(() => this.detailsPanel.set({ label: d.label, items: d.items, top, left, width, z }));
   }
 
-  /** 下一幀再算一次位置：那時面板已經畫出新內容，量得到高度 */
+  /**
+   * 畫面更新後再算一次位置：那時面板已經畫出新內容，量得到高度。
+   * 用 runAfterRender（兩層 rAF）不用單層：使用端開了合併檢查時畫面在下一幀才更新，單層 rAF 比它早跑，
+   * 量到的是上一項的高度（見 services/run-after-render.ts）。
+   * 排在 Angular zone 外、callback 也留在外面：等待與量位置不觸發畫面檢查，_layoutDetails 要改狀態時自己回到 zone
+   */
   private _scheduleDetailsLayout(): void {
-    if (this._detailsFrame !== null) return;
-    this.zone.runOutsideAngular(() => {
-      this._detailsFrame = requestAnimationFrame(() => {
-        this._detailsFrame = null;
-        this._layoutDetails();
-      });
-    });
+    if (this._cancelDetailsLayout !== null) return;
+    this._cancelDetailsLayout = this.zone.runOutsideAngular(() => runAfterRender(() => {
+      this._cancelDetailsLayout = null;
+      this._layoutDetails();
+    }));
   }
 
   private _hideDetails(): void {
     this._detailsOwner = null;
     this._details = null;
-    if (this._detailsFrame !== null) {
-      cancelAnimationFrame(this._detailsFrame);
-      this._detailsFrame = null;
-    }
+    this._cancelDetailsLayout?.();
+    this._cancelDetailsLayout = null;
     if (this._detailsListening) {
       this._detailsListening = false;
       window.removeEventListener('scroll', this._onDetailsViewportChange, { capture: true });
