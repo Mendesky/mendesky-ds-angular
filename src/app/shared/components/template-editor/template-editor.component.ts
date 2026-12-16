@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
-import { TemplateVarPanelComponent } from '../template-var-panel/template-var-panel.component';
+import { TemplateVarPanelComponent, TemplateVarInlineAnchor } from '../template-var-panel/template-var-panel.component';
 import { ActionMenuComponent } from '../action-menu/action-menu.component';
 import { ButtonComponent } from '../button/button.component';
 import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
@@ -72,6 +72,16 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
   /** `%%` autocomplete 觸發所在的 text node 與起始 offset（供選取時刪除 `%%query`） */
   private _triggerNode: Text | null = null;
   private _triggerStart = 0;
+  /** 游標在 _triggerNode 裡的位置（`%%query` 的結尾）；面板捲動時用它重新量游標 */
+  private _triggerCaret = 0;
+  /**
+   * 交給 `%%` 面板的錨點：面板每次重新定位都重新量游標，所以捲動頁面或外層容器時面板跟著游標走。
+   * 不讀當下的 selection：捲動途中使用者可能已經點到別處，要量的是觸發文字的位置
+   */
+  private readonly _inlineAnchor: TemplateVarInlineAnchor = {
+    rect: () => this._measureTriggerCaret(),
+    container: null,   // 開面板前填入編輯區（ViewChild 在建構時還沒有）
+  };
 
   /** 目前展開的 select chip key（null = 無展開 menu） */
   activeSelectKey: string | null = null;
@@ -530,18 +540,29 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
 
     this._triggerNode = node as Text;
     this._triggerStart = hit.start;
-
-    const caretRect = range.getBoundingClientRect();
-    // collapsed range 的 rect 寬度為 0 屬正常；全 0（罕見）才用父元素 rect 兜底
-    const rect = (caretRect.width === 0 && caretRect.height === 0)
-      ? ((node.parentElement?.getBoundingClientRect() ?? caretRect) as DOMRect)
-      : caretRect;
+    this._triggerCaret = range.startOffset;
+    this._inlineAnchor.container = this.editorRef?.nativeElement ?? null;
 
     if (this.varPanel.isOpen && this.varPanel.inline) {
-      this.varPanel.updateInline(rect, hit.query);
+      this.varPanel.updateInline(this._inlineAnchor, hit.query);
     } else {
-      this.varPanel.openAt(rect, hit.query);
+      this.varPanel.openAt(this._inlineAnchor, hit.query);
     }
+  }
+
+  /** 量 `%%query` 結尾（游標）目前的螢幕位置；觸發文字已不在編輯器裡時回 null（面板會關閉） */
+  private _measureTriggerCaret(): DOMRect | null {
+    const node = this._triggerNode;
+    const el = this.editorRef?.nativeElement;
+    if (!node || !el || !el.contains(node)) return null;
+    const r = document.createRange();
+    r.setStart(node, Math.min(this._triggerCaret, node.length));
+    r.collapse(true);
+    const caretRect = r.getBoundingClientRect();
+    // collapsed range 的 rect 寬度為 0 屬正常；全 0（罕見）才用父元素 rect 兜底
+    return (caretRect.width === 0 && caretRect.height === 0)
+      ? (node.parentElement?.getBoundingClientRect() ?? caretRect)
+      : caretRect;
   }
 
   private _closeAutocomplete(): void {
@@ -716,9 +737,13 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
     const editorEl = this.editorRef?.nativeElement;
     if (!editorEl || this.disabled) return;
 
-    // autocomplete 選取：先刪掉觸發用的 `%%query`，游標 collapse 到刪除點，再走下方一般插入流程
-    if (this._triggerNode) {
+    // autocomplete 選取：先刪掉觸發用的 `%%query`，游標 collapse 到刪除點，再走下方一般插入流程。
+    // 只在這次插入來自 `%%` 面板時刪（面板送出插入時還是 inline）。面板被 Esc 或捲出畫面關掉後，
+    // 觸發位置還記著；這時從 ⓘ 面板插入，`%%query` 是使用者打的字，不能刪
+    if (this._triggerNode && this.varPanel?.inline) {
       this._deleteTriggerText();
+    } else {
+      this._triggerNode = null;
     }
 
     const sel = window.getSelection();

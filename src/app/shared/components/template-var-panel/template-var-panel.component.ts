@@ -1,7 +1,7 @@
 import {
   Component, Input, Output, EventEmitter,
   ElementRef, ViewChild, OnDestroy, OnChanges, SimpleChanges,
-  inject, ChangeDetectorRef,
+  inject, ChangeDetectorRef, NgZone,
  ChangeDetectionStrategy, } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +14,20 @@ import { injectOverlayLeave } from '../../services/overlay-leave';
 import { injectRunAfterRender } from '../../services/run-after-render';
 
 type CloseReason = 'outside' | 'chipClick' | 'esc' | 'anchorGone' | 'destroy' | 'toggle';
+
+/**
+ * `%%` 面板的錨點：面板每次重新定位（捲動、縮放、內容改變）都呼叫 `rect()` 重新量游標，所以捲動時會跟著游標走。
+ * 只傳一個 DOMRect 的話，面板只在使用端再呼叫 `updateInline` 時才移動（捲動不跟）。
+ */
+export interface TemplateVarInlineAnchor {
+  /** 游標目前的螢幕矩形（`getBoundingClientRect` 的座標）。量不到（觸發文字被刪、編輯器被拿掉）回 null，面板會關閉。 */
+  rect(): DOMRect | null;
+  /**
+   * 游標所在的編輯區元素。面板從它往外找會裁切內容的容器（例如可捲動的視窗內容區），
+   * 游標整個被捲出這些容器或畫面時關閉面板。不給就只看畫面。
+   */
+  container?: Element | null;
+}
 
 @Component({
   selector: 'app-template-var-panel',
@@ -104,6 +118,7 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
   private elRef = inject(ElementRef);
   private cdr   = inject(ChangeDetectorRef);
+  private zone  = inject(NgZone);
   /**
    * 等這次狀態改變畫到畫面上之後再執行：面板在 @if 裡，打開或篩選後要等畫面更新才量得到、拿得到。
    * 使用端開了合併檢查時畫面在下一幀才更新，單層 rAF 比它早跑（見 services/run-after-render.ts）
@@ -130,8 +145,10 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
   private _panelEl: HTMLElement | null = null;
   private _anchorEl: HTMLElement | null = null;
-  /** inline 模式錨定的游標 rect（取代按鈕 _anchorEl 定位） */
-  private _anchorRect: DOMRect | null = null;
+  /** inline 模式的游標錨點（取代按鈕 _anchorEl 定位）；使用端只給 DOMRect 時包成固定值 */
+  private _anchor: TemplateVarInlineAnchor | null = null;
+  /** 錨點會重新量（使用端給的是 TemplateVarInlineAnchor）：才判斷游標有沒有被捲出可視範圍 */
+  private _anchorLive = false;
   /** 內容改變後、等畫面更新再重新定位的排程（取消函式） */
   private _cancelUpdate: (() => void) | null = null;
   /** 捲動、縮放後同一幀重新定位的 requestAnimationFrame */
@@ -156,7 +173,11 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     }
   };
 
-  private readonly _onScroll = () => this._schedulePositionSync();
+  private readonly _onScroll = (e: Event) => {
+    // 面板自己的清單捲動不會移動游標，不用重新定位
+    if (e.target instanceof Node && this._panelEl?.contains(e.target)) return;
+    this._schedulePositionSync();
+  };
   private readonly _onResize = () => this._schedulePositionSync();
 
   // ── Computed ──
@@ -208,11 +229,14 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
   get isOpen(): boolean { return this.showPanel; }
 
-  /** 在游標 rect 開啟 inline 下拉（隱藏搜尋框/header；鍵盤由 host 路由，焦點留在編輯器） */
-  openAt(rect: DOMRect, query = ''): void {
+  /**
+   * 在游標位置開啟 inline 下拉（隱藏搜尋框/header；鍵盤由 host 路由，焦點留在編輯器）。
+   * 給 TemplateVarInlineAnchor 時捲動會跟著游標走、游標被捲出可視範圍時關閉；給 DOMRect 時位置固定
+   */
+  openAt(anchor: DOMRect | TemplateVarInlineAnchor, query = ''): void {
     this.inline = true;
     this.query = query;
-    this._anchorRect = rect;
+    this._setAnchor(anchor);
     this.activeIndex = -1;
     this.showPanel = true;
     this.cdr.markForCheck();
@@ -222,11 +246,10 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
       const panelEl = this.panelRef?.nativeElement;
       if (!panelEl || !this.showPanel) return;
       this._panelEl  = panelEl;
-      this._anchorEl = null; // inline 用 _anchorRect 定位
+      this._anchorEl = null; // inline 用 _anchor（游標）定位
       document.body.appendChild(panelEl);
       document.addEventListener('mousedown', this._onDocMousedown, { capture: true });
-      document.addEventListener('scroll',    this._onScroll, { capture: true, passive: true });
-      window.addEventListener('resize',      this._onResize, { passive: true });
+      this._listenLayout();
       // inline 模式不掛 panel 自身 keydown（焦點在編輯器，由 host 路由 ↑↓Enter Esc）
       this.activeIndex = this.flatDefs.length > 0 ? 0 : -1;
       this.cdr.markForCheck();
@@ -235,10 +258,22 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   }
 
   /** inline 模式：游標移動/打字時更新位置與查詢 */
-  updateInline(rect: DOMRect, query: string): void {
+  updateInline(anchor: DOMRect | TemplateVarInlineAnchor, query: string): void {
     if (!this.showPanel || !this.inline) return;
-    this._anchorRect = rect;
+    this._setAnchor(anchor);
     this.setQuery(query);
+  }
+
+  private _setAnchor(anchor: DOMRect | TemplateVarInlineAnchor): void {
+    // 看有沒有 rect()，不用 instanceof DOMRect：使用端可能傳形狀相同的一般物件
+    if (typeof (anchor as TemplateVarInlineAnchor).rect === 'function') {
+      this._anchor = anchor as TemplateVarInlineAnchor;
+      this._anchorLive = true;
+    } else {
+      const fixed = anchor as DOMRect;
+      this._anchor = { rect: () => fixed };
+      this._anchorLive = false;
+    }
   }
 
   /** 更新查詢 + 重置高亮到第一個 + 重新定位（list 高度可能變） */
@@ -338,10 +373,20 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
       document.addEventListener('mousedown', this._onDocMousedown, { capture: true });
       document.addEventListener('keydown',   this._onKeydown,   { capture: true });
-      document.addEventListener('scroll',    this._onScroll,    { capture: true, passive: true });
-      window.addEventListener('resize',      this._onResize,    { passive: true });
+      this._listenLayout();
 
       this._updatePosition();
+    });
+  }
+
+  /**
+   * 捲動、縮放的監聽在 NgZone 外建立：捲動每一幀都會來，在 zone 裡每次都會跑整個 app 的變更偵測。
+   * 重新定位只改面板的 style；要關閉時才回到 zone（見 _closeFromLayout）
+   */
+  private _listenLayout(): void {
+    this.zone.runOutsideAngular(() => {
+      document.addEventListener('scroll', this._onScroll, { capture: true, passive: true });
+      window.addEventListener('resize',   this._onResize, { passive: true });
     });
   }
 
@@ -371,7 +416,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     this.hoveredVarKey = null;
     this._panelEl  = null;
     this._anchorEl = null;
-    this._anchorRect = null;
+    this._anchor = null;
+    this._anchorLive = false;
     this.inline = false;
     this.query = '';
     this.activeIndex = -1;
@@ -398,13 +444,23 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   private _updatePosition(): void {
     if (!this._panelEl) return;
 
-    // inline 模式用游標 rect；ⓘ 模式用按鈕 _anchorEl
-    const anchorRect = this._anchorRect ?? this._anchorEl?.getBoundingClientRect();
+    // inline 模式每次重新量游標；ⓘ 模式量按鈕 _anchorEl
+    let anchorRect: DOMRect | null | undefined;
+    if (this.inline) {
+      anchorRect = this._anchor?.rect() ?? null;
+      // 游標量不到，或整個被捲出可視範圍 → 關閉。使用端再打字時會重新打開（`%%` 和查詢字都還在）
+      if (this._anchorLive && (!anchorRect || this._caretOutOfView(anchorRect))) {
+        this._closeFromLayout();
+        return;
+      }
+    } else {
+      anchorRect = this._anchorEl?.getBoundingClientRect();
+    }
     if (!anchorRect) return;
 
     // 按鈕錨點消失（stepper 切走）→ 關閉。inline 的 caret rect 寬度為 0 屬正常，不誤判。
     if (!this.inline && anchorRect.width === 0 && anchorRect.height === 0) {
-      this.closePanel('anchorGone');
+      this._closeFromLayout();
       return;
     }
 
@@ -437,6 +493,33 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
       : `${ox}px calc(100% + ${Math.round(anchorRect.top - (top + panelH))}px)`;
     this._panelEl.style.bottom = 'auto';
     this._panelEl.style.right  = 'auto';
+  }
+
+  /**
+   * 游標整個落在可視範圍外（露出一部分不算）。可視範圍＝畫面，再扣掉游標外層每一層會裁切內容的容器
+   * （overflow 不是 visible，例如可捲動的視窗內容區、有限高的編輯區）
+   */
+  private _caretOutOfView(r: DOMRect): boolean {
+    const vv = window.visualViewport;
+    let top = 0, left = 0;
+    let bottom = vv?.height ?? window.innerHeight;
+    let right  = vv?.width  ?? window.innerWidth;
+    for (let el = this._anchor?.container ?? null; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const b = el.getBoundingClientRect();
+      const t = b.top + el.clientTop, l = b.left + el.clientLeft;   // 內容區：扣掉邊框與捲軸
+      top = Math.max(top, t);
+      left = Math.max(left, l);
+      bottom = Math.min(bottom, t + el.clientHeight);
+      right  = Math.min(right,  l + el.clientWidth);
+    }
+    return r.bottom <= top || r.top >= bottom || r.right < left || r.left > right;
+  }
+
+  /** 定位時發現要關閉：捲動、縮放的監聽在 NgZone 外，回到 zone 再關，畫面才會更新 */
+  private _closeFromLayout(): void {
+    this.zone.run(() => this.closePanel('anchorGone'));
   }
 
   /**
