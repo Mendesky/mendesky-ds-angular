@@ -1,9 +1,10 @@
 <button
   #btn
   class="btn"
-  [ngClass]="[sizeClass, variantClass, fullWidth ? 'btn--full' : '', loading ? 'btn--loading' : '', description ? 'btn--has-desc' : '']"
-  [disabled]="disabled && (!clickableWhenDisabled || loading)"
-  [attr.aria-disabled]="(clickableWhenDisabled && disabled) || busy ? 'true' : null"
+  [ngClass]="[sizeClass, variantClass, fullWidth ? 'btn--full' : '', loading ? 'btn--loading' : '', description ? 'btn--has-desc' : '', reasonActive ? 'btn--reason' : '']"
+  [disabled]="nativeDisabled"
+  [attr.aria-disabled]="ariaDisabled ? 'true' : null"
+  [attr.aria-describedby]="shownReason ? reasonId : null"
   [attr.aria-busy]="busy ? 'true' : null"
   [attr.aria-label]="ariaLabel || null"
   [attr.aria-pressed]="ariaPressed"
@@ -12,6 +13,11 @@
   [attr.aria-expanded]="ariaExpanded"
   [appErrorTooltip]="disabledTooltipInput"
   [errorPosition]="'top'"
+  [appTooltip]="shownReason"
+  appTooltipDirection="top"
+  appTooltipFocusTrigger="keyboard"
+  [appTooltipWrap]="true"
+  [appTooltipShowOnTap]="true"
   type="button"
   (click)="onClick($event)"
   (keydown)="onKeydown($event)"
@@ -38,6 +44,11 @@
     <span class="btn__shortcut-text">{{ shortcut }}</span>
   </span>
 </button>
+<!-- 停用原因：畫面上由提示框顯示，這裡只給內層按鈕的 aria-describedby 念。放在按鈕外面（按鈕裡的內容會被算進名稱）、
+     aria-hidden 讓瀏覽模式不另外念一次；aria-describedby 照樣讀得到 aria-hidden 的內容 -->
+@if (shownReason) {
+  <span class="btn__sr" [id]="reasonId" aria-hidden="true">{{ shownReason }}</span>
+}
 <!-- 報讀用：放在按鈕外面（按鈕裡的內容只會被當成按鈕名稱），設了 loadingLabel 就一直存在，處理中才填字（跟 app-icon-btn 同一套） -->
 @if (loadingLabel) {
   <span class="btn__sr" role="status">{{ busy ? loadingLabel : '' }}</span>

@@ -110,5 +110,6 @@
    看「有沒有滑鼠」，不看視窗寬度：電腦視窗拉窄照樣顯示，iPad 不論直放橫放都藏。
    條件跟 tooltips.component.scss、number-list.component.scss 同一個，改的話三處一起改。 */
 @media (hover: none) and (pointer: coarse) {
-  :host { display: none !important; }
+  /* 例外：觸控點一下打開的（appTooltipShowOnTap，給停用原因用；2026-12-16 使用者選 A）照樣顯示 */
+  :host(:not(.tooltip-portal--touch)) { display: none !important; }
 }

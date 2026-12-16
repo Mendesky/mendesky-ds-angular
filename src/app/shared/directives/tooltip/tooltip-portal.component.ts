@@ -18,9 +18,11 @@ export class TooltipPortalComponent {
   @Input() tooltipStyle: TooltipPortalStyle = 'default';
   /** 長文字換行：文字最寬 520px，超過就換行（無空白的長檔名也會斷）；預設關閉 */
   @Input() wrap = false;
+  /** 觸控裝置也顯示（觸控點一下打開的，見 TooltipDirective 的 appTooltipShowOnTap）；預設 false，觸控裝置藏起來 */
+  @Input() showOnTouch = false;
 
   @HostBinding('class') get hostClass(): string {
-    return `tooltip-portal tooltip-portal--${this.direction}`;
+    return `tooltip-portal tooltip-portal--${this.direction}${this.showOnTouch ? ' tooltip-portal--touch' : ''}`;
   }
 
   get isVertical(): boolean {

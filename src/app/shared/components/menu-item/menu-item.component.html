@@ -17,6 +17,11 @@
   [attr.aria-haspopup]="opensPanel || null"
   [attr.aria-expanded]="opensPanel ? (panelOpen ? 'true' : 'false') : null"
   [attr.data-menu-keep-open]="inMenu && keepMenuOpen ? '' : null"
+  [appTooltip]="reasonActive ? disabledReason : ''"
+  appTooltipDirection="right"
+  appTooltipFocusTrigger="keyboard"
+  [appTooltipWrap]="true"
+  [appTooltipShowOnTap]="true"
   (click)="onClick($event)"
   (mouseenter)="onPointerEnter()"
   (focus)="onFocus()"
@@ -31,6 +36,10 @@
       <span class="mi__desc" [id]="descriptionId" aria-hidden="true">{{ description }}</span>
     }
     <!-- 補充說明的條列：畫面上由動作選單的面板顯示，這裡只給 aria-describedby 念，所以藏起來、也不算進名稱 -->
+    <!-- 停用原因：畫面上由提示框顯示（右側），這裡只給 aria-describedby 念，所以藏起來、也不算進名稱 -->
+    @if (reasonActive) {
+      <span class="mi__sr" [id]="reasonId" aria-hidden="true">{{ disabledReason }}</span>
+    }
     @if (hasDetails) {
       <span class="mi__sr" [id]="detailsId" aria-hidden="true">@for (d of detailsSpoken; track $index) {<span>{{ d }}</span>}</span>
     }

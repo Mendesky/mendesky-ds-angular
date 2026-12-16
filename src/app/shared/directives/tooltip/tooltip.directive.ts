@@ -6,6 +6,14 @@ import {
 } from '@angular/core';
 import { TooltipPortalComponent, TooltipPortalDirection, TooltipPortalStyle } from './tooltip-portal.component';
 import { Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
+// 「最後一次操作是鍵盤還是滑鼠」整頁只追蹤一份，選單的鍵盤焦點底色也看它
+import { lastInputModality } from '../../components/action-menu/menu-context';
+
+/** 拿到焦點時什麼情況才顯示：any＝一律顯示；keyboard＝最後一次操作是鍵盤才顯示 */
+export type TooltipFocusTrigger = 'any' | 'keyboard';
+
+/** 觸控點一下打開後，幾毫秒自動關閉 */
+export const TOOLTIP_TAP_HIDE_MS = 4000;
 
 /**
  * [appTooltip] — 通用 Tooltip Directive
@@ -47,6 +55,19 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
   /** 長文字換行：tooltip 文字最寬 520px，超過就換行（給檔名、使用者自填標題這類可能很長的文字）；預設關閉 */
   @Input() appTooltipWrap = false;
 
+  /**
+   * 拿到焦點時什麼情況才顯示。預設 any：一律顯示（原本的行為）。
+   * keyboard：最後一次操作是鍵盤（Tab、方向鍵）才顯示。滑鼠點開選單後程式把焦點放到第一項、
+   * 滑鼠點了按鈕之後程式移焦點，這些都不算，不然沒滑過就跳出來。不看 :focus-visible：Safari 在滑鼠操作後程式移過去的焦點也算
+   */
+  @Input() appTooltipFocusTrigger: TooltipFocusTrigger = 'any';
+
+  /**
+   * 觸控裝置點一下就顯示（預設關閉）。提示框在觸控裝置平常是藏起來的（沒有滑鼠就沒有「滑過」）；
+   * 開了這個，手指點一下 host 立刻顯示，點別的地方或 4 秒後關閉。給停用原因這類「不看就不知道為什麼」的提示用
+   */
+  @Input() appTooltipShowOnTap = false;
+
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly appRef = inject(ApplicationRef);
   private readonly envInjector = inject(EnvironmentInjector);
@@ -59,6 +80,11 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
 
   /** tabindex 是否由本 directive 掛上（host 原本自帶 tabindex 時不碰它） */
   private _ownsTabindex = false;
+
+  /** 觸控點開後的自動關閉計時 */
+  private _tapHideId: ReturnType<typeof setTimeout> | null = null;
+  /** 觸控點開時，在 document 聽「點到別的地方」；關掉時移除 */
+  private _tapOutsideListener: ((e: PointerEvent) => void) | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => this._hide());
@@ -97,9 +123,44 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
   }
 
   @HostListener('mouseenter')
-  @HostListener('focus')
   onShow(): void {
     this._scheduleShow();
+  }
+
+  @HostListener('focus')
+  onFocus(): void {
+    if (this.appTooltipFocusTrigger === 'keyboard' && lastInputModality() !== 'keyboard') return;
+    this._scheduleShow();
+  }
+
+  /**
+   * 觸控點一下（appTooltipShowOnTap）：不等 300ms，立刻顯示，4 秒後或點到別的地方就關。
+   * 再點一次同一個 host 重新計時。用 pointerup 不用 click：停用的按鈕會把 click 攔下來
+   */
+  @HostListener('pointerup', ['$event'])
+  onPointerUp(event: PointerEvent): void {
+    if (!this.appTooltipShowOnTap || event.pointerType !== 'touch' || !this.text) return;
+    if (this._showTimeoutId !== null) {
+      clearTimeout(this._showTimeoutId);
+      this._showTimeoutId = null;
+    }
+    this._openPortal();
+    if (!this._portalRef) return;
+    this._portalRef.setInput('showOnTouch', true);
+    this._portalRef.changeDetectorRef.detectChanges();
+    if (this._tapHideId !== null) clearTimeout(this._tapHideId);
+    this._tapHideId = setTimeout(() => {
+      this._tapHideId = null;
+      this._hide();
+    }, TOOLTIP_TAP_HIDE_MS);
+    if (!this._tapOutsideListener) {
+      const host = this.el.nativeElement as HTMLElement;
+      this._tapOutsideListener = (e: PointerEvent) => {
+        if (e.target instanceof Node && host.contains(e.target)) return;
+        this._hide();
+      };
+      document.addEventListener('pointerdown', this._tapOutsideListener, true);
+    }
   }
 
   @HostListener('mouseleave')
@@ -164,11 +225,25 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
       clearTimeout(this._showTimeoutId);
       this._showTimeoutId = null;
     }
+    this._clearTap();
     this._overlayRef?.detach();
     // _destroyPortal 透過 onClose callback 觸發
   }
 
+  private _clearTap(): void {
+    if (this._tapHideId !== null) {
+      clearTimeout(this._tapHideId);
+      this._tapHideId = null;
+    }
+    if (this._tapOutsideListener) {
+      document.removeEventListener('pointerdown', this._tapOutsideListener, true);
+      this._tapOutsideListener = null;
+    }
+  }
+
   private _destroyPortal(): void {
+    // 按 Esc、捲動等由定位服務關掉時也走這裡：觸控的計時與監聽一起收
+    this._clearTap();
     if (!this._portalRef) return;
     this.appRef.detachView(this._portalRef.hostView);
     this._portalRef.destroy();

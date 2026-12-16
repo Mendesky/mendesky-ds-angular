@@ -45,6 +45,14 @@
   cursor: pointer;
 }
 
+/* 停用而且有原因（disabledReason）：外觀跟原生停用一樣，游標也是 not-allowed（點了沒反應，不像「停用但可點」用手指）。
+   不用 pointer-events: none：滑過要顯示原因。處理中時由下面 .btn--loading[aria-disabled] 的規則給外觀 */
+.btn--reason[aria-disabled="true"],
+.btn--reason[aria-disabled="true"]:hover,
+.btn--reason[aria-disabled="true"]:active {
+  cursor: not-allowed;
+}
+
 .btn--loading:disabled {
   color: var(--text\/body, #686868) !important;
 }
@@ -213,10 +221,11 @@
 
 /* 強制色彩：原生停用會被換成系統的停用字色 GrayText；處理中改用 aria-disabled 後瀏覽器不認得它是停用，
    字、框線、轉圈都會變成一般按鈕的 ButtonText，看起來像可以按。這裡自己換成 GrayText，跟原生停用一樣（2026-12-11 #102 審查）。 */
+/* 2026-12-16：範圍擴大到所有 aria-disabled 的按鈕：停用而且有原因（disabledReason）、「停用但可點」（clickableWhenDisabled，原本就漏了這條）。 */
 @media (forced-colors: active) {
-  .btn--loading[aria-disabled="true"],
-  .btn--loading[aria-disabled="true"]:hover,
-  .btn--loading[aria-disabled="true"]:active {
+  .btn[aria-disabled="true"],
+  .btn[aria-disabled="true"]:hover,
+  .btn[aria-disabled="true"]:active {
     color: GrayText !important;
     border-color: GrayText !important;
   }

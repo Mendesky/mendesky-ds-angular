@@ -3,6 +3,7 @@ import {
 } from '@angular/core';
 import { IconComponent } from '../icon/icon.component';
 import { MENU_CONTEXT, MenuItemDetails, lastInputModality } from '../action-menu/menu-context';
+import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 
 export type MenuItemTone = 'neutral' | 'danger';
 /** 點了會在旁邊打開的面板是什麼，輸出成 aria-haspopup。目前只有 dialog：面板裡是按鈕、輸入框這類一般內容 */
@@ -22,7 +23,7 @@ let nextId = 0;
 @Component({
   selector: 'app-menu-item',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, TooltipDirective],
   templateUrl: './menu-item.component.html',
   styleUrls: ['./menu-item.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +44,8 @@ export class MenuItemComponent implements OnChanges, OnDestroy {
   readonly descriptionId = `app-menu-item-desc-${++nextId}`;
   /** 藏起來的條列文字的 id，給 aria-describedby 用 */
   readonly detailsId = `app-menu-item-details-${nextId}`;
+  /** 停用原因的 id，給 aria-describedby 用 */
+  readonly reasonId = `app-menu-item-reason-${nextId}`;
 
   /** 這一項要做什麼，或代表哪一個值 */
   @Input({ required: true }) label!: string;
@@ -57,6 +60,12 @@ export class MenuItemComponent implements OnChanges, OnDestroy {
   @Input() tone: MenuItemTone = 'neutral';
   /** 停用：用 aria-disabled，選單裡鍵盤還停得到，點了沒反應 */
   @Input() disabled = false;
+  /**
+   * 停用的原因（選填）。disabled 為 true 而且這裡有字時：滑過、用鍵盤移到這一項時，在右側顯示提示框
+   * （右邊放不下換左側），觸控裝置點一下顯示；報讀軟體從 aria-describedby 念出原因。
+   * 這時不顯示補充說明面板（details）。不想在選項下方放字時用它，取代把原因寫在 description
+   */
+  @Input() disabledReason = '';
   /** null＝一般動作；true／false＝單選項的選中／未選中 */
   @Input() selected: boolean | null = null;
   /** 點了會在旁邊打開面板（選填）：右邊加箭頭、輸出 aria-haspopup；放在選單裡點了不關選單 */
@@ -91,14 +100,23 @@ export class MenuItemComponent implements OnChanges, OnDestroy {
     this.menu?.unregister(this);
   }
 
-  /** details 有沒有作用：放在選單裡、沒設 opensPanel、至少一條 */
-  get hasDetails(): boolean {
-    return this.inMenu && !this.opensPanel && !!this.details && this.details.length > 0;
+  /** 停用而且有原因：滑過、鍵盤移到時顯示原因 */
+  get reasonActive(): boolean {
+    return this.disabled && !!this.disabledReason;
   }
 
-  /** aria-describedby：說明在前、條列在後；都沒有就不輸出 */
+  /** details 有沒有作用：放在選單裡、沒設 opensPanel、至少一條；停用而且有原因時不顯示（兩個浮層會疊在同一側） */
+  get hasDetails(): boolean {
+    return this.inMenu && !this.opensPanel && !this.reasonActive && !!this.details && this.details.length > 0;
+  }
+
+  /** aria-describedby：說明、停用原因、條列，依序；都沒有就不輸出 */
   get describedBy(): string | null {
-    const ids = [this.description ? this.descriptionId : '', this.hasDetails ? this.detailsId : ''].filter(Boolean);
+    const ids = [
+      this.description ? this.descriptionId : '',
+      this.reasonActive ? this.reasonId : '',
+      this.hasDetails ? this.detailsId : '',
+    ].filter(Boolean);
     return ids.length ? ids.join(' ') : null;
   }
 

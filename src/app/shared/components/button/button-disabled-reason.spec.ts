@@ -1,0 +1,276 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, ComponentFixtureAutoDetect, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ButtonComponent } from './button.component';
+import { TOOLTIP_TAP_HIDE_MS } from '../../directives/tooltip/tooltip.directive';
+
+/**
+ * 停用而且有原因（disabledReason，2026-12-16）。
+ * 原生停用的按鈕 Tab 跳過、滑鼠滑過沒有事件，看不到原因；設了原因就改用 aria-disabled，
+ * 滑過、用鍵盤移到時在上方顯示提示框，觸控點一下顯示，報讀軟體從 aria-describedby 念出原因。
+ * 原生停用本來做掉的事（Enter、Space、點擊沒反應也不往外傳）由元件自己做，這裡逐項測（Pattern 46）。
+ * 強制色彩、真的 Tab、真的滑鼠由 scripts/check-disabled-reason.mjs 在範例網站上用 Chromium、WebKit 量。
+ */
+@Component({
+  standalone: true,
+  imports: [ButtonComponent],
+  template: `
+    <div class="outer" (keydown)="outerKeys = outerKeys + 1">
+      <app-button class="ctl" text="匯入" [disabled]="disabled" [disabledReason]="reason" [loading]="loading"
+        [clickableWhenDisabled]="clickableWhenDisabled" [disabledMessage]="'紅色提示'"
+        (btnClick)="clicks = clicks + 1" (disabledClick)="disabledClicks = disabledClicks + 1"
+        (click)="hostClicks = hostClicks + 1"></app-button>
+    </div>
+    <button class="other" type="button">其他</button>
+  `,
+})
+class HostComponent {
+  disabled = true;
+  reason = '請先選擇來源';
+  loading = false;
+  clickableWhenDisabled = false;
+  clicks = 0;
+  disabledClicks = 0;
+  hostClicks = 0;
+  outerKeys = 0;
+}
+
+describe('ButtonComponent — disabledReason（停用原因）', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [{ provide: ComponentFixtureAutoDetect, useValue: true }],
+    }).compileComponents();
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  const btn = () => (fixture.nativeElement as HTMLElement).querySelector('app-button button.btn') as HTMLButtonElement;
+  const portal = () => document.querySelector('app-tooltip-portal') as HTMLElement | null;
+  /** 讓「最後一次操作」變成鍵盤或滑鼠（menu-context 在 document 捕獲階段聽） */
+  const lastInput = (kind: 'keyboard' | 'pointer') => {
+    if (kind === 'keyboard') document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    else document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  };
+  const set = (patch: Partial<HostComponent>) => {
+    Object.assign(host, patch);
+    fixture.detectChanges();
+  };
+
+  it('B1 停用＋原因：不設原生 disabled，改用 aria-disabled，Tab 停得到', () => {
+    expect(btn().disabled).toBeFalse();
+    expect(btn().getAttribute('aria-disabled')).toBe('true');
+    expect(btn().tabIndex).toBe(0);
+    expect(btn().classList.contains('btn--reason')).toBeTrue();
+  });
+
+  it('B2 滑過 300ms 後顯示原因，移開就關', fakeAsync(() => {
+    btn().dispatchEvent(new MouseEvent('mouseenter'));
+    tick(299);
+    expect(portal()).toBeNull();
+    tick(1);
+    expect(portal()?.textContent?.trim()).toBe('請先選擇來源');
+    btn().dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    expect(portal()).toBeNull();
+  }));
+
+  it('B3 最後一次操作是鍵盤時拿到焦點：顯示原因；失焦就關', fakeAsync(() => {
+    lastInput('keyboard');
+    btn().focus();
+    tick(300);
+    expect(portal()?.textContent?.trim()).toBe('請先選擇來源');
+    btn().blur();
+    tick();
+    expect(portal()).toBeNull();
+  }));
+
+  it('B4 最後一次操作是滑鼠時程式把焦點放上來：不顯示（沒滑過不跳）', fakeAsync(() => {
+    lastInput('pointer');
+    btn().focus();
+    tick(300);
+    expect(portal()).toBeNull();
+    expect(document.activeElement).toBe(btn());
+  }));
+
+  it('B6 aria-describedby 指向原因文字，名稱不變', () => {
+    const id = btn().getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    const desc = document.getElementById(id!)!;
+    expect(desc.textContent?.trim()).toBe('請先選擇來源');
+    expect(desc.getAttribute('aria-hidden')).toBe('true');
+    // 原因放在按鈕外面，不算進按鈕名稱
+    expect(btn().contains(desc)).toBeFalse();
+    expect(btn().textContent?.trim()).toBe('匯入');
+  });
+
+  it('B7 點擊：不送 btnClick、不送 disabledClick，寫在 app-button 上的 (click) 也收不到', () => {
+    btn().click();
+    expect(host.clicks).toBe(0);
+    expect(host.disabledClicks).toBe(0);
+    expect(host.hostClicks).toBe(0);
+  });
+
+  it('B8 Enter、Space、按住的連發：不送 btnClick，也不往外層傳；預設動作擋掉', () => {
+    for (const init of [{ key: 'Enter' }, { key: ' ' }, { key: 'Enter', repeat: true }]) {
+      const ev = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      btn().dispatchEvent(ev);
+      expect(ev.defaultPrevented).withContext(init.key).toBeTrue();
+    }
+    expect(host.outerKeys).toBe(0);
+    expect(host.clicks).toBe(0);
+  });
+
+  it('B8b 其他按鍵（Tab、Esc）照常往外傳', () => {
+    btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(host.outerKeys).toBe(2);
+  });
+
+  it('B5 提示框開著按 Esc：提示框關掉，焦點留在按鈕上', fakeAsync(() => {
+    lastInput('keyboard');
+    btn().focus();
+    tick(300);
+    expect(portal()).not.toBeNull();
+    btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    tick();
+    expect(portal()).toBeNull();
+    expect(document.activeElement).toBe(btn());
+  }));
+
+  it('B10 提示框開著時改成啟用：提示框關掉、describedby 拿掉，點了會送 btnClick', fakeAsync(() => {
+    btn().dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portal()).not.toBeNull();
+    set({ disabled: false });
+    tick();
+    expect(portal()).toBeNull();
+    expect(btn().hasAttribute('aria-describedby')).toBeFalse();
+    expect(btn().hasAttribute('aria-disabled')).toBeFalse();
+    btn().click();
+    expect(host.clicks).toBe(1);
+  }));
+
+  it('B11 焦點在按鈕上時由啟用變停用：焦點留在按鈕上，不掉到 body', async () => {
+    set({ disabled: false });
+    btn().focus();
+    set({ disabled: true });
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    expect(document.activeElement).toBe(btn());
+  });
+
+  it('B12 只設原因、沒停用：一般按鈕，沒有提示框也沒有 describedby', fakeAsync(() => {
+    set({ disabled: false });
+    expect(btn().hasAttribute('aria-describedby')).toBeFalse();
+    btn().dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portal()).toBeNull();
+    btn().click();
+    expect(host.clicks).toBe(1);
+  }));
+
+  it('B13 只停用、沒原因：照舊原生停用（Tab 跳過），行為不變', fakeAsync(() => {
+    set({ reason: '' });
+    expect(btn().disabled).toBeTrue();
+    expect(btn().hasAttribute('aria-disabled')).toBeFalse();
+    expect(btn().hasAttribute('aria-describedby')).toBeFalse();
+    expect(btn().classList.contains('btn--reason')).toBeFalse();
+  }));
+
+  it('B14 同時設了 clickableWhenDisabled：以原因為準，點了不跳紅色提示、不送 disabledClick，開發模式警告', () => {
+    const warn = spyOn(console, 'warn');
+    set({ clickableWhenDisabled: true });
+    expect(warn).toHaveBeenCalledWith(jasmine.stringMatching('disabledReason 與 clickableWhenDisabled'));
+    btn().click();
+    fixture.detectChanges();
+    expect(host.disabledClicks).toBe(0);
+    expect(document.querySelector('app-form-error-portal')).toBeNull();
+    expect(btn().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('B14 對照組：沒有原因的「停用但可點」點了照舊跳紅色提示（證明上一條量得到紅色提示）', () => {
+    set({ reason: '', clickableWhenDisabled: true });
+    btn().click();
+    fixture.detectChanges();
+    expect(host.disabledClicks).toBe(1);
+    expect(document.querySelector('app-form-error-portal')).not.toBeNull();
+    document.querySelectorAll('app-form-error-portal').forEach((n) => n.remove());
+  });
+
+  it('B14c 「停用但可點」點過跳出紅色提示後，使用端補上原因：紅色提示收掉，改成滑過顯示原因', () => {
+    set({ reason: '', clickableWhenDisabled: true });
+    btn().click();
+    fixture.detectChanges();
+    expect(document.querySelector('app-form-error-portal')).not.toBeNull();
+    spyOn(console, 'warn');
+    set({ reason: '請先選擇來源' });
+    expect(document.querySelector('app-form-error-portal')).toBeNull();
+    document.querySelectorAll('app-form-error-portal').forEach((n) => n.remove());
+  });
+
+  it('B15 停用＋原因＋處理中：不顯示原因，焦點照樣停得到', fakeAsync(() => {
+    set({ loading: true });
+    expect(btn().disabled).toBeFalse();
+    expect(btn().hasAttribute('aria-describedby')).toBeFalse();
+    btn().dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portal()).toBeNull();
+  }));
+
+  describe('B16 觸控（2026-12-16 使用者選 A：點一下顯示）', () => {
+    const tap = (el: Element) => {
+      el.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+      el.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+    };
+
+    it('點一下立刻顯示（不等 300ms），標成觸控也要顯示；4 秒後自動關', fakeAsync(() => {
+      tap(btn());
+      expect(portal()).not.toBeNull();
+      expect(portal()!.classList.contains('tooltip-portal--touch')).toBeTrue();
+      tick(TOOLTIP_TAP_HIDE_MS - 1);
+      expect(portal()).not.toBeNull();
+      tick(1);
+      expect(portal()).toBeNull();
+    }));
+
+    it('點到別的地方就關', fakeAsync(() => {
+      tap(btn());
+      expect(portal()).not.toBeNull();
+      tap((fixture.nativeElement as HTMLElement).querySelector('.other')!);
+      tick();
+      expect(portal()).toBeNull();
+      tick(TOOLTIP_TAP_HIDE_MS);
+    }));
+
+    it('再點一次同一顆：重新計時', fakeAsync(() => {
+      tap(btn());
+      tick(3000);
+      tap(btn());
+      tick(3000);
+      expect(portal()).not.toBeNull();
+      tick(1000);
+      expect(portal()).toBeNull();
+    }));
+
+    it('滑鼠的 pointerup 不算點一下（照舊等 300ms 滑過）', fakeAsync(() => {
+      btn().dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', bubbles: true }));
+      expect(portal()).toBeNull();
+    }));
+
+    it('沒停用時點一下不顯示', fakeAsync(() => {
+      set({ disabled: false });
+      tap(btn());
+      expect(portal()).toBeNull();
+    }));
+  });
+});

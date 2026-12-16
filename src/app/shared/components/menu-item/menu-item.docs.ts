@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const menuItemDoc: ComponentApi = {
   id: 'menu-item',
   selector: 'app-menu-item',
-  summary: "label（必填）· description · icon · tone: neutral|danger · [disabled] · [selected]: boolean|null（null＝一般動作）· opensPanel: 'dialog'|null · [panelOpen] · [keepMenuOpen]（點了不關選單） · [details]: string[]（補充說明面板） · (itemClick) · 文字後面可投影 app-label",
+  summary: "label（必填）· description · icon · tone: neutral|danger · [disabled] · disabledReason · [selected]: boolean|null（null＝一般動作）· opensPanel: 'dialog'|null · [panelOpen] · [keepMenuOpen]（點了不關選單） · [details]: string[]（補充說明面板） · (itemClick) · 文字後面可投影 app-label",
   props: [
     {
       name: 'label',
@@ -32,7 +32,13 @@ export const menuItemDoc: ComponentApi = {
       name: 'disabled',
       type: 'boolean',
       default: 'false',
-      desc: '停用。內層按鈕用 aria-disabled="true"，不用原生 disabled，所以在選單裡方向鍵還停得到；點了、按 Enter 都不會發 itemClick，選單也不會關。整項換成灰 50（--color/grey/50），標題不加粗；原因寫在 description。',
+      desc: '停用。內層按鈕用 aria-disabled="true"，不用原生 disabled，所以在選單裡方向鍵還停得到；點了、按 Enter 都不會發 itemClick，選單也不會關。整項換成灰 50（--color/grey/50），標題不加粗；原因寫在 description，或不想在選項下方放字時寫在 disabledReason（滑過才顯示）。',
+    },
+    {
+      name: 'disabledReason',
+      type: 'string',
+      default: "''",
+      desc: '停用的原因，用提示框顯示，選項下方不放字。disabled 為 true 而且這裡有字時：滑鼠滑過、用方向鍵移到這一項時，選項右側 8px 出現提示框（右邊放不下換到左側；白底 #686868 字，5.57:1，長原因最寬 520px 換行）；觸控裝置點一下出現（選單不關），點別處或 4 秒後關。用滑鼠點開選單、焦點被放到這一項時不出現，要滑過。報讀軟體念名稱、「停用」，接著從 aria-describedby 念原因（有 description 時說明在前）。這時不顯示補充說明面板（details），兩個浮層會疊在同一側。選單關掉時提示框一起移除。外觀跟一般停用一樣。沒停用時設了也沒作用。選單外（例如篩選面板的排序區）也一樣有作用。',
     },
     {
       name: 'selected',
@@ -98,6 +104,14 @@ export const menuItemDoc: ComponentApi = {
   <app-menu-item label="封存項目" icon="Archive" [disabled]="!!archiveBlockedReason()"
     [description]="archiveBlockedReason()" (itemClick)="archive()"></app-menu-item>
   <app-menu-item label="刪除項目" icon="Trash-Del" tone="danger" (itemClick)="remove()"></app-menu-item>
+</app-action-menu>`,
+    },
+    {
+      label: '停用的原因用提示框顯示、選項下方不放字（disabledReason）：滑過或用方向鍵移到時右側出現',
+      code: `<app-action-menu ariaLabel="匯入" (closeMenu)="importOpen.set(false)">
+  <app-menu-item label="從檔案匯入" (itemClick)="importFile()"></app-menu-item>
+  <app-menu-item label="從來源匯入" [disabled]="!!sourceBlockedReason()"
+    [disabledReason]="sourceBlockedReason()" (itemClick)="importSource()"></app-menu-item>
 </app-action-menu>`,
     },
     {

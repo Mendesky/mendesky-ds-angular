@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const tooltipDirectiveDoc: ComponentApi = {
   id: 'tooltip-directive',
   selector: '[appTooltip]',
-  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap',
+  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap',
   props: [
     {
       name: 'appTooltip',
@@ -33,6 +33,18 @@ export const tooltipDirectiveDoc: ComponentApi = {
       type: 'boolean',
       default: 'false',
       desc: '長文字換行：tooltip 文字最寬 520px，沒有空白的長字串也會斷行。給檔名、使用者自填標題這類可能很長的文字（2026-10-13）',
+    },
+    {
+      name: 'appTooltipFocusTrigger',
+      type: "'any' | 'keyboard'",
+      default: "'any'",
+      desc: '拿到焦點時什麼情況才顯示。any：一律顯示（原本的行為）。keyboard：最後一次操作是鍵盤（Tab、方向鍵）才顯示；滑鼠點開選單後程式把焦點放到第一項、滑鼠點了之後程式移焦點都不顯示，要滑過才出現。不看 :focus-visible（Safari 在滑鼠操作後程式移過去的焦點也算）。滑過照常顯示（2026-12-16）',
+    },
+    {
+      name: 'appTooltipShowOnTap',
+      type: 'boolean',
+      default: 'false',
+      desc: '觸控裝置點一下就顯示。提示框在觸控裝置平常藏起來（沒有滑過）；開了這個，手指點一下 host 立刻顯示（不等 300ms），點到別的地方或 4 秒後關閉，再點一次重新計時。滑鼠點擊不算。給停用原因這類「不看就不知道為什麼」的提示用，一般補充說明不要開（2026-12-16）',
     },
   ],
   usage: [

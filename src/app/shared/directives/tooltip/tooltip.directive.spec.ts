@@ -201,3 +201,75 @@ describe('TooltipDirective — 打開時換字', () => {
     expect(document.querySelector('app-tooltip-portal')).toBeNull();
   }));
 });
+
+@Component({
+  standalone: true,
+  imports: [TooltipDirective],
+  template: `<button class="host" type="button" [appTooltip]="'說明'" [appTooltipFocusTrigger]="trigger">按鈕</button>`,
+})
+class FocusHostComponent {
+  trigger: 'any' | 'keyboard' = 'any';
+}
+
+describe('TooltipDirective — appTooltipFocusTrigger', () => {
+  let fixture: ComponentFixture<FocusHostComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [FocusHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(FocusHostComponent);
+    document.body.appendChild(fixture.nativeElement);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  const host = () => fixture.nativeElement.querySelector('.host') as HTMLButtonElement;
+  const shown = () => document.querySelector('app-tooltip-portal') !== null;
+  const pointer = () => document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  const keyboard = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+
+  it('預設 any：最後一次操作是滑鼠，拿到焦點照樣顯示（原本的行為不變）', fakeAsync(() => {
+    fixture.detectChanges();
+    pointer();
+    host().focus();
+    tick(300);
+    expect(shown()).toBeTrue();
+    host().blur();
+    tick();
+  }));
+
+  it('keyboard：最後一次操作是滑鼠，拿到焦點不顯示', fakeAsync(() => {
+    fixture.componentInstance.trigger = 'keyboard';
+    fixture.detectChanges();
+    pointer();
+    host().focus();
+    tick(300);
+    expect(shown()).toBeFalse();
+    host().blur();
+  }));
+
+  it('keyboard：最後一次操作是鍵盤，拿到焦點顯示', fakeAsync(() => {
+    fixture.componentInstance.trigger = 'keyboard';
+    fixture.detectChanges();
+    keyboard();
+    host().focus();
+    tick(300);
+    expect(shown()).toBeTrue();
+    host().blur();
+    tick();
+  }));
+
+  it('keyboard：滑過照常顯示', fakeAsync(() => {
+    fixture.componentInstance.trigger = 'keyboard';
+    fixture.detectChanges();
+    pointer();
+    host().dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(shown()).toBeTrue();
+    host().dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+  }));
+});
