@@ -156,6 +156,8 @@ describe('MenuItemComponent — disabledReason（停用原因）', () => {
   it('M5c 有原因、沒停用：一般選項，點了會送 itemClick', async () => {
     await create((h) => (h.disabledA = false));
     expect(item('a').hasAttribute('aria-describedby')).toBeFalse();
+    // 報讀用的原因文字也不放
+    expect(item('a').closest('app-menu-item')!.querySelector('.mi__sr')).toBeNull();
     item('a').dispatchEvent(new MouseEvent('mouseenter'));
     await wait(SHOW_MS);
     expect(portal()).toBeNull();

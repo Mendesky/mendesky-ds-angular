@@ -273,3 +273,28 @@ describe('TooltipDirective — appTooltipFocusTrigger', () => {
     tick();
   }));
 });
+
+describe('TooltipDirective — 觸控點一下（appTooltipShowOnTap）', () => {
+  let fixture: ComponentFixture<FocusHostComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [FocusHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(FocusHostComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  it('預設不開：一般提示框在觸控點一下不顯示（觸控裝置照舊藏起來）', fakeAsync(() => {
+    const host = fixture.nativeElement.querySelector('.host') as HTMLButtonElement;
+    host.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+    expect(document.querySelector('app-tooltip-portal')).toBeNull();
+    tick(300);
+  }));
+});

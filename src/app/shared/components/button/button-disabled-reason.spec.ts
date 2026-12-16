@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ButtonComponent } from './button.component';
 import { TOOLTIP_TAP_HIDE_MS } from '../../directives/tooltip/tooltip.directive';
+import { lastInputModality } from '../action-menu/menu-context';
 
 /**
  * 停用而且有原因（disabledReason，2026-12-16）。
@@ -198,6 +199,15 @@ describe('ButtonComponent — disabledReason（停用原因）', () => {
     expect(btn().getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('B14b 開發模式警告只出一次：之後改原因、改停用都不再警告', () => {
+    const warn = spyOn(console, 'warn');
+    set({ clickableWhenDisabled: true });
+    set({ reason: '請先選擇日期' });
+    set({ disabled: false });
+    set({ disabled: true });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it('B14 對照組：沒有原因的「停用但可點」點了照舊跳紅色提示（證明上一條量得到紅色提示）', () => {
     set({ reason: '', clickableWhenDisabled: true });
     btn().click();
@@ -222,6 +232,8 @@ describe('ButtonComponent — disabledReason（停用原因）', () => {
     set({ loading: true });
     expect(btn().disabled).toBeFalse();
     expect(btn().hasAttribute('aria-describedby')).toBeFalse();
+    // 報讀用的原因文字也不放（沒有 describedby 指它，留著只是多一個空元素）
+    expect((fixture.nativeElement as HTMLElement).querySelector('[id^="app-button-reason-"]')).toBeNull();
     btn().dispatchEvent(new MouseEvent('mouseenter'));
     tick(300);
     expect(portal()).toBeNull();
@@ -252,14 +264,61 @@ describe('ButtonComponent — disabledReason（停用原因）', () => {
       tick(TOOLTIP_TAP_HIDE_MS);
     }));
 
-    it('再點一次同一顆：重新計時', fakeAsync(() => {
+    it('再點一次同一顆：重新計時，提示框不會先關再開', fakeAsync(() => {
       tap(btn());
+      const first = portal();
       tick(3000);
       tap(btn());
+      expect(portal()).toBe(first);
+      expect(document.querySelectorAll('app-tooltip-portal').length).toBe(1);
       tick(3000);
       expect(portal()).not.toBeNull();
       tick(1000);
       expect(portal()).toBeNull();
+    }));
+
+    it('「點到別的地方」的監聽：點幾次都只加一個，關掉後拿掉', fakeAsync(() => {
+      // 「最後一次操作」的整頁監聽第一次用到才裝、永久留著，先裝好免得算進來；
+      // 定位服務的整頁監聽用物件參數（{ capture: true }），這裡只算提示框自己用 true 加的
+      lastInputModality();
+      const added: EventListenerOrEventListenerObject[] = [];
+      const removed: EventListenerOrEventListenerObject[] = [];
+      const add = document.addEventListener.bind(document);
+      const remove = document.removeEventListener.bind(document);
+      spyOn(document, 'addEventListener').and.callFake(((type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) => {
+        if (type === 'pointerdown' && opts === true) added.push(fn);
+        add(type, fn, opts);
+      }) as typeof document.addEventListener);
+      spyOn(document, 'removeEventListener').and.callFake(((type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | EventListenerOptions) => {
+        if (type === 'pointerdown' && opts === true) removed.push(fn);
+        remove(type, fn, opts);
+      }) as typeof document.removeEventListener);
+      tap(btn());
+      const afterFirst = added.length;
+      expect(afterFirst).toBe(1);
+      tap(btn());
+      tap(btn());
+      expect(added.length).toBe(afterFirst);
+      tap((fixture.nativeElement as HTMLElement).querySelector('.other')!);
+      tick();
+      expect(portal()).toBeNull();
+      expect(added.filter((fn) => !removed.includes(fn))).toEqual([]);
+      tick(TOOLTIP_TAP_HIDE_MS);
+    }));
+
+    it('點開後按 Esc 關掉，再滑過打開：原本 4 秒的計時不會把滑過的提示框關掉', fakeAsync(() => {
+      tap(btn());
+      tick(1000);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(portal()).toBeNull();
+      btn().dispatchEvent(new MouseEvent('mouseenter'));
+      tick(300);
+      expect(portal()).not.toBeNull();
+      tick(TOOLTIP_TAP_HIDE_MS);
+      expect(portal()).not.toBeNull();
+      btn().dispatchEvent(new MouseEvent('mouseleave'));
+      tick();
     }));
 
     it('滑鼠的 pointerup 不算點一下（照舊等 300ms 滑過）', fakeAsync(() => {
