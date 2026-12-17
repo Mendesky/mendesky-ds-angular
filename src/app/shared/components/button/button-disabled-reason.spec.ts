@@ -319,6 +319,46 @@ describe('ButtonComponent — disabledReason（停用原因）', () => {
     expect(host.clicks).toBe(0);
   });
 
+  describe('B22 手指點過按鈕、之後才變成停用＋原因（2026-12-17 第 2 輪審查 B）', () => {
+    /** 手指點過：:hover 會黏在最後點的地方（觸控沒有「移開」），焦點可能也在按鈕上 */
+    const tapped = () => {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+      const real = btn().matches.bind(btn());
+      spyOn(btn(), 'matches').and.callFake((sel: string) => sel === ':hover' || real(sel));
+    };
+
+    it('啟用時點過、按下後變成停用＋原因：照點一下立刻顯示，點別處就關', fakeAsync(() => {
+      set({ disabled: false });
+      tapped();
+      set({ disabled: true });
+      expect(portal()?.textContent?.trim()).toBe('請先選擇來源');
+      (fixture.nativeElement as HTMLElement).querySelector('.other')!
+        .dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+      tick();
+      expect(portal()).toBeNull();
+    }));
+
+    it('啟用時點過、變成停用＋原因：4 秒後自動關', fakeAsync(() => {
+      set({ disabled: false });
+      tapped();
+      set({ disabled: true });
+      expect(portal()).not.toBeNull();
+      tick(3999);
+      expect(portal()).not.toBeNull();
+      tick(1);
+      expect(portal()).toBeNull();
+    }));
+
+    it('停用＋原因＋處理中時點過、處理結束：一樣照點一下，4 秒後關、點別處關', fakeAsync(() => {
+      set({ loading: true });
+      tapped();
+      set({ loading: false });
+      expect(portal()?.textContent?.trim()).toBe('請先選擇來源');
+      tick(4000);
+      expect(portal()).toBeNull();
+    }));
+  });
+
   describe('B16 觸控（2026-12-16 使用者選 A：點一下顯示）', () => {
     const tap = (el: Element) => {
       el.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));

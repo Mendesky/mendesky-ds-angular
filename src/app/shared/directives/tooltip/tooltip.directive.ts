@@ -7,7 +7,7 @@ import {
 import { TooltipPortalComponent, TooltipPortalDirection, TooltipPortalStyle } from './tooltip-portal.component';
 import { Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 // 「最後一次操作是鍵盤還是滑鼠」整頁只追蹤一份，選單的鍵盤焦點底色也看它
-import { lastInputModality } from '../../components/action-menu/menu-context';
+import { lastInputModality, lastPointerType } from '../../components/action-menu/menu-context';
 
 /** 拿到焦點時什麼情況才顯示：any＝一律顯示；keyboard＝最後一次操作是鍵盤才顯示 */
 export type TooltipFocusTrigger = 'any' | 'keyboard';
@@ -88,6 +88,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   @Input() appTooltipFallbackPlacements: readonly Placement[] | null = null;
 
+  /**
+   * 字從空的變成有字時，滑鼠或焦點已經在 host 上就接著顯示（opt-in）。給停用原因用：按鈕按下後變成停用並帶原因、
+   * 處理中結束時，不用先移開再回來。照最後一次操作決定怎麼開：鍵盤焦點照焦點的規則、滑鼠照滑過、手指或筆點過照點一下
+   * （手指點過之後 :hover 會黏在最後點的地方）。沒開時跟原本一樣，字出現了也要等下一次滑過或拿到焦點
+   */
+  @Input() appTooltipShowWhenTextAppears = false;
+
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly appRef = inject(ApplicationRef);
   private readonly envInjector = inject(EnvironmentInjector);
@@ -143,13 +150,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
 
   /**
    * 打開中換字（例：列印鈕按下去後換成「產生 PDF 中…」）：畫面上的 tooltip 跟著換；換成空字串就關掉。
-   * 沒開著、字從空的變成有字（例：按鈕按下後變成停用並帶原因、處理中結束）：滑鼠還停在 host 上、或焦點還在 host 上，
-   * 照滑過、拿到焦點的規則排一次顯示，不用先移開再回來。第一次給值不算（畫面剛畫出來，游標剛好在上面不跳）
+   * 沒開著、字從空的變成有字：開了 appTooltipShowWhenTextAppears 才看滑鼠、焦點在不在 host 上（見那個輸入）。
+   * 第一次給值不算（畫面剛畫出來，游標剛好在上面不跳）
    */
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['text']) return;
     if (!this._portalRef) {
-      if (this.text && !changes['text'].firstChange) this._showIfAlreadyThere();
+      if (this.text && !changes['text'].firstChange && this.appTooltipShowWhenTextAppears) this._showIfAlreadyThere();
       return;
     }
     if (!this.text) {
@@ -191,14 +198,27 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     this._scheduleShow();
   }
 
-  /** 字剛出現時，滑鼠或焦點已經在 host 上：照滑過、拿到焦點的規則排一次顯示 */
+  /**
+   * 字剛出現時，滑鼠或焦點已經在 host 上：照最後一次操作排一次顯示。
+   * - 手指或筆點過（最後一次操作不是鍵盤）：照點一下，立刻顯示、4 秒或點別處關。沒開點一下顯示就不顯示
+   * - 焦點在 host 上而且符合 appTooltipFocusTrigger：照拿到焦點，滑鼠移開不關、失焦才關
+   * - 只有滑鼠在上面：照滑過，滑鼠移開就關
+   */
   private _showIfAlreadyThere(): void {
     const host = this.el.nativeElement as HTMLElement;
-    if (host.matches(':hover')) {
-      this._scheduleShow();
+    const focused = document.activeElement === host;
+    const hovered = host.matches(':hover');
+    if (!focused && !hovered) return;
+    const pointer = lastPointerType();
+    if (lastInputModality() !== 'keyboard' && (pointer === 'touch' || pointer === 'pen')) {
+      if (this.appTooltipShowOnTap) this._openByTap();
       return;
     }
-    if (document.activeElement === host) this.onFocus();
+    if (focused && (this.appTooltipFocusTrigger === 'any' || lastInputModality() === 'keyboard')) {
+      this.onFocus();
+      return;
+    }
+    if (hovered) this._scheduleShow();
   }
 
   /**
@@ -207,7 +227,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * 觸控筆（Apple Pencil）跟手指一樣算點一下
    */
   onPointerUp(event: PointerEvent): void {
-    if (!this.appTooltipShowOnTap || (event.pointerType !== 'touch' && event.pointerType !== 'pen') || !this.text) return;
+    if (!this.appTooltipShowOnTap || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+    this._openByTap();
+  }
+
+  /** 照點一下打開：立刻顯示，4 秒後或點到別的地方就關；再點一次重新計時 */
+  private _openByTap(): void {
+    if (!this.text) return;
     if (this.appTooltipOnlyWhenTruncated && !this._isTruncated()) return;
     if (this._showTimeoutId !== null) {
       clearTimeout(this._showTimeoutId);
@@ -282,6 +308,25 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
       this._showTimeoutId = null;
       this._openPortal();
     }, 300);
+    // 排著要開的這 300ms 內焦點移到別處（滑到選項上、馬上按方向鍵移走）：取消，不然移走之後原因才跳出來
+    if (this.appTooltipExclusive) this._listenFocusAway();
+  }
+
+  /** appTooltipExclusive：焦點移到 host 以外的元素就關（也取消排著的顯示）。已經在聽就不再加 */
+  private _listenFocusAway(): void {
+    if (this._focusAwayListener) return;
+    const host = this.el.nativeElement as HTMLElement;
+    this._focusAwayListener = (e: FocusEvent) => {
+      if (e.target instanceof Node && host.contains(e.target)) return;
+      this.zone.run(() => this._hide());
+    };
+    this.zone.runOutsideAngular(() => document.addEventListener('focusin', this._focusAwayListener!, true));
+  }
+
+  private _unlistenFocusAway(): void {
+    if (!this._focusAwayListener) return;
+    document.removeEventListener('focusin', this._focusAwayListener, true);
+    this._focusAwayListener = null;
   }
 
   private _openPortal(): void {
@@ -317,12 +362,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     if (this.appTooltipExclusive) {
       if (openExclusive && openExclusive !== this) openExclusive._hide();
       openExclusive = this;
-      const host = this.el.nativeElement as HTMLElement;
-      this._focusAwayListener = (e: FocusEvent) => {
-        if (e.target instanceof Node && host.contains(e.target)) return;
-        this.zone.run(() => this._hide());
-      };
-      this.zone.runOutsideAngular(() => document.addEventListener('focusin', this._focusAwayListener!, true));
+      this._listenFocusAway();
     }
   }
 
@@ -332,6 +372,8 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
       this._showTimeoutId = null;
     }
     this._clearTap();
+    // 只是排著、還沒開：沒有 onClose 會來，焦點的監聽在這裡收
+    if (!this._portalRef) this._unlistenFocusAway();
     this._overlayRef?.detach();
     // _destroyPortal 透過 onClose callback 觸發
   }
@@ -351,10 +393,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     // 按 Esc、捲動等由定位服務關掉時也走這裡：觸控的計時與監聽一起收
     this._clearTap();
     if (openExclusive === this) openExclusive = null;
-    if (this._focusAwayListener) {
-      document.removeEventListener('focusin', this._focusAwayListener, true);
-      this._focusAwayListener = null;
-    }
+    this._unlistenFocusAway();
     if (!this._portalRef) return;
     this.appRef.detachView(this._portalRef.hostView);
     this._portalRef.destroy();

@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const tooltipDirectiveDoc: ComponentApi = {
   id: 'tooltip-directive',
   selector: '[appTooltip]',
-  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements]',
+  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears',
   props: [
     {
       name: 'appTooltip',
@@ -63,6 +63,12 @@ export const tooltipDirectiveDoc: ComponentApi = {
       type: 'readonly Placement[] | null',
       default: 'null',
       desc: "左右（或上下）兩側都放不下時依序改試的方向，例：['bottom', 'top']＝右側 → 左側 → 下方 → 上方，用第一個放得下的，箭頭跟著換。沒給（null）跟原本一樣：留在原本那側、夾回視窗內，可能蓋住 host（2026-12-16，選單的停用原因用）",
+    },
+    {
+      name: 'appTooltipShowWhenTextAppears',
+      type: 'boolean',
+      default: 'false',
+      desc: '字從空的變成有字時，滑鼠或焦點已經在 host 上就接著顯示，不用先移開再回來（例：按鈕按下後變成停用並帶原因、處理中結束）。照最後一次操作決定怎麼開：用鍵盤移到的照拿到焦點（滑鼠經過再移開不關，失焦才關），滑鼠停在上面的照滑過，手指或觸控筆點過的照點一下（要開 appTooltipShowOnTap；點別處或 4 秒後關）。沒開時跟原本一樣：字出現了也要等下一次滑過或拿到焦點才顯示。給停用原因用，一般提示不要開（2026-12-17）',
     },
   ],
   usage: [

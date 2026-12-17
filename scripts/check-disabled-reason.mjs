@@ -397,6 +397,65 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
         });
         await p.context().close();
       }
+      // ── 2026-12-17 第 2 輪審查：字剛出現時已在上面、排著的顯示、一般提示框 ──
+      {
+        const p = await open(browser, 'button--disabled-reason', T);
+        await cell(`${bname}・按鈕・滑鼠與鍵盤焦點都在上面時才變成停用＋原因：滑鼠移開不關，焦點還在`, async () => {
+          await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+          await frames(p);
+          if ((await p.locator(T).getAttribute('aria-disabled')) === 'true') return '改不成啟用（量不到）';
+          await p.hover(T);
+          await p.focus('[data-dr-before]');
+          await p.keyboard.press(TAB);
+          if (!(await activeIs(p, T))) return '焦點沒有到按鈕上（量不到）';
+          await p.waitForTimeout(SHOW_WAIT);
+          if (await tooltip(p)) return '啟用時就有提示框（量不到）';
+          await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+          await p.waitForTimeout(SHOW_WAIT);
+          if (!(await tooltip(p))?.shown) return '變成停用後沒有顯示原因（量不到）';
+          await p.mouse.move(1000, 650);
+          await p.waitForTimeout(300);
+          if (!(await activeIs(p, T))) return '焦點不在按鈕上了（量不到）';
+          return (await tooltip(p))?.shown ? '' : '滑鼠移開就關了，焦點還在按鈕上';
+        });
+        await p.context().close();
+      }
+      {
+        const p = await open(browser, 'menu-item--disabled-reason', TRIG);
+        await cell(`${bname}・選單・滑到停用選項、300ms 內用方向鍵移走：之後不跳出它的原因`, async () => {
+          await p.click(TRIG);
+          await p.waitForSelector(ITEM('first'));
+          await frames(p);
+          if (!(await activeIs(p, ITEM('first')))) return '打開後焦點不在第一項（量不到）';
+          // 滑到的是沒有焦點的「從來源二匯入」（停用）：焦點留在第一項，滑鼠那一項從來沒拿到焦點，不會因為失焦而取消
+          await p.hover(ITEM('second'));
+          if (!(await activeIs(p, ITEM('first')))) return '滑過把焦點帶走了（量不到）';
+          await p.keyboard.press('ArrowDown');
+          if (!(await activeIs(p, ITEM('ok')))) return '方向鍵沒有移到「從檔案匯入」（量不到）';
+          await p.waitForTimeout(SHOW_WAIT);
+          const n = await tooltipCount(p);
+          return n === 0 ? '' : `移走之後跳出 ${n} 個提示框（${(await tooltip(p))?.text}）`;
+        });
+        await p.context().close();
+      }
+      {
+        const p = await open(browser, 'button-group--view-with-menu', '.btn-group__item.is-menu-trigger');
+        await cell(`${bname}・一般提示框（按鈕組）・用滑鼠選完選單項：焦點回到觸發鈕，提示框不自己跳出來`, async () => {
+          const trig = p.locator('.btn-group__item.is-menu-trigger').first();
+          await trig.click();
+          await p.waitForSelector('[role^=menuitem]');
+          await p.locator('[role^=menuitem]').last().click();
+          await p.mouse.move(1000, 650);
+          await p.waitForTimeout(SHOW_WAIT);
+          if (await p.$('[role^=menuitem]')) return '選單沒關（量不到）';
+          const label = await trig.getAttribute('aria-label');
+          const focused = await p.evaluate(() => document.activeElement?.classList.contains('is-menu-trigger'));
+          if (!focused) return `焦點沒有回到觸發鈕（量不到，${label}）`;
+          const n = await tooltipCount(p);
+          return n === 0 ? '' : `滑鼠不在上面，提示框自己跳出來（${(await tooltip(p))?.text}）`;
+        });
+        await p.context().close();
+      }
       // ── 選單貼右邊：換到左側 ──
       {
         const p = await open(browser, 'menu-item--disabled-reason-at-right-edge', TRIG);
@@ -518,6 +577,30 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
         await p.waitForTimeout(200);
         return t?.shown ? '' : '點了之後提示框不見了';
       });
+      // 2026-12-17 第 2 輪審查 B：手指點過啟用的按鈕、之後才變成停用＋原因（:hover 黏在最後點的地方）
+      const tapThenDisable = async () => {
+        await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+        await p.waitForTimeout(100);
+        if ((await p.locator(T).getAttribute('aria-disabled')) === 'true') return '改不成啟用（量不到）';
+        await p.tap(T);
+        await p.waitForTimeout(100);
+        await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+        await p.waitForTimeout(100);
+        return (await tooltip(p))?.shown ? '' : '變成停用後沒有顯示原因';
+      };
+      await cell('iPad・點過啟用的按鈕、才變成停用＋原因：照點一下顯示，4 秒後關', async () => {
+        const problem = await tapThenDisable();
+        if (problem) return problem;
+        await p.waitForTimeout(TAP_HIDE_MS + 300);
+        return (await tooltip(p)) ? '4 秒後還在' : '';
+      });
+      await cell('iPad・點過啟用的按鈕、才變成停用＋原因：點空白處就關', async () => {
+        const problem = await tapThenDisable();
+        if (problem) return problem;
+        await p.touchscreen.tap(400, 1000);
+        await p.waitForTimeout(200);
+        return (await tooltip(p)) ? '點空白處後還在' : '';
+      });
       await cell('iPad・一般提示照舊藏起來（只有點一下打開的停用原因例外）', async () => {
         // 點一下打開後拿掉觸控標記，等於一般的滑過提示：觸控裝置上要藏起來
         await p.tap(T, { force: true });
@@ -553,9 +636,9 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
 }
 
 /** iPad 的格數 */
-export const IPAD_CELLS = 7;
+export const IPAD_CELLS = 9;
 /** 格數：兩個瀏覽器各量的格數＋Chromium 的強制色彩 2 格＋iPad 的格數 */
-export const PER_BROWSER = 6 + 5 + APPEARANCES.length + SIZES.length + 6 + 5 + 5 + 1 + NARROW_WIDTHS.length * NARROW_ITEMS.length + 6;
+export const PER_BROWSER = 6 + 5 + APPEARANCES.length + SIZES.length + 6 + 5 + 5 + 1 + NARROW_WIDTHS.length * NARROW_ITEMS.length + 6 + 3;
 export const EXPECTED_CELLS = PER_BROWSER * 2 + 2 + IPAD_CELLS;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

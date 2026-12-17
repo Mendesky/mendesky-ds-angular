@@ -134,9 +134,20 @@ let lastPointerAt: { x: number; y: number } | null = null;
 /** 最近一個「滑鼠真的動了」的 pointermove 事件 */
 let lastRealPointerMove: Event | null = null;
 
+/** 最後一次按下或移動的指標種類（mouse、touch、pen）；還沒有任何指標操作時是 null */
+let lastPointer: string | null = null;
+
 /** 最後一次操作是鍵盤還是滑鼠 */
 export function lastInputModality(): 'keyboard' | 'pointer' | null {
   return lastInput;
+}
+
+/**
+ * 最後一次按下、或真的移動的指標是什麼：mouse、touch（手指）、pen（觸控筆）。
+ * 手指點過之後 :hover 會黏在最後點的地方，要靠這個分出「滑鼠停在上面」與「手指點過」
+ */
+export function lastPointerType(): string | null {
+  return lastPointer;
 }
 
 /**
@@ -161,6 +172,7 @@ if (typeof document !== 'undefined') {
     document.addEventListener('keydown', () => { lastInput = 'keyboard'; }, true);
     document.addEventListener('pointerdown', (e) => {
       lastInput = 'pointer';
+      lastPointer = e.pointerType;
       lastPointerAt = { x: e.clientX, y: e.clientY };
     }, true);
     document.addEventListener('pointermove', (e) => {
@@ -170,6 +182,7 @@ if (typeof document !== 'undefined') {
       lastPointerAt = { x: e.clientX, y: e.clientY };
       if (!prev) return;
       lastInput = 'pointer';
+      lastPointer = e.pointerType;
       lastRealPointerMove = e;
     }, { capture: true, passive: true });
   };

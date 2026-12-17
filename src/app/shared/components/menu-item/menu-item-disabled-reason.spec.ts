@@ -311,4 +311,23 @@ describe('MenuItemComponent — disabledReason（停用原因）', () => {
       expect(d.appTooltipFallbackPlacements).toEqual(['bottom', 'top']);
     }
   });
+
+  // ── 2026-12-17 第 2 輪審查 ──
+  it('M20 滑到停用的 C、300ms 內用方向鍵移到 B：排著的原因取消，之後也不跳出來', async () => {
+    await create((h) => (h.disabledA = false));
+    item('a').focus();
+    item('c').dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(50);
+    key(item('a'), 'ArrowDown'); // 到 B
+    expect(document.activeElement).toBe(item('b'));
+    await wait(SHOW_MS);
+    expect(portals()).toEqual([]);
+  });
+
+  it('M21 選項開了「字剛出現就接著顯示」（停用原因用）：變成停用時滑鼠或焦點在上面就顯示', async () => {
+    await create();
+    const dirs = fixture.debugElement.queryAll(By.directive(TooltipDirective)).map((d) => d.injector.get(TooltipDirective));
+    expect(dirs.length).toBeGreaterThan(0);
+    for (const d of dirs) expect(d.appTooltipShowWhenTextAppears).toBeTrue();
+  });
 });
