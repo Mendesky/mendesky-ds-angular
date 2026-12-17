@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const buttonDoc: ComponentApi = {
   id: 'button',
   selector: 'app-button',
-  summary: 'variant: filled|tonal|outlined|ghost|elevated · color: primary|success|danger|neutral · size: XXS|XS|S|M|L · leftIcon/rightIcon · [disabled] [fullWidth] [loading] loadingText loadingLabel · [clickableWhenDisabled] [disabledMessage] · ariaLabel [ariaPressed] [ariaCurrent] · ariaHaspopup [ariaExpanded] · (btnClick) (disabledClick)',
+  summary: 'variant: filled|tonal|outlined|ghost|elevated · color: primary|success|danger|neutral · size: XXS|XS|S|M|L · leftIcon/rightIcon · [disabled] [fullWidth] [loading] loadingText loadingLabel · [clickableWhenDisabled] [disabledMessage] · disabledReason · ariaLabel [ariaPressed] [ariaCurrent] · ariaHaspopup [ariaExpanded] · (btnClick) (disabledClick)',
   props: [
     {
       name: 'variant',
@@ -55,7 +55,7 @@ export const buttonDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '處理中狀態；按鈕換成灰底 #e7e7e7、#686868 字（字與轉圈另疊 85% 透明度，畫面上約 #7b7b7b、對比 3.42:1；處理中算暫時不能用，WCAG 1.4.3 不要求 4.5:1），app-spinner 取代 icon（XXS、XS、S 12px；M 16px；L 24px）。點擊、Enter、Space 都不送 btnClick；點擊不冒泡（寫在 app-button 上的 (click) 與 document 層的「點外面就關」都收不到），Enter、Space 的 keydown 也不往外層傳；處理中按下、處理結束時還按著的 Enter 連發與 Space 放開也不送；滑過、按下不換色。焦點留在按鈕上（不設原生 disabled，改用 aria-disabled="true"、aria-busy="true"），用鍵盤送出的人處理結束後還在原處（Safari 用滑鼠點按鈕時本來就不會把焦點放到按鈕上）。處理中不要另外把 disabled 綁成同一個條件（例如 [disabled]="saving" [loading]="saving"），那樣會以 disabled 為準、焦點照舊掉走。沒設 loadingText 時，按鈕裡的字（文字、投影內容、標籤、說明、快捷鍵）都收成看不見、報讀照念，按鈕名稱跟處理前一樣。強制色彩下字、框線、轉圈是系統的停用色（GrayText），跟原生停用一樣。同時設了 disabled 時以 disabled 為準：原生停用（焦點照舊會掉走，loadingLabel 不念），設了 clickableWhenDisabled 也一樣；外觀是同一個灰底；名稱跟沒停用時一樣：沒設 loadingText 時保留原名稱，設了就是 loadingText。要讓報讀軟體念出在等什麼，設 loadingLabel',
+      desc: '處理中狀態；按鈕換成灰底 #e7e7e7、#686868 字（字與轉圈另疊 85% 透明度，畫面上約 #7b7b7b、對比 3.42:1；處理中算暫時不能用，WCAG 1.4.3 不要求 4.5:1），app-spinner 取代 icon（XXS、XS、S 12px；M 16px；L 24px）。點擊、Enter、Space 都不送 btnClick；點擊不冒泡（寫在 app-button 上的 (click) 與 document 層的「點外面就關」都收不到），Enter、Space 的 keydown 也不往外層傳；處理中按下、處理結束時還按著的 Enter 連發與 Space 放開也不送；滑過、按下不換色。焦點留在按鈕上（不設原生 disabled，改用 aria-disabled="true"、aria-busy="true"），用鍵盤送出的人處理結束後還在原處（Safari 用滑鼠點按鈕時本來就不會把焦點放到按鈕上）。處理中不要另外把 disabled 綁成同一個條件（例如 [disabled]="saving" [loading]="saving"），那樣會以 disabled 為準、焦點照舊掉走。沒設 loadingText 時，按鈕裡的字（文字、投影內容、標籤、說明、快捷鍵）都收成看不見、報讀照念，按鈕名稱跟處理前一樣。強制色彩下字、框線、轉圈是系統的停用色（GrayText），跟原生停用一樣。同時設了 disabled、沒設 disabledReason 時以 disabled 為準：原生停用（焦點照舊會掉走，loadingLabel 不念），設了 clickableWhenDisabled 也一樣；同時設了 disabled 與 disabledReason 時照處理中（焦點留著、aria-busy、念 loadingLabel），不顯示原因，處理結束後回到停用並帶原因；外觀是同一個灰底；名稱跟沒停用時一樣：沒設 loadingText 時保留原名稱，設了就是 loadingText。要讓報讀軟體念出在等什麼，設 loadingLabel',
     },
     {
       name: 'loadingText',
@@ -67,7 +67,7 @@ export const buttonDoc: ComponentApi = {
       name: 'loadingLabel',
       type: 'string',
       default: "''",
-      desc: '處理中念給報讀軟體聽的話（例：「送出中」）。設了就在按鈕外面放一個一直存在、看不見的 role="status"，處理中填字、結束清空；同時設了 disabled 時不填。沒設就不放，處理中不會主動念任何話。loadingLabel 一開始就設好、不要跟著 loading 一起切換：報讀軟體只念已經在畫面上的區域裡新出現的字，按鈕一出現就是處理中、或 loadingLabel 跟 loading 同時設時，第一次常常不會念',
+      desc: '處理中念給報讀軟體聽的話（例：「送出中」）。設了就在按鈕外面放一個一直存在、看不見的 role="status"，處理中填字、結束清空；同時設了 disabled、沒設 disabledReason 時不填（設了原因時照處理中填字）。沒設就不放，處理中不會主動念任何話。loadingLabel 一開始就設好、不要跟著 loading 一起切換：報讀軟體只念已經在畫面上的區域裡新出現的字，按鈕一出現就是處理中、或 loadingLabel 跟 loading 同時設時，第一次常常不會念',
     },
     {
       name: 'description',
@@ -85,13 +85,19 @@ export const buttonDoc: ComponentApi = {
       name: 'clickableWhenDisabled',
       type: 'boolean',
       default: 'false',
-      desc: 'true 時改用 aria-disabled 取代原生 disabled，讓點擊事件仍可穿透。適用於「需顯示 disabled 原因」的主動作按鈕。處理中（loading）時例外：還是原生停用，點擊收不到、(disabledClick) 不觸發，焦點也會掉走。',
+      desc: 'true 時改用 aria-disabled 取代原生 disabled，讓點擊事件仍可穿透。適用於「需顯示 disabled 原因」的主動作按鈕。處理中（loading）時例外：還是原生停用，點擊收不到、(disabledClick) 不觸發，焦點也會掉走。同時設了 disabledReason 時以 disabledReason 為準（見該列）。',
     },
     {
       name: 'disabledMessage',
       type: 'string | string[]',
       default: '[]',
       desc: 'clickableWhenDisabled=true 且 disabled=true 時，點擊按鈕上方顯示的 tooltip 訊息。單條傳 string，多條傳 string[]（以 bullet list 呈現）。',
+    },
+    {
+      name: 'disabledReason',
+      type: 'string',
+      default: "''",
+      desc: '停用的原因。disabled 為 true 而且這裡有字時：內層按鈕改用 aria-disabled（不用原生 disabled），Tab 停得到；滑鼠滑過、用鍵盤移到時，按鈕上方 8px 出現提示框（上方放不下換到下方；白底 #686868 字，5.57:1，長原因最寬 520px 換行，窄畫面不超過視窗寬）；變成停用並帶原因時，滑鼠停在按鈕上、或用鍵盤移到的焦點還在按鈕上，也會接著出現（處理中結束時一樣）；用手指或觸控筆點了按鈕、按鈕才變成停用時，不會自己跳出來，再點一下才顯示。觸控裝置點一下出現（手指、觸控筆都算），點別處或 4 秒後關；iPad 接鍵盤、觸控板時滑過、鍵盤移到也看得到。滑鼠操作後程式把焦點放上來不出現。鍵盤焦點還在時滑鼠移開不關。同一時間只顯示一個停用原因（另一個打開時、焦點移到別處時關）。按 Esc 只關提示框、焦點不動，這次按鍵不往外傳（在對話框裡不會連對話框一起關），再按一次 Esc 才往外傳。報讀軟體念名稱、「停用」，接著從 aria-describedby 念原因。點擊、Enter、Space（含按住的連發）都沒反應：不送 btnClick、disabledClick，點擊不冒泡（寫在 app-button 上的 (click) 與 document 層的「點外面就關」都收不到），Enter、Space 的 keydown 也不往外層傳（放開的 keyup 照常往外傳）。外觀跟原生停用一樣（灰底 #e7e7e7、字 #d3d3d3、游標 not-allowed，滑過、按下不變色，elevated 滑過也沒有陰影），強制色彩下字與框線是 GrayText。處理中（loading）時不顯示原因，照處理中（焦點留著、aria-busy、念 loadingLabel），處理結束時，滑鼠停在按鈕上、或用鍵盤移到的焦點還在按鈕上，就接著顯示原因；用手指或觸控筆點過的不會自己跳出來，再點一下才顯示。同時設了 clickableWhenDisabled 時以這裡為準（點了不跳 disabledMessage），開發模式在 console 警告。沒停用時設了也沒作用；只設 disabled 不設原因時照舊原生停用（Tab 跳過）。',
     },
     {
       name: 'ariaLabel',
@@ -208,6 +214,11 @@ export const buttonDoc: ComponentApi = {
     </app-action-menu>
   }
 </div>`,
+    },
+    {
+      label: '停用的原因用提示框顯示（disabledReason）：滑過、用鍵盤移到時上方出現，按鈕本身不放說明文字',
+      code: `<app-button text="匯入" [disabled]="!!importBlockedReason()" [disabledReason]="importBlockedReason()"
+  (btnClick)="startImport()"></app-button>`,
     },
   ],
   usageNotes: [

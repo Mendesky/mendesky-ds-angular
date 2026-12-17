@@ -339,3 +339,65 @@ export const FocusFollowsPointer: Story = {
     moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, ButtonComponent] },
   }),
 };
+
+// ── 停用而且有原因（disabledReason，2026-12-16）：選項下方不放字，滑過或用方向鍵移到時右側出現原因 ─────────
+//    右邊放不下換到左側（見下一個範例）。觸控點一下出現。用滑鼠點開選單時，焦點落在停用的第一項也不會自己出現，要滑過。
+//    scripts/check-disabled-reason.mjs 在這裡用真的滑鼠、鍵盤量（Chromium、WebKit）
+const disabledReasonMenu = (align: 'left' | 'right') => `
+  <div style="padding:16px 16px 200px;display:flex;justify-content:${align === 'right' ? 'flex-end' : 'flex-start'};">
+    <span style="display:inline-block;">
+      <app-button data-dr-trigger variant="outlined" color="primary" size="S" text="匯入" rightIcon="DownArrow"
+        ariaHaspopup="menu" [ariaExpanded]="open" (btnClick)="open = !open"></app-button>
+      @if (open) {
+        <app-action-menu ariaLabel="匯入" (closeMenu)="open = false">
+          <app-menu-item data-dr-item="first" label="從來源一匯入" [disabled]="true" disabledReason="來源一還沒有資料"></app-menu-item>
+          <app-menu-item data-dr-item="ok" label="從檔案匯入" (itemClick)="picked = picked + 1; open = false"></app-menu-item>
+          <app-menu-item data-dr-item="second" label="從來源二匯入" [disabled]="true"
+            disabledReason="先完成上一步才能使用"></app-menu-item>
+          <app-menu-item data-dr-item="long" label="從共用資料夾匯入" [disabled]="true"
+            disabledReason="共用資料夾的權限還沒開通，請先到設定頁申請存取權限，核准後才能從這裡匯入檔案"></app-menu-item>
+        </app-action-menu>
+      }
+    </span>
+  </div>
+  <p style="font-size:12px;color:#686868;margin:0 16px;">選了 <span data-dr-picked>{{ picked }}</span> 次</p>
+`;
+
+export const DisabledReason: Story = {
+  name: '停用：滑過顯示原因',
+  render: () => ({
+    template: disabledReasonMenu('left'),
+    props: { open: false, picked: 0 },
+    moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, ButtonComponent] },
+  }),
+};
+
+export const DisabledReasonAtRightEdge: Story = {
+  name: '停用：滑過顯示原因（選單貼右邊，換到左側）',
+  render: () => ({
+    template: disabledReasonMenu('right'),
+    props: { open: false, picked: 0 },
+    moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, ButtonComponent] },
+  }),
+};
+
+/** 各種選項 × 停用而且有原因：外觀跟一般停用一樣（灰 50、不加粗）。scripts/check-disabled-reason.mjs 量這裡 */
+export const DisabledReasonAppearances: Story = {
+  name: '停用：滑過顯示原因（各種選項）',
+  render: () => ({
+    template: inMenu(`
+      <app-action-menu ariaLabel="更多操作">
+        <app-menu-item data-dr-kind="plain" label="一般選項" [disabled]="true" disabledReason="先完成上一步才能使用"></app-menu-item>
+        <app-menu-item data-dr-kind="icon" label="有圖示" icon="Archive" [disabled]="true" disabledReason="先完成上一步才能使用"></app-menu-item>
+        <app-menu-item data-dr-kind="danger" label="危險動作" icon="Trash-Del" tone="danger" [disabled]="true" disabledReason="先完成上一步才能使用"></app-menu-item>
+        <app-menu-item data-dr-kind="radio-on" label="選中的單選項" [selected]="true" [disabled]="true" disabledReason="先完成上一步才能使用"></app-menu-item>
+        <app-menu-item data-dr-kind="radio-off" label="沒選中的單選項" [selected]="false" [disabled]="true" disabledReason="先完成上一步才能使用"></app-menu-item>
+        <app-menu-item data-dr-kind="label" label="有標籤" [disabled]="true" disabledReason="先完成上一步才能使用">
+          <app-label text="新" color="Transparent" size="S"></app-label>
+        </app-menu-item>
+        <app-menu-item data-dr-kind="enabled" label="可以用的選項"></app-menu-item>
+      </app-action-menu>
+    `, 120),
+    moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, LabelComponent] },
+  }),
+};

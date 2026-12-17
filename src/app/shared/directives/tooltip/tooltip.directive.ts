@@ -1,11 +1,22 @@
 import {
-  Directive, Input, HostListener, AfterViewInit, OnChanges, SimpleChanges,
-  ElementRef, ApplicationRef, EnvironmentInjector, DestroyRef,
+  Directive, Input, AfterViewInit, OnChanges, OnInit, SimpleChanges,
+  ElementRef, ApplicationRef, EnvironmentInjector, DestroyRef, NgZone,
   createComponent, ComponentRef,
   inject,
 } from '@angular/core';
 import { TooltipPortalComponent, TooltipPortalDirection, TooltipPortalStyle } from './tooltip-portal.component';
 import { Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
+// 「最後一次操作是鍵盤還是滑鼠」整頁只追蹤一份，選單的鍵盤焦點底色也看它
+import { lastInputModality, lastPointerType } from '../../components/action-menu/menu-context';
+
+/** 拿到焦點時什麼情況才顯示：any＝一律顯示；keyboard＝最後一次操作是鍵盤才顯示 */
+export type TooltipFocusTrigger = 'any' | 'keyboard';
+
+/** 觸控點一下打開後，幾毫秒自動關閉 */
+export const TOOLTIP_TAP_HIDE_MS = 4000;
+
+/** 開了 appTooltipExclusive 的提示框，現在開著的那一個（同一時間只留一個） */
+let openExclusive: TooltipDirective | null = null;
 
 /**
  * [appTooltip] — 通用 Tooltip Directive
@@ -28,7 +39,7 @@ import { Placement, PortalOverlayRef, PortalPositioningService } from '../../ser
   selector: '[appTooltip]',
   standalone: true,
 })
-export class TooltipDirective implements AfterViewInit, OnChanges {
+export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   /** Tooltip 文字；空字串 = 停用 */
   @Input('appTooltip') text = '';
 
@@ -47,11 +58,50 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
   /** 長文字換行：tooltip 文字最寬 520px，超過就換行（給檔名、使用者自填標題這類可能很長的文字）；預設關閉 */
   @Input() appTooltipWrap = false;
 
+  /**
+   * 拿到焦點時什麼情況才顯示。預設 any：一律顯示（原本的行為）。
+   * keyboard：最後一次操作是鍵盤（Tab、方向鍵）才顯示。滑鼠點開選單後程式把焦點放到第一項、
+   * 滑鼠點了按鈕之後程式移焦點，這些都不算，不然沒滑過就跳出來。不看 :focus-visible：Safari 在滑鼠操作後程式移過去的焦點也算
+   */
+  @Input() appTooltipFocusTrigger: TooltipFocusTrigger = 'any';
+
+  /**
+   * 觸控裝置點一下就顯示（預設關閉）。提示框在觸控裝置平常是藏起來的（沒有滑鼠就沒有「滑過」）；
+   * 開了這個，手指點一下 host 立刻顯示，點別的地方或 4 秒後關閉。給停用原因這類「不看就不知道為什麼」的提示用
+   */
+  @Input() appTooltipShowOnTap = false;
+
+  /**
+   * 同一時間只留一個（opt-in）。開了這個的提示框打開時，先關掉另一個開了這個的；焦點移到 host 以外的元素時也關。
+   * 給選單的停用原因用：滑鼠停在一個停用選項、再用方向鍵移到別項，原本那個不會留著，也不會跟補充說明面板疊在同一側
+   */
+  @Input() appTooltipExclusive = false;
+
+  /**
+   * 按 Esc 只關提示框（opt-in）。提示框開著、焦點在 host 上時按 Esc：關掉提示框，這次按鍵不往外傳，
+   * 外層的對話框、視窗不會跟著關。再按一次 Esc 才往外傳。沒開這個時，Esc 由定位服務在 document 上關提示框，外層同時收得到
+   */
+  @Input() appTooltipEscapeStops = false;
+
+  /**
+   * 左右（或上下）兩側都放不下時依序改試的方向（opt-in），例：['bottom', 'top']。沒給就跟原本一樣：留在原本那側、夾回視窗內
+   */
+  @Input() appTooltipFallbackPlacements: readonly Placement[] | null = null;
+
+  /**
+   * 字從空的變成有字時，滑鼠或焦點已經在 host 上就接著顯示（opt-in）。給停用原因用：按鈕按下後變成停用並帶原因、
+   * 處理中結束時，不用先移開再回來。焦點看它當初是不是用鍵盤移來的（符合 appTooltipFocusTrigger 才算），照焦點的規則；
+   * 滑鼠看 :hover，只在最後的指標是滑鼠（含觸控板）時才算：手指、觸控筆點過之後 :hover 會黏在最後點的地方，
+   * 不代表停在上面，這時不自動顯示，再點一下才顯示（2026-12-17 使用者選甲）。沒開時跟原本一樣，字出現了也要等下一次滑過或拿到焦點
+   */
+  @Input() appTooltipShowWhenTextAppears = false;
+
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly appRef = inject(ApplicationRef);
   private readonly envInjector = inject(EnvironmentInjector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly positioning = inject(PortalPositioningService);
+  private readonly zone = inject(NgZone);
 
   private _portalRef: ComponentRef<TooltipPortalComponent> | null = null;
   private _overlayRef: PortalOverlayRef | null = null;
@@ -60,13 +110,72 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
   /** tabindex 是否由本 directive 掛上（host 原本自帶 tabindex 時不碰它） */
   private _ownsTabindex = false;
 
+  /** 觸控點開後的自動關閉計時 */
+  private _tapHideId: ReturnType<typeof setTimeout> | null = null;
+  /** 觸控點開時，在 document 聽「點到別的地方」；關掉時移除 */
+  private _tapOutsideListener: ((e: PointerEvent) => void) | null = null;
+  /** 焦點在 host 上、而且符合 appTooltipFocusTrigger：滑鼠移開不關（WCAG 1.4.13 持續：焦點還在就留著） */
+  private _focusActive = false;
+  /**
+   * 現在的焦點是不是用鍵盤移來的：每次拿到焦點的當下重記，字是空的時候也照記（只在焦點在 host 上時讀）。
+   * 字剛出現時看這個，不看「最後一次操作」：焦點來了之後又動了滑鼠、按了別的鍵，焦點怎麼來的不會變
+   */
+  private _focusFromKeyboard = false;
+  /** appTooltipExclusive 打開時，在 document 聽焦點移到別處；關掉時移除 */
+  private _focusAwayListener: ((e: FocusEvent) => void) | null = null;
+
   constructor() {
     this.destroyRef.onDestroy(() => this._hide());
   }
 
-  /** 打開中換字（例：列印鈕按下去後換成「產生 PDF 中…」）：畫面上的 tooltip 跟著換；換成空字串就關掉 */
+  /**
+   * host 的事件自己掛、掛在 Angular 的 zone 外，不用 @HostListener。
+   * @HostListener 每次觸發都把 host 到根的 view 標成要重算並跑一次變更偵測，連字是空的（沒有提示）也一樣；
+   * app-button、app-menu-item 一律掛著這個 directive，沒設停用原因的按鈕滑過也會多跑。
+   * 這裡先在 zone 外看「有沒有事要做」（有字、開著或排著要開），沒事就結束，有事才回到 zone 處理
+   */
+  ngOnInit(): void {
+    const host = this.el.nativeElement as HTMLElement;
+    const listen = <E extends Event>(type: string, handler: (e: E) => void): void => {
+      const wrapped = (e: Event) => {
+        if (!this.text && !this._portalRef && this._showTimeoutId === null) return;
+        this.zone.run(() => handler(e as E));
+      };
+      host.addEventListener(type, wrapped);
+      this.destroyRef.onDestroy(() => host.removeEventListener(type, wrapped));
+    };
+    this.zone.runOutsideAngular(() => {
+      // 焦點怎麼來的、失焦清掉「焦點讓它出現」：每次都做，不看有沒有字（不回到 zone，不跑變更偵測）。掛在下面那組之前，onFocus 讀得到這次的值
+      const focusIn = () => { this._focusFromKeyboard = lastInputModality() === 'keyboard'; };
+      const focusOut = () => { this._focusActive = false; };
+      host.addEventListener('focus', focusIn);
+      host.addEventListener('blur', focusOut);
+      this.destroyRef.onDestroy(() => {
+        host.removeEventListener('focus', focusIn);
+        host.removeEventListener('blur', focusOut);
+      });
+      listen('mouseenter', () => this.onShow());
+      listen('focus', () => this.onFocus());
+      listen('mouseleave', () => this._onMouseLeave());
+      listen('blur', () => this._onBlur());
+      listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e));
+      listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e));
+    });
+  }
+
+  /**
+   * 打開中換字（例：列印鈕按下去後換成「產生 PDF 中…」）：畫面上的 tooltip 跟著換；換成空字串就關掉。
+   * 沒開著、字從空的變成有字：開了 appTooltipShowWhenTextAppears 才看滑鼠、焦點在不在 host 上（見那個輸入）。
+   * 第一次給值不算（畫面剛畫出來，游標剛好在上面不跳）
+   */
   ngOnChanges(changes: SimpleChanges): void {
-    if (!changes['text'] || !this._portalRef) return;
+    if (!changes['text']) return;
+    if (!this._portalRef) {
+      // 排著要開時字變成空的：取消，焦點的監聽一起收
+      if (!this.text && this._showTimeoutId !== null) this._hide();
+      if (this.text && !changes['text'].firstChange && this.appTooltipShowWhenTextAppears) this._showIfAlreadyThere();
+      return;
+    }
     if (!this.text) {
       this._hide();
       return;
@@ -96,15 +205,86 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
     sync();
   }
 
-  @HostListener('mouseenter')
-  @HostListener('focus')
   onShow(): void {
     this._scheduleShow();
   }
 
-  @HostListener('mouseleave')
-  @HostListener('blur')
+  onFocus(): void {
+    if (this.appTooltipFocusTrigger === 'keyboard' && !this._focusFromKeyboard) return;
+    this._focusActive = true;
+    this._scheduleShow();
+  }
+
+  /**
+   * 字剛出現時，滑鼠或焦點已經在 host 上：排一次顯示。
+   * - 焦點在 host 上，而且當初拿到焦點時符合 appTooltipFocusTrigger：照拿到焦點，滑鼠移開不關、失焦才關
+   * - 不然看滑鼠：最後的指標是滑鼠（含觸控板）而且停在 host 上，照滑過，滑鼠移開就關。
+   *   手指、觸控筆點過之後的 :hover 不算（黏在最後點的地方），不自動顯示，再點一下才顯示
+   */
+  private _showIfAlreadyThere(): void {
+    const host = this.el.nativeElement as HTMLElement;
+    if (document.activeElement === host && (this.appTooltipFocusTrigger === 'any' || this._focusFromKeyboard)) {
+      this.onFocus();
+      return;
+    }
+    if (lastPointerType() === 'mouse' && host.matches(':hover')) this._scheduleShow();
+  }
+
+  /**
+   * 觸控點一下（appTooltipShowOnTap）：不等 300ms，立刻顯示，4 秒後或點到別的地方就關。
+   * 再點一次同一個 host 重新計時。用 pointerup 不用 click：停用的按鈕會把 click 攔下來。
+   * 觸控筆（Apple Pencil）跟手指一樣算點一下
+   */
+  onPointerUp(event: PointerEvent): void {
+    if (!this.appTooltipShowOnTap || (event.pointerType !== 'touch' && event.pointerType !== 'pen') || !this.text) return;
+    if (this.appTooltipOnlyWhenTruncated && !this._isTruncated()) return;
+    if (this._showTimeoutId !== null) {
+      clearTimeout(this._showTimeoutId);
+      this._showTimeoutId = null;
+    }
+    this._openPortal();
+    if (!this._portalRef) return;
+    this._portalRef.changeDetectorRef.detectChanges();
+    if (this._tapHideId !== null) clearTimeout(this._tapHideId);
+    this._tapHideId = setTimeout(() => {
+      this._tapHideId = null;
+      this._hide();
+    }, TOOLTIP_TAP_HIDE_MS);
+    if (!this._tapOutsideListener) {
+      const host = this.el.nativeElement as HTMLElement;
+      this._tapOutsideListener = (e: PointerEvent) => {
+        if (e.target instanceof Node && host.contains(e.target)) return;
+        this._hide();
+      };
+      document.addEventListener('pointerdown', this._tapOutsideListener, true);
+    }
+  }
+
+  /** 關掉提示框（也取消排著的顯示） */
   onHide(): void {
+    this._hide();
+  }
+
+  /** 滑鼠移開：焦點還在 host 上（而且是焦點讓它出現的條件成立）就留著，等失焦才關 */
+  private _onMouseLeave(): void {
+    if (this._focusActive && document.activeElement === this.el.nativeElement) return;
+    this._hide();
+  }
+
+  /**
+   * 失焦就關。觸控點一下打開的例外：Safari 用手指點按鈕不給焦點，反而把原本的焦點清回 body，
+   * 按鈕原本有焦點時會在點下去的同時失焦，原因一閃就不見。這時改由「點別的地方」或 4 秒後關；
+   * 改用鍵盤（Tab）移走的照常關
+   */
+  private _onBlur(): void {
+    if (this._tapOutsideListener && lastInputModality() !== 'keyboard') return;
+    this._hide();
+  }
+
+  /** appTooltipEscapeStops：開著時按 Esc 只關提示框，這次按鍵不往外傳 */
+  private _onKeydown(event: KeyboardEvent): void {
+    if (!this.appTooltipEscapeStops || event.key !== 'Escape' || !this._portalRef) return;
+    event.stopPropagation();
     this._hide();
   }
 
@@ -130,6 +310,27 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
       this._showTimeoutId = null;
       this._openPortal();
     }, 300);
+    // 排著要開的這 300ms 內焦點移到別處（滑到選項上、馬上按方向鍵移走）：取消，不然移走之後原因才跳出來
+    if (this.appTooltipExclusive) this._listenFocusAway();
+  }
+
+  /** appTooltipExclusive：焦點移到 host 以外的元素就關（也取消排著的顯示）。已經在聽就不再加 */
+  private _listenFocusAway(): void {
+    if (this._focusAwayListener) return;
+    const host = this.el.nativeElement as HTMLElement;
+    this._focusAwayListener = (e: FocusEvent) => {
+      if (e.target instanceof Node && host.contains(e.target)) return;
+      // 還沒打開、只是排著：只有用鍵盤移走才取消。程式移焦點（打開選單時放到第一項、送出後移到別處）時滑鼠還停著，照常顯示
+      if (!this._portalRef && lastInputModality() !== 'keyboard') return;
+      this.zone.run(() => this._hide());
+    };
+    this.zone.runOutsideAngular(() => document.addEventListener('focusin', this._focusAwayListener!, true));
+  }
+
+  private _unlistenFocusAway(): void {
+    if (!this._focusAwayListener) return;
+    document.removeEventListener('focusin', this._focusAwayListener, true);
+    this._focusAwayListener = null;
   }
 
   private _openPortal(): void {
@@ -142,6 +343,9 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
     this._portalRef.setInput('tooltipStyle', this.appTooltipStyle);
     this._portalRef.setInput('direction', this.appTooltipDirection);
     this._portalRef.setInput('wrap', this.appTooltipWrap);
+    // 開了點一下顯示：不管是滑過、鍵盤還是點一下打開的，觸控裝置上都看得到
+    // （iPad 接鍵盤、觸控板也算觸控裝置，不加這個標記會被藏起來）
+    this._portalRef.setInput('showOnTouch', this.appTooltipShowOnTap);
 
     this.appRef.attachView(this._portalRef.hostView);
     document.body.appendChild(this._portalRef.location.nativeElement);
@@ -156,7 +360,14 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
       closeOnEscape: true,
       onClose: () => this._destroyPortal(),
       onPlacementChange: (p) => this._syncDirection(p),
+      fallbackPlacements: this.appTooltipFallbackPlacements ?? undefined,
     });
+
+    if (this.appTooltipExclusive) {
+      if (openExclusive && openExclusive !== this) openExclusive._hide();
+      openExclusive = this;
+      this._listenFocusAway();
+    }
   }
 
   private _hide(): void {
@@ -164,11 +375,29 @@ export class TooltipDirective implements AfterViewInit, OnChanges {
       clearTimeout(this._showTimeoutId);
       this._showTimeoutId = null;
     }
+    this._clearTap();
+    // 只是排著、還沒開：沒有 onClose 會來，焦點的監聽在這裡收
+    if (!this._portalRef) this._unlistenFocusAway();
     this._overlayRef?.detach();
     // _destroyPortal 透過 onClose callback 觸發
   }
 
+  private _clearTap(): void {
+    if (this._tapHideId !== null) {
+      clearTimeout(this._tapHideId);
+      this._tapHideId = null;
+    }
+    if (this._tapOutsideListener) {
+      document.removeEventListener('pointerdown', this._tapOutsideListener, true);
+      this._tapOutsideListener = null;
+    }
+  }
+
   private _destroyPortal(): void {
+    // 按 Esc、捲動等由定位服務關掉時也走這裡：觸控的計時與監聽一起收
+    this._clearTap();
+    if (openExclusive === this) openExclusive = null;
+    this._unlistenFocusAway();
     if (!this._portalRef) return;
     this.appRef.detachView(this._portalRef.hostView);
     this._portalRef.destroy();

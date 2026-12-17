@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const tooltipDirectiveDoc: ComponentApi = {
   id: 'tooltip-directive',
   selector: '[appTooltip]',
-  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap',
+  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears',
   props: [
     {
       name: 'appTooltip',
@@ -34,6 +34,42 @@ export const tooltipDirectiveDoc: ComponentApi = {
       default: 'false',
       desc: '長文字換行：tooltip 文字最寬 520px，沒有空白的長字串也會斷行。給檔名、使用者自填標題這類可能很長的文字（2026-10-13）',
     },
+    {
+      name: 'appTooltipFocusTrigger',
+      type: "'any' | 'keyboard'",
+      default: "'any'",
+      desc: '拿到焦點時什麼情況才顯示。any：一律顯示（原本的行為）。keyboard：最後一次操作是鍵盤（Tab、方向鍵）才顯示；滑鼠點開選單後程式把焦點放到第一項、滑鼠點了之後程式移焦點都不顯示，要滑過才出現。不看 :focus-visible（Safari 在滑鼠操作後程式移過去的焦點也算）。滑過照常顯示（2026-12-16）',
+    },
+    {
+      name: 'appTooltipShowOnTap',
+      type: 'boolean',
+      default: 'false',
+      desc: '觸控裝置點一下就顯示。提示框在觸控裝置平常藏起來（沒有滑過）；開了這個，手指或觸控筆點一下 host 立刻顯示（不等 300ms），點到別的地方或 4 秒後關閉，再點一次重新計時。滑鼠點擊不算。開了之後，觸控裝置上用鍵盤、觸控板打開的也看得到（iPad 接鍵盤、觸控板時）。Safari 點一下時原本的焦點被清掉，不會因此關掉。配 appTooltipOnlyWhenTruncated 時，沒被截斷點了也不顯示。給停用原因這類「不看就不知道為什麼」的提示用，一般補充說明不要開（2026-12-16）',
+    },
+    {
+      name: 'appTooltipExclusive',
+      type: 'boolean',
+      default: 'false',
+      desc: '同一時間只留一個：開了這個的提示框打開時，先關掉另一個開了這個的；焦點移到 host 以外的元素時也關。給停用原因用：滑鼠停在一個停用選項、再用方向鍵移到別項，原本那個不會留著（2026-12-16）',
+    },
+    {
+      name: 'appTooltipEscapeStops',
+      type: 'boolean',
+      default: 'false',
+      desc: '按 Esc 只關提示框：提示框開著、焦點在 host 上時按 Esc，關掉提示框，這次按鍵不往外傳，外層的對話框、視窗不會跟著關；再按一次 Esc 才往外傳。沒開時 Esc 由定位服務在 document 上關提示框，外層同時收得到（2026-12-16）',
+    },
+    {
+      name: 'appTooltipFallbackPlacements',
+      type: 'readonly Placement[] | null',
+      default: 'null',
+      desc: "左右（或上下）兩側都放不下時依序改試的方向，例：['bottom', 'top']＝右側 → 左側 → 下方 → 上方，用第一個放得下的，箭頭跟著換。沒給（null）跟原本一樣：留在原本那側、夾回視窗內，可能蓋住 host（2026-12-16，選單的停用原因用）",
+    },
+    {
+      name: 'appTooltipShowWhenTextAppears',
+      type: 'boolean',
+      default: 'false',
+      desc: '字從空的變成有字時，滑鼠或焦點已經在 host 上就接著顯示，不用先移開再回來（例：按鈕按下後變成停用並帶原因、處理中結束）。焦點在 host 上、而且當初是照 appTooltipFocusTrigger 拿到的（keyboard 時要是用鍵盤移來的，之後動了滑鼠、按了別的鍵都不影響），照拿到焦點顯示（滑鼠經過再移開不關，失焦才關）；不然滑鼠停在上面的照滑過。手指或觸控筆點過之後，:hover 會黏在最後點的地方，不算停在上面：不會自己跳出來，再點一下才顯示（要開 appTooltipShowOnTap）。沒開時跟原本一樣：字出現了也要等下一次滑過或拿到焦點才顯示。給停用原因用，一般提示不要開（2026-12-17）',
+    },
   ],
   usage: [
     {
@@ -58,7 +94,7 @@ export const tooltipDirectiveDoc: ComponentApi = {
   usageNotes: [
     'app-icon-btn 已內建 appTooltip：透過它的 tooltip 與 tooltipPos 兩個 input 設定；disabled 狀態下 tooltip 仍正常顯示，因為 appTooltip 綁在 app-icon-btn 的 wrapper div 上。',
     '本體說的 tooltip「換行選項」在 Angular 是 appTooltipWrap：長字串（檔名、使用者自填標題）在 host 加上 [appTooltipWrap]="true"（2026-10-13 加回，選用、預設 false）。',
-    { type: 'info', content: '觸控裝置（手機、平板，沒有滑鼠的裝置）上 tooltip 不會出現，電腦不論視窗多窄都照常顯示。判斷條件是 (hover: none) and (pointer: coarse)，跟 mendesky-web 判斷觸控裝置的條件一樣。只靠 tooltip 傳達的資訊，在觸控裝置上要另外找地方放。' },
+    { type: 'info', content: '觸控裝置（手機、平板，沒有滑鼠的裝置）上 tooltip 不會出現，電腦不論視窗多窄都照常顯示。判斷條件是 (hover: none) and (pointer: coarse)，跟 mendesky-web 判斷觸控裝置的條件一樣。只靠 tooltip 傳達的資訊，在觸控裝置上要另外找地方放。例外：開了 appTooltipShowOnTap 的（停用原因），觸控裝置上點一下就出現。' },
     { type: 'warn', content: 'Karma 跑在有滑鼠的桌機 Chrome，tooltip 會正常出現，量得到尺寸。量尺寸的測試要加「寬度大於 0」的檢查：量到 0 代表 tooltip 被藏起來了，「寬度 ≤ N」這類斷言會恆真。' },
   ],
 };

@@ -4,6 +4,7 @@ import { IconComponent } from '../icon/icon.component';
 import { LabelComponent, LabelColor, LabelSize } from '../label/label.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
 import { SpinnerComponent, SpinnerSize } from '../spinner/spinner.component';
+import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 // 拆鍵放在另一個檔：src/index.ts 對這個檔是 export *，放這裡會變成對外 API
 import { splitShortcut } from './button-shortcut';
 
@@ -15,6 +16,8 @@ export type ButtonAriaCurrent = 'page' | 'step' | 'location' | 'date' | 'time' |
 /** aria-haspopup 的值：這顆按鈕會打開哪一種浮層。目前只開放 'menu'（打開放了 app-menu-item 的 app-action-menu） */
 export type ButtonAriaHaspopup = 'menu';
 
+let nextReasonId = 0;
+
 /** Button 內嵌 label 的設定 */
 export interface BtnLabelConfig {
   text: string;
@@ -25,7 +28,7 @@ export interface BtnLabelConfig {
 @Component({
   selector: 'app-button',
   standalone: true,
-  imports: [CommonModule, IconComponent, LabelComponent, ErrorTooltipDirective, SpinnerComponent],
+  imports: [CommonModule, IconComponent, LabelComponent, ErrorTooltipDirective, SpinnerComponent, TooltipDirective],
   templateUrl: './button.component.html',
   styleUrls: ['./button.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,10 +65,19 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
    */
   @Input() shortcut = '';
 
-  /** true 時用 aria-disabled 取代原生 disabled，讓 click 事件仍可穿透。處理中（loading）時例外：還是原生停用，disabledClick 不觸發。*/
+  /** true 時用 aria-disabled 取代原生 disabled，讓 click 事件仍可穿透。處理中（loading）時例外：還是原生停用，disabledClick 不觸發。同時設了 disabledReason 時以 disabledReason 為準。*/
   @Input() clickableWhenDisabled = false;
   /** disabled 狀態點擊時顯示在按鈕正上方的 tooltip。單條傳 string，多條傳 string[]。*/
   @Input() disabledMessage: string | string[] = [];
+
+  /**
+   * 停用的原因（選填）。disabled 為 true 而且這裡有字時：按鈕改用 aria-disabled（Tab 停得到），
+   * 滑過、用鍵盤移到時在上方顯示提示框，觸控裝置點一下顯示；報讀軟體從 aria-describedby 念出原因。
+   * 點擊、Enter、Space 都沒反應，Enter、Space 按下（keydown）不往外傳，放開（keyup）照常往外傳。外觀跟原生停用一樣。
+   * 處理中（loading）時照處理中（aria-busy、念 loadingLabel），不顯示原因；處理結束時滑鼠停在按鈕上、或用鍵盤移到的焦點還在，就接著顯示；用手指或觸控筆點過的不會自己跳出來，再點一下才顯示。
+   * 同時設了 clickableWhenDisabled 時以這裡為準（點了不跳紅色提示）
+   */
+  @Input() disabledReason = '';
 
   /** 報讀軟體念的名稱，落在內層 button 的 aria-label。只有圖示、沒有文字時必填 */
   @Input() ariaLabel = '';
@@ -83,6 +95,10 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
   @Output() disabledClick = new EventEmitter<void>();
 
   @ViewChild('btn', { static: true }) private btnRef!: ElementRef<HTMLButtonElement>;
+
+  /** 停用原因的 id，給內層按鈕的 aria-describedby 用 */
+  readonly reasonId = `app-button-reason-${++nextReasonId}`;
+  private _warnedReasonWithClickable = false;
 
   private _disabledClickedOnce = signal(false);
 
@@ -138,6 +154,29 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
     if (d && d.previousValue === true && d.currentValue === false) {
       this._disabledClickedOnce.set(false);
     }
+    if (isDevMode() && !this._warnedReasonWithClickable && this.disabledReason && this.clickableWhenDisabled) {
+      this._warnedReasonWithClickable = true;
+      console.warn('[app-button] disabledReason 與 clickableWhenDisabled 同時設定：以 disabledReason 為準，點了不會跳出 disabledMessage。二選一即可。');
+    }
+  }
+
+  /** 停用而且有原因：用 aria-disabled，滑過、鍵盤移到時顯示原因 */
+  get reasonActive(): boolean {
+    return this.disabled && !!this.disabledReason;
+  }
+
+  /** 要顯示的原因：處理中不顯示（轉圈已經在說「在處理」） */
+  get shownReason(): string {
+    return this.reasonActive && !this.loading ? this.disabledReason : '';
+  }
+
+  /** 原生 disabled：停用、沒給原因，而且不是「停用但可點」（處理中的「停用但可點」照舊原生停用） */
+  get nativeDisabled(): boolean {
+    return this.disabled && !this.reasonActive && (!this.clickableWhenDisabled || this.loading);
+  }
+
+  get ariaDisabled(): boolean {
+    return this.reasonActive || (this.clickableWhenDisabled && this.disabled) || this.busy;
   }
 
   ngAfterViewInit(): void {
@@ -148,11 +187,12 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
   }
 
   /**
-   * 處理中、而且沒有停用。處理中不設原生 disabled（焦點在按鈕上時瀏覽器會把焦點丟到 body），
-   * 改用 aria-disabled＋aria-busy；同時設了 disabled 時以 disabled 為準（原生停用）。跟 app-icon-btn 一樣。
+   * 處理中、而且不是原生停用。處理中不設原生 disabled（焦點在按鈕上時瀏覽器會把焦點丟到 body），
+   * 改用 aria-disabled＋aria-busy；同時設了 disabled（沒有原因）時以 disabled 為準（原生停用）。跟 app-icon-btn 一樣。
+   * 停用而且有原因（disabledReason）時焦點本來就留著，處理中照處理中：念 loadingLabel、aria-busy，不顯示原因（2026-12-16）
    */
   get busy(): boolean {
-    return this.loading && !this.disabled;
+    return this.loading && (!this.disabled || this.reasonActive);
   }
 
   /** 處理中而且沒設 loadingText：按鈕裡的字留著但看不見，名稱跟處理前一樣 */
@@ -161,7 +201,7 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
   }
 
   get disabledTooltipInput(): string | string[] {
-    if (!this.clickableWhenDisabled || !this.disabled) return '';
+    if (!this.clickableWhenDisabled || !this.disabled || this.reasonActive) return '';
     if (!this._disabledClickedOnce()) return '';
     return this.disabledMessage;
   }
@@ -177,7 +217,8 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
    */
   onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' && event.key !== ' ') return;
-    if (this.busy) {
+    // 停用而且有原因：焦點停得到，但 Enter、Space 跟原生停用一樣沒反應，也不往外層傳（外層寫了「按 Enter 送出」的話會被觸發）
+    if (this.busy || this.reasonActive) {
       this._keysHeldSinceBusy.add(event.key);
       event.preventDefault();
       event.stopPropagation();
@@ -204,6 +245,12 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
     // 處理中不設原生 disabled，Enter、Space、滑鼠點都會產生 click：不送事件，也不讓它冒泡到使用端寫在 <app-button> 上的 (click)。
     // 代價：document 層的監聽（例如「點外面就關」）也收不到這次點擊
     if (this.loading) {
+      event.stopPropagation();
+      return;
+    }
+    // 停用而且有原因：沒設原生 disabled，點擊會落在按鈕上。不送事件、不冒泡（跟原生停用一樣，使用端寫在 <app-button> 上的 (click) 收不到）。
+    // 代價同處理中：document 層的監聽（例如「點外面就關」）也收不到這次點擊
+    if (this.reasonActive) {
       event.stopPropagation();
       return;
     }

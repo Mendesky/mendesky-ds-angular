@@ -71,15 +71,26 @@ describe('觸控裝置的隱藏與換行規則', () => {
     expect(hiding).toEqual([TOUCH]);
   });
 
-  it('滑過提示（appTooltip）的浮層只在觸控裝置隱藏，不看視窗寬度', async () => {
+  it('滑過提示（appTooltip）的浮層只在觸控裝置隱藏，不看視窗寬度；觸控點一下打開的（showOnTouch）不藏', async () => {
     await TestBed.configureTestingModule({ imports: [TooltipPortalComponent] }).compileComponents();
     const fixture = TestBed.createComponent(TooltipPortalComponent);
     fixture.componentRef.setInput('text', '說明文字');
     fixture.detectChanges();
-    const attr = encapsulationAttr(fixture.nativeElement as HTMLElement, '_nghost');
+    const host = fixture.nativeElement as HTMLElement;
+    const attr = encapsulationAttr(host, '_nghost');
 
-    const hiding = mediaTextsOf((r) => r.selectorText === `[${attr}]` && r.style.display === 'none');
+    // 2026-12-16 使用者選 A：停用原因在觸控裝置點一下就顯示，所以藏的規則排除了 .tooltip-portal--touch。
+    // 藏浮層的規則（不論選擇器有沒有排除）全部收進來：有人再加一條看視窗寬度的，這裡會多出一個條件
+    const hiding = mediaTextsOf((r) => r.selectorText.startsWith(`[${attr}]`) && r.style.display === 'none');
     expect(hiding).toEqual([TOUCH]);
+    const exempt = mediaTextsOf(
+      (r) => r.selectorText === `[${attr}]:not(.tooltip-portal--touch)` && r.style.display === 'none',
+    );
+    expect(exempt).toEqual([TOUCH]);
+    expect(host.classList.contains('tooltip-portal--touch')).toBeFalse();
+    fixture.componentRef.setInput('showOnTouch', true);
+    fixture.detectChanges();
+    expect(host.classList.contains('tooltip-portal--touch')).toBeTrue();
   });
 
   it('選單選項的補充說明面板（details）只在觸控裝置隱藏，不看視窗寬度', async () => {

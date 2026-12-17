@@ -397,3 +397,75 @@ export const LoadingInModal: Story = {
     moduleMetadata: { imports: [ButtonComponent, ModalShellComponent] },
   }),
 };
+
+// ── 停用而且有原因（disabledReason，2026-12-16）─────────────────
+//    停用的外觀不變；滑過、用 Tab 移到時上方出現原因，觸控點一下出現。Enter、Space、點擊都沒反應，也不往外傳。
+//    scripts/check-disabled-reason.mjs 在這裡用真的滑鼠、鍵盤量（Chromium、WebKit）
+export const DisabledReason: Story = {
+  name: '停用：滑過顯示原因',
+  render: () => ({
+    props: {
+      disabled: true, clicks: 0, outerKeys: 0, outerClicks: 0, delayed: false,
+      // 按了 2 秒後才變成停用＋原因：看「按下去之後才變停用」時原因怎麼出現（用手指或觸控筆點的不會自己跳出來，再點一下才顯示）
+      disableLater(this: { delayed: boolean }) {
+        setTimeout(() => { this.delayed = true; }, 2000);
+      },
+    },
+    template: `
+      <div data-dr-outer style="padding:56px 16px 16px;display:flex;gap:12px;align-items:center;"
+        (keydown)="outerKeys = outerKeys + 1" (click)="outerClicks = outerClicks + 1">
+        <button data-dr-before type="button">前一個</button>
+        <app-button data-dr-target variant="filled" color="primary" size="M" text="匯入"
+          [disabled]="disabled" disabledReason="請先選擇來源" (btnClick)="clicks = clicks + 1"></app-button>
+        <app-button data-dr-native variant="filled" color="primary" size="M" text="原生停用" [disabled]="true"></app-button>
+        <button data-dr-after type="button">後一個</button>
+        <button data-dr-toggle type="button" (click)="disabled = !disabled">切換停用</button>
+      </div>
+      <div style="padding:40px 16px 16px;display:flex;gap:12px;align-items:center;">
+        <app-button data-dr-delayed variant="filled" color="primary" size="M" text="送出"
+          [disabled]="delayed" disabledReason="已經送出，處理完才能再送一次" (btnClick)="disableLater()"></app-button>
+        <span style="font-size:12px;color:#686868;">按了 2 秒後變成停用</span>
+        <button data-dr-delayed-reset type="button" (click)="delayed = false">重設</button>
+      </div>
+      <p style="font-size:12px;color:#686868;margin:0 16px;">
+        匯入送出 <span data-dr-clicks>{{ clicks }}</span> 次；外層收到按鍵 <span data-dr-outer-keys>{{ outerKeys }}</span> 次、點擊 <span data-dr-outer-clicks>{{ outerClicks }}</span> 次
+      </p>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
+};
+
+/** 13 種外觀、5 種尺寸、各種內容 × 停用而且有原因：外觀都跟原生停用一樣。scripts/check-disabled-reason.mjs 量這裡 */
+export const DisabledReasonAppearances: Story = {
+  name: '停用：滑過顯示原因（各種外觀）',
+  render: () => ({
+    props: { appearances: LOADING_APPEARANCES, sizes: ['XXS', 'XS', 'S', 'M', 'L'] },
+    template: `
+      <div style="padding:48px 16px 16px;display:flex;flex-direction:column;gap:20px;align-items:flex-start;">
+        <div style="display:flex;flex-wrap:wrap;gap:16px 12px;">
+          @for (a of appearances; track a[0] + a[1]) {
+            <app-button [attr.data-dr-appearance]="a[0] + '-' + a[1]" [variant]="$any(a[0])" [color]="$any(a[1])" size="M"
+              [text]="a[0] + ' ' + a[1]" [disabled]="true" disabledReason="請先選擇來源"></app-button>
+          }
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;">
+          @for (s of sizes; track s) {
+            <app-button [attr.data-dr-size]="s" [size]="$any(s)" [text]="'尺寸 ' + s" [disabled]="true" disabledReason="請先選擇來源"></app-button>
+          }
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+          <app-button data-dr-content="icon" leftIcon="Plus" text="有圖示" [disabled]="true" disabledReason="請先選擇來源"></app-button>
+          <app-button data-dr-content="label" text="有標籤" [rightLabel]="{ text: '3', color: 'Blue' }" [disabled]="true" disabledReason="請先選擇來源"></app-button>
+          <app-button data-dr-content="desc" text="雙行" description="下方的說明文字" [disabled]="true" disabledReason="請先選擇來源"></app-button>
+          <app-button data-dr-content="shortcut" text="快捷鍵" shortcut="⌘K" [disabled]="true" disabledReason="請先選擇來源"></app-button>
+          <app-button data-dr-content="long" text="原因很長" [disabled]="true"
+            disabledReason="請先選擇來源，選好之後再回來按這個按鈕，就可以繼續下一步"></app-button>
+        </div>
+        <div style="width:320px;">
+          <app-button data-dr-content="full" text="撐滿" [fullWidth]="true" [disabled]="true" disabledReason="請先選擇來源"></app-button>
+        </div>
+      </div>
+    `,
+    moduleMetadata: { imports: [ButtonComponent] },
+  }),
+};

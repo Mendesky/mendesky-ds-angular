@@ -42,7 +42,18 @@
   background: #e7e7e7 !important;
   color: #d3d3d3 !important;
   border-color: transparent !important;
+  /* elevated 滑過會加陰影，看起來像可以按；原生停用（pointer-events: none）進不了 :hover，沒有陰影。
+     停用而且有原因、「停用但可點」都要能滑過，所以在這裡拿掉（2026-12-16，焦點框是 outline，不受影響） */
+  box-shadow: none !important;
   cursor: pointer;
+}
+
+/* 停用而且有原因（disabledReason）：外觀跟原生停用一樣，游標也是 not-allowed（點了沒反應，不像「停用但可點」用手指）。
+   不用 pointer-events: none：滑過要顯示原因。處理中時由下面 .btn--loading[aria-disabled] 的規則給外觀 */
+.btn--reason[aria-disabled="true"],
+.btn--reason[aria-disabled="true"]:hover,
+.btn--reason[aria-disabled="true"]:active {
+  cursor: not-allowed;
 }
 
 .btn--loading:disabled {
@@ -195,7 +206,8 @@
    畫面上的字是 #7b7b7b、對比約 3.42:1；處理中算暫時不能用，WCAG 1.4.3 不要求 4.5:1，這支不改外觀。
    不再用 pointer-events: none：它讓滑鼠點穿過按鈕落在外層 app-button 上，使用端寫的 (click) 照樣觸發；
    現在點擊落在按鈕上，由 onClick 擋住。滑過、按下、Space 按住都不換色（蓋掉各外觀的 :hover、:active 與 aria-disabled 的游標）。
-   同時設了 disabled 時是原生停用，外觀由 .btn:disabled 與 .btn--loading:disabled 給；
+   同時設了 disabled、沒設 disabledReason 時是原生停用，外觀由 .btn:disabled 與 .btn--loading:disabled 給；
+   設了 disabledReason 時照處理中（aria-disabled＋aria-busy），套的是這裡的規則；
    再加 clickableWhenDisabled 時按鈕也有 aria-disabled，這裡的規則也會套上，值一樣，外觀不變。 */
 .btn--loading[aria-disabled="true"],
 .btn--loading[aria-disabled="true"]:hover,
@@ -213,10 +225,11 @@
 
 /* 強制色彩：原生停用會被換成系統的停用字色 GrayText；處理中改用 aria-disabled 後瀏覽器不認得它是停用，
    字、框線、轉圈都會變成一般按鈕的 ButtonText，看起來像可以按。這裡自己換成 GrayText，跟原生停用一樣（2026-12-11 #102 審查）。 */
+/* 2026-12-16：範圍擴大到所有 aria-disabled 的按鈕：停用而且有原因（disabledReason）、「停用但可點」（clickableWhenDisabled，原本就漏了這條）。 */
 @media (forced-colors: active) {
-  .btn--loading[aria-disabled="true"],
-  .btn--loading[aria-disabled="true"]:hover,
-  .btn--loading[aria-disabled="true"]:active {
+  .btn[aria-disabled="true"],
+  .btn[aria-disabled="true"]:hover,
+  .btn[aria-disabled="true"]:active {
     color: GrayText !important;
     border-color: GrayText !important;
   }

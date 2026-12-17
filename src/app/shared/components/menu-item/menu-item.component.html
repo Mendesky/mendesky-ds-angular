@@ -17,6 +17,14 @@
   [attr.aria-haspopup]="opensPanel || null"
   [attr.aria-expanded]="opensPanel ? (panelOpen ? 'true' : 'false') : null"
   [attr.data-menu-keep-open]="inMenu && keepMenuOpen ? '' : null"
+  [appTooltip]="reasonActive ? disabledReason : ''"
+  appTooltipDirection="right"
+  appTooltipFocusTrigger="keyboard"
+  [appTooltipWrap]="true"
+  [appTooltipShowOnTap]="true"
+  [appTooltipExclusive]="true"
+  [appTooltipShowWhenTextAppears]="true"
+  [appTooltipFallbackPlacements]="reasonFallback"
   (click)="onClick($event)"
   (mouseenter)="onPointerEnter()"
   (focus)="onFocus()"
@@ -29,6 +37,10 @@
     <!-- 說明不算進名稱：aria-hidden 讓它不進按鈕的名稱，aria-describedby 照樣讀得到 -->
     @if (description) {
       <span class="mi__desc" [id]="descriptionId" aria-hidden="true">{{ description }}</span>
+    }
+    <!-- 停用原因：畫面上由提示框顯示（右側，放不下換左側，兩側都放不下放在選項下方、再不行放上方），這裡只給 aria-describedby 念，所以藏起來、也不算進名稱 -->
+    @if (reasonActive) {
+      <span class="mi__sr" [id]="reasonId" aria-hidden="true">{{ disabledReason }}</span>
     }
     <!-- 補充說明的條列：畫面上由動作選單的面板顯示，這裡只給 aria-describedby 念，所以藏起來、也不算進名稱 -->
     @if (hasDetails) {
