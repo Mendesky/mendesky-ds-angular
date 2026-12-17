@@ -13,7 +13,27 @@ import { TEMPLATE_VAR_GROUPS, TEMPLATE_VAR_CONTEXT_TEXT } from './template-var-p
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import { injectRunAfterRender } from '../../services/run-after-render';
 
-type CloseReason = 'outside' | 'chipClick' | 'esc' | 'anchorGone' | 'destroy' | 'toggle';
+/**
+ * 面板關閉的原因：
+ * - `outside`：點面板外，或使用端呼叫 `close()`
+ * - `chipClick`：插入變數（點變數或 `%%` 模式按 Enter）
+ * - `esc`：按 Esc
+ * - `anchorGone`：觸發點不見了（ⓘ 按鈕被拿掉、`%%` 游標量不到或被捲出可視範圍）
+ * - `toggle`：再點一次 ⓘ
+ * - `destroy`：元件銷毀（不送 `closed`）
+ */
+export type TemplateVarPanelCloseReason = 'outside' | 'chipClick' | 'esc' | 'anchorGone' | 'destroy' | 'toggle';
+type CloseReason = TemplateVarPanelCloseReason;
+
+/** `closed` 事件的內容 */
+export interface TemplateVarPanelClosed {
+  reason: TemplateVarPanelCloseReason;
+  /**
+   * 關閉當下焦點在面板裡（例如在情境下拉）。面板一拿掉焦點就掉到頁面最外層，
+   * `%%` 模式的使用端可據此把焦點還給編輯器
+   */
+  focusInPanel: boolean;
+}
 
 /**
  * `%%` 面板的錨點：面板每次重新定位（捲動、縮放、內容改變）都呼叫 `rect()` 重新量游標，所以捲動時會跟著游標走。
@@ -42,6 +62,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   @Input() variables: Record<string, string> = {};
   @Input() headerText = '藍色文字為可套用的範本變數，點擊插入至游標位置。';
   @Output() insert = new EventEmitter<string>();
+  /** 面板關閉時送出（元件銷毀時不送） */
+  @Output() closed = new EventEmitter<TemplateVarPanelClosed>();
 
   /** 兩層選擇的 contexts（空 = 不顯示下拉）；只有一個 context 時只顯示第二層 */
   @Input() contexts: TemplateVarContext[] = [];
@@ -167,10 +189,14 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   };
 
   private readonly _onKeydown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && this.showPanel) {
-      e.stopPropagation();
-      this.closePanel('esc');
+    if (e.key !== 'Escape' || !this.showPanel) return;
+    if (this.inline) {
+      // %% 模式焦點在編輯器時，鍵盤由使用端路由；焦點在面板裡（情境下拉）時才由面板關。
+      // 下拉的選項清單開著時，Esc 先給下拉收起
+      if (!this._focusInPanel() || document.querySelector('app-select-panel')) return;
     }
+    e.stopPropagation();
+    this.closePanel('esc');
   };
 
   private readonly _onScroll = (e: Event) => {
@@ -249,8 +275,9 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
       this._anchorEl = null; // inline 用 _anchor（游標）定位
       document.body.appendChild(panelEl);
       document.addEventListener('mousedown', this._onDocMousedown, { capture: true });
+      // 焦點在編輯器時 ↑↓ Enter Esc 由使用端路由；這個監聽只處理焦點在面板裡（情境下拉）時的 Esc
+      document.addEventListener('keydown',   this._onKeydown,   { capture: true });
       this._listenLayout();
-      // inline 模式不掛 panel 自身 keydown（焦點在編輯器，由 host 路由 ↑↓Enter Esc）
       this.activeIndex = this.flatDefs.length > 0 ? 0 : -1;
       this.cdr.markForCheck();
       this._updatePosition();
@@ -392,6 +419,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
   closePanel(reason: CloseReason): void {
     if (!this.showPanel) return;
+    // 面板拿掉之前先看：焦點在面板裡的話，關閉後會掉到頁面最外層
+    const focusInPanel = this._focusInPanel();
 
     // Remove global listeners.
     document.removeEventListener('mousedown', this._onDocMousedown, { capture: true });
@@ -424,6 +453,14 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
     this.showPanel = false;
     this.cdr.markForCheck();
+    if (reason !== 'destroy') this.closed.emit({ reason, focusInPanel });
+  }
+
+  /** 焦點在面板裡：面板本身，或情境下拉 portal 到 body 的選項清單 */
+  private _focusInPanel(): boolean {
+    const a = document.activeElement;
+    if (!a || a === document.body) return false;
+    return !!this._panelEl?.contains(a) || !!a.closest('app-select-panel');
   }
 
   /**
@@ -497,13 +534,18 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
 
   /**
    * 游標整個落在可視範圍外（露出一部分不算）。可視範圍＝畫面，再扣掉游標外層每一層會裁切內容的容器
-   * （overflow 不是 visible，例如可捲動的視窗內容區、有限高的編輯區）
+   * （overflow 不是 visible，例如可捲動的視窗內容區、有限高的編輯區）。
+   *
+   * 畫面用 innerWidth／innerHeight（版面的視窗），不用 visualViewport：
+   * - 桌機 Chromium 觸控板放大時，游標座標是版面座標，visualViewport 的寬高變小且有位移，拿它當邊界，
+   *   看得到的游標會被判成捲出（面板一開就關）。版面的視窗包住看得到的範圍，不會誤關。
+   * - iOS 鍵盤打開時游標座標是可見範圍的座標，innerHeight 不會跟著鍵盤變小：被鍵盤蓋住的游標不算捲出。
+   *   寧可少關，不要誤關
    */
   private _caretOutOfView(r: DOMRect): boolean {
-    const vv = window.visualViewport;
     let top = 0, left = 0;
-    let bottom = vv?.height ?? window.innerHeight;
-    let right  = vv?.width  ?? window.innerWidth;
+    let bottom = window.innerHeight;
+    let right  = window.innerWidth;
     for (let el = this._anchor?.container ?? null; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
       const cs = getComputedStyle(el);
       if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;

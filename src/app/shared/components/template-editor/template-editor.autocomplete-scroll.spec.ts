@@ -176,4 +176,96 @@ describe('TemplateEditorComponent — %% 面板捲動時跟著游標', () => {
     await waitFrames(2);
     expect(editor().textContent).toContain('%%Do');
   });
+  it('編輯器在會裁切的容器裡：游標捲出容器、但還在畫面內 → 面板關閉', async () => {
+    // 容器在畫面中間（top 200px、高 100px）；捲 150px 後游標在畫面 y≈50px，看得到但在容器外
+    const wrap = document.createElement('div');
+    Object.assign(wrap.style, { position: 'fixed', top: '200px', left: '200px', width: '400px', height: '100px', overflow: 'auto' });
+    const spacer = document.createElement('div');
+    spacer.style.height = '1000px';
+    document.body.appendChild(wrap);
+    try {
+      Object.assign(host().style, { position: 'static', top: '', left: '' });
+      wrap.appendChild(host());
+      wrap.appendChild(spacer);
+      editor().focus();
+      await openWith('%%', 2);
+      wrap.scrollTop = 150;
+      wrap.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(caretRectAt(2).bottom).withContext('前提：游標還在畫面裡').toBeGreaterThan(0);
+      expect(vp().isOpen).toBeFalse();
+    } finally {
+      document.body.appendChild(host());
+      wrap.remove();
+    }
+  });
+
+  describe('焦點在 %% 面板裡（例如情境下拉）', () => {
+    let blurs: string[];
+    let outside: HTMLInputElement;
+
+    beforeEach(async () => {
+      blurs = [];
+      fixture.componentInstance.blurChange.subscribe((t: string) => blurs.push(t));
+      outside = document.createElement('input');
+      document.body.appendChild(outside);
+      await openWith('%%Do', 4);
+      chip().focus();   // 焦點移進面板：編輯器的 blur 帶 relatedTarget＝面板裡的元素
+      await waitFrames(1);
+      expect(document.activeElement).withContext('前提：焦點在面板裡').toBe(chip());
+      expect(blurs).withContext('前提：失焦先不處理').toEqual([]);
+    });
+
+    afterEach(() => outside.remove());
+
+    const chip = () => panelEl()!.querySelector('.tvp-chip') as HTMLButtonElement;
+    const te = () => fixture.componentInstance as unknown as { focused: boolean; isEditing: boolean };
+
+    it('捲出關閉 → 焦點和游標回到編輯器；再打一個字面板重新打開', async () => {
+      host().style.top = '-200px';
+      document.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(vp().isOpen).withContext('捲出就關').toBeFalse();
+      expect(document.activeElement).withContext('焦點回到編輯器').toBe(editor());
+      const r = window.getSelection()!.getRangeAt(0);
+      expect(r.startContainer).withContext('游標回到 %%Do 後面').toBe(editor().firstChild as Node);
+      expect(r.startOffset).toBe(4);
+      expect(blurs).withContext('沒有離開編輯器，不送 blurChange').toEqual([]);
+
+      host().style.top = '40px';
+      const tn = editor().firstChild as Text;
+      tn.textContent = '%%Doc';
+      placeCaret(tn, 5);
+      input();
+      await waitFrames(4);
+      expect(vp().isOpen).withContext('再打字重開').toBeTrue();
+    });
+
+    it('點面板外關閉（焦點掉到頁面最外層）→ 補做失焦：blurChange 送一次、不再是編輯中', async () => {
+      const focused = chip();
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      focused.blur();
+      await new Promise((r) => setTimeout(r, 10));
+      await waitFrames(1);
+      expect(vp().isOpen).toBeFalse();
+      expect(blurs).toEqual(['%%Do']);
+      expect(te().focused).toBeFalse();
+      expect(te().isEditing).toBeFalse();
+    });
+
+    it('焦點移到別的欄位（例如 Tab 出去）→ 補做失焦、面板關閉', async () => {
+      outside.focus();
+      await waitFrames(2);
+      expect(blurs).toEqual(['%%Do']);
+      expect(vp().isOpen).toBeFalse();
+    });
+
+    it('按 Esc → 面板關閉，焦點回到編輯器', async () => {
+      chip().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await waitFrames(2);
+      expect(vp().isOpen).toBeFalse();
+      expect(document.activeElement).toBe(editor());
+      expect(blurs).toEqual([]);
+    });
+  });
 });

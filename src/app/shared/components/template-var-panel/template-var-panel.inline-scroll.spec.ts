@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, NgZone } from '@angular/core';
-import { TemplateVarPanelComponent, TemplateVarInlineAnchor } from './template-var-panel.component';
+import { TemplateVarPanelComponent, TemplateVarInlineAnchor, TemplateVarPanelClosed } from './template-var-panel.component';
 import { COALESCING_PROVIDERS, attachWithAutoDetect, waitFrames } from '../../testing/coalescing';
 
 /**
@@ -83,6 +83,13 @@ for (const coalescing of [true, false]) {
       expect(cmp().isOpen).toBeTrue();
     });
 
+    it('只給 DOMRect（舊用法）：位置在畫面外也不關（不判斷捲出）', async () => {
+      await open(new DOMRect(200, -80, 0, 18));
+      document.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(cmp().isOpen).toBeTrue();
+    });
+
     /** 可捲動的容器，游標放在裡面的第 offset px；回傳容器 */
     function scrollBox(offset: number): HTMLElement {
       box = document.createElement('div');
@@ -144,6 +151,57 @@ for (const coalescing of [true, false]) {
       expect(cmp().isOpen).toBeFalse();
     });
 
+    it('游標所在的元素不裁切、外層才裁切 → 捲出外層就關', async () => {
+      const b = scrollBox(100);
+      const inner = b.firstElementChild as HTMLElement;   // overflow: visible，裁切的是外層 b
+      await open(liveAnchor(inner));
+      b.scrollTop = 130;
+      b.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(cmp().isOpen).toBeFalse();
+    });
+
+    it('游標整個在外層容器下緣外 → 面板關閉', async () => {
+      const b = scrollBox(100);
+      await open(liveAnchor(b));
+      caret.style.top = '230px';   // 容器高 200px，沒捲動：游標 230–248px 在下緣外
+      b.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(cmp().isOpen).toBeFalse();
+    });
+
+    it('游標整個在外層容器左緣外 → 面板關閉', async () => {
+      const b = scrollBox(100);
+      await open(liveAnchor(b));
+      caret.style.left = '-40px';
+      b.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(cmp().isOpen).toBeFalse();
+    });
+
+    it('游標整個在外層容器右緣外 → 面板關閉', async () => {
+      const b = scrollBox(100);
+      await open(liveAnchor(b));
+      caret.style.left = '340px';   // 容器寬 300px
+      b.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(cmp().isOpen).toBeFalse();
+    });
+
+    it('觸控板放大（可見範圍變小、有位移），游標在可見範圍裡 → 不關', async () => {
+      // 放大 2 倍、看右下角：visualViewport 只剩一半大、往右下位移。游標座標仍是版面座標
+      const w = window.innerWidth, h = window.innerHeight;
+      spyOnProperty(window, 'visualViewport', 'get').and.returnValue({
+        width: w / 2, height: h / 2, offsetLeft: w / 2, offsetTop: h / 2, scale: 2,
+        addEventListener: () => undefined, removeEventListener: () => undefined,
+      } as unknown as VisualViewport);
+      Object.assign(caret.style, { top: `${h - 60}px`, left: `${w - 80}px` });
+      await open(liveAnchor());
+      document.dispatchEvent(new Event('scroll'));
+      await waitFrames(3);
+      expect(cmp().isOpen).toBeTrue();
+    });
+
     it('捲面板自己的清單 → 不重新量游標', async () => {
       const anchor = liveAnchor();
       await open(anchor);
@@ -202,5 +260,126 @@ describe('TemplateVarPanelComponent — 捲動、縮放的監聽在 NgZone 外',
     await waitFrames(4);
     expect(seen['scroll']).withContext('scroll').toBeFalse();
     expect(seen['resize']).withContext('resize').toBeFalse();
+  });
+});
+
+/**
+ * 面板關閉時送出 closed（原因、關閉當下焦點在不在面板裡），讓 `%%` 的使用端把焦點還給編輯器。
+ * 焦點在面板裡（情境下拉）時，`%%` 模式的 Esc 由面板關；焦點在編輯器時由使用端路由。
+ */
+describe('TemplateVarPanelComponent — closed 事件與焦點在面板裡時的 Esc', () => {
+  let fixture: ComponentFixture<TemplateVarPanelComponent>;
+  let cleanup: () => void;
+  let caret: HTMLElement;
+  let outside: HTMLButtonElement;
+  let events: TemplateVarPanelClosed[];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TemplateVarPanelComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents();
+    fixture = TestBed.createComponent(TemplateVarPanelComponent);
+    fixture.componentInstance.varDefs = [{ key: 'DocumentTitle', label: '文件標題', group: 'basic' }];
+    fixture.componentInstance.variables = { DocumentTitle: '文件A' };
+    events = [];
+    fixture.componentInstance.closed.subscribe((e) => events.push(e));
+    cleanup = attachWithAutoDetect(fixture);
+    caret = document.createElement('span');
+    Object.assign(caret.style, { position: 'fixed', top: '40px', left: '200px', width: '1px', height: '18px' });
+    document.body.appendChild(caret);
+    outside = document.createElement('button');
+    outside.textContent = '外面';
+    document.body.appendChild(outside);
+    await waitFrames(2);
+  });
+
+  afterEach(() => {
+    fixture.componentInstance.closePanel('destroy');
+    cleanup();
+    caret.remove();
+    outside.remove();
+    document.querySelectorAll('app-select-panel[data-test-fake]').forEach((n) => n.remove());
+  });
+
+  const cmp = () => fixture.componentInstance;
+  const panel = () => cmp().panelRef?.nativeElement ?? null;
+  const chip = () => panel()!.querySelector('.tvp-chip') as HTMLButtonElement;
+  async function open(): Promise<void> {
+    TestBed.inject(NgZone).run(() => cmp().openAt({ rect: () => caret.getBoundingClientRect(), container: null }, ''));
+    await waitFrames(4);
+    expect(panel()?.parentNode).withContext('前提：面板搬到 body').toBe(document.body);
+  }
+  const esc = () => {
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    (document.activeElement ?? document.body).dispatchEvent(ev);
+  };
+
+  it('焦點在面板裡時捲出關閉 → closed：anchorGone、focusInPanel 為 true', async () => {
+    await open();
+    chip().focus();
+    expect(document.activeElement).withContext('前提：焦點在面板裡').toBe(chip());
+    caret.style.top = '-60px';
+    document.dispatchEvent(new Event('scroll'));
+    await waitFrames(3);
+    expect(cmp().isOpen).toBeFalse();
+    expect(events).toEqual([{ reason: 'anchorGone', focusInPanel: true }]);
+  });
+
+  it('焦點不在面板裡時捲出關閉 → focusInPanel 為 false', async () => {
+    await open();
+    outside.focus();
+    caret.style.top = '-60px';
+    document.dispatchEvent(new Event('scroll'));
+    await waitFrames(3);
+    expect(events).toEqual([{ reason: 'anchorGone', focusInPanel: false }]);
+  });
+
+  it('%% 模式，焦點在面板裡按 Esc → 面板關閉（esc）', async () => {
+    await open();
+    chip().focus();
+    esc();
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeFalse();
+    expect(events).toEqual([{ reason: 'esc', focusInPanel: true }]);
+  });
+
+  it('%% 模式，焦點不在面板裡按 Esc → 面板不攔（由使用端的編輯器路由）', async () => {
+    await open();
+    outside.focus();
+    esc();
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeTrue();
+  });
+
+  it('%% 模式，情境下拉的選項清單開著時按 Esc → 先給下拉收起，面板不關', async () => {
+    await open();
+    chip().focus();
+    const fake = document.createElement('app-select-panel');
+    fake.setAttribute('data-test-fake', '');
+    document.body.appendChild(fake);
+    esc();
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeTrue();
+  });
+
+  it('ⓘ 模式：按鈕不見了（例如切換步驟）→ 捲動時關閉（anchorGone），畫面上的面板也拿掉', async () => {
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+    trigger.click();
+    await waitFrames(4);
+    expect(cmp().isOpen).withContext('前提：ⓘ 面板打開').toBeTrue();
+    expect(cmp().inline).toBeFalse();
+    trigger.style.display = 'none';
+    document.dispatchEvent(new Event('scroll'));
+    await waitFrames(3);
+    expect(cmp().isOpen).toBeFalse();
+    expect(panel()).withContext('關閉後畫面有更新（回到 zone 關）').toBeNull();
+    expect(events.map((e) => e.reason)).toEqual(['anchorGone']);
+  });
+
+  it('元件銷毀時不送 closed', async () => {
+    await open();
+    fixture.destroy();
+    expect(events).toEqual([]);
   });
 });

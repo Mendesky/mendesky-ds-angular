@@ -1,11 +1,11 @@
 import {
   Component, Input, Output, EventEmitter, NgZone, inject,
   ElementRef, ViewChild, AfterViewInit, OnChanges, OnDestroy, SimpleChanges,
-  ChangeDetectionStrategy,
+  ChangeDetectionStrategy, ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
-import { TemplateVarPanelComponent, TemplateVarInlineAnchor } from '../template-var-panel/template-var-panel.component';
+import { TemplateVarPanelComponent, TemplateVarInlineAnchor, TemplateVarPanelClosed } from '../template-var-panel/template-var-panel.component';
 import { ActionMenuComponent } from '../action-menu/action-menu.component';
 import { ButtonComponent } from '../button/button.component';
 import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
@@ -95,6 +95,22 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
   private _lastEmittedTemplate = '';
 
   private readonly zone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  /**
+   * 焦點移進 `%%` 面板（情境下拉）時 onBlur 先不做失焦處理，等焦點回來；這段期間為 true。
+   * 焦點沒回來就要補做（見 onVarPanelClosed、_onDeferredFocusIn），否則 blurChange 不會送、
+   * 使用端存不到這次的修改
+   */
+  private _blurDeferred = false;
+  /** 失焦延後期間，焦點落到編輯器與面板以外的地方（Tab 出去、點別的欄位）→ 補做失焦 */
+  private readonly _onDeferredFocusIn = (e: FocusEvent): void => {
+    const t = e.target;
+    const el = this.editorRef?.nativeElement;
+    if (t instanceof Node && el?.contains(t)) return;
+    if (t instanceof Element && (t.closest('.tvp-panel') || t.closest('app-select-panel'))) return;
+    this._finishBlur();
+  };
 
   /**
    * 游標快照：編輯器最後一次「游標確實落在自己裡面」時的 Range。
@@ -165,6 +181,7 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   ngOnDestroy(): void {
+    this._stopDeferredBlur();
     const el = this.editorRef?.nativeElement;
     if (el) {
       el.removeEventListener('keyup', this._onCaretMove);
@@ -632,7 +649,11 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
     sel.addRange(newRange);
   }
 
-  onFocus(): void { this.focused = true; this.isEditing = true; }
+  onFocus(): void {
+    this.focused = true;
+    this.isEditing = true;
+    this._stopDeferredBlur();   // 焦點回到編輯器：延後的失焦不用補了
+  }
   onBlur(event?: FocusEvent): void  {
     // **第一行**：焦點正在離開編輯器，此刻 selection 還是編輯器的。寫在下面的 relatedTarget
     // guard 之後就抓不到「焦點移進 ⓘ 面板搜尋框」那條（Safari 點 button 不轉移焦點、
@@ -643,8 +664,59 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
     // context，不要關 autocomplete、也不要重繪（否則 %% 面板一點下拉就消失、無法選）。焦點稍後會回編輯器。
     const to = event?.relatedTarget;
     if (to instanceof Element && (to.closest('.tvp-panel') || to.closest('app-select-panel'))) {
+      // 焦點沒回來時要補做失焦：面板關閉（onVarPanelClosed）或焦點落到別處（_onDeferredFocusIn）
+      if (!this._blurDeferred) {
+        this._blurDeferred = true;
+        document.addEventListener('focusin', this._onDeferredFocusIn, true);
+      }
       return;
     }
+    this._finishBlur();
+  }
+
+  /**
+   * `%%` 面板關閉時：
+   * - 焦點還在面板裡、因為捲出可視範圍或按 Esc 而關：焦點和游標還給編輯器，再打一個字面板就會重新打開。
+   * - 點面板外而關：焦點跟著那次點擊走；等它落定，沒有回到編輯器就補做失焦（點到不能聚焦的地方時焦點掉到
+   *   頁面最外層，不會有 focusin）。
+   * 插入變數時編輯器自己會拿回焦點（insertVariable），不用處理
+   */
+  onVarPanelClosed(e: TemplateVarPanelClosed): void {
+    if (!this._blurDeferred) return;
+    if (e.focusInPanel && (e.reason === 'anchorGone' || e.reason === 'esc')) {
+      this._refocusEditor();
+      return;
+    }
+    setTimeout(() => {
+      if (!this._blurDeferred) return;
+      const el = this.editorRef?.nativeElement;
+      if (el && el.contains(document.activeElement)) return;
+      this._finishBlur();
+    });
+  }
+
+  /** 焦點還給編輯器，游標放回離開前的位置；不捲動（游標可能正在可視範圍外） */
+  private _refocusEditor(): void {
+    const el = this.editorRef?.nativeElement;
+    if (!el) return;
+    const saved = this._takeValidSavedRange();
+    el.focus({ preventScroll: true });
+    const sel = window.getSelection();
+    if (saved && sel) {
+      sel.removeAllRanges();
+      sel.addRange(saved);
+    }
+  }
+
+  private _stopDeferredBlur(): void {
+    if (!this._blurDeferred) return;
+    this._blurDeferred = false;
+    document.removeEventListener('focusin', this._onDeferredFocusIn, true);
+  }
+
+  /** 真正離開編輯器的失焦處理：關掉 `%%` 面板、整理變數、送出 templateChange／blurChange */
+  private _finishBlur(): void {
+    this._stopDeferredBlur();
     this.focused = false;
     this.isEditing = false;
     // 真正離開編輯器（Tab 出去）→ 關掉殘留的 autocomplete 面板；點面板 chip 不會走到這（mousedown preventDefault）
@@ -660,6 +732,7 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
     if (this._pendingDefsRender) {
       this.renderTemplate(); // 編輯期間擱置的 defs 升降級，blur 後補渲染
     }
+    this.cdr.markForCheck();   // 補做失焦時不在範本的事件裡（focusin、setTimeout），樣式要另外通知更新
   }
 
   private _parseAllInlineVars(): void {
