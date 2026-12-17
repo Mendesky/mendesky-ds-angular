@@ -191,15 +191,25 @@ for (const coalescing of [true, false]) {
     it('觸控板放大（可見範圍變小、有位移），游標在可見範圍裡 → 不關', async () => {
       // 放大 2 倍、看右下角：visualViewport 只剩一半大、往右下位移。游標座標仍是版面座標
       const w = window.innerWidth, h = window.innerHeight;
-      spyOnProperty(window, 'visualViewport', 'get').and.returnValue({
+      const fakeViewport = {
         width: w / 2, height: h / 2, offsetLeft: w / 2, offsetTop: h / 2, scale: 2,
         addEventListener: () => undefined, removeEventListener: () => undefined,
-      } as unknown as VisualViewport);
-      Object.assign(caret.style, { top: `${h - 60}px`, left: `${w - 80}px` });
-      await open(liveAnchor());
-      document.dispatchEvent(new Event('scroll'));
-      await waitFrames(3);
-      expect(cmp().isOpen).toBeTrue();
+      } as unknown as VisualViewport;
+      // 不用 spyOnProperty：別的 spec 可能把 visualViewport 換成一般屬性（沒有 getter），
+      // 隨機順序排在前面時 spyOnProperty 會丟錯。這裡照原樣存下、測完照原樣放回
+      const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fakeViewport });
+      try {
+        expect(window.visualViewport).withContext('前提：可見範圍真的換成放大後的樣子').toBe(fakeViewport);
+        Object.assign(caret.style, { top: `${h - 60}px`, left: `${w - 80}px` });
+        await open(liveAnchor());
+        document.dispatchEvent(new Event('scroll'));
+        await waitFrames(3);
+        expect(cmp().isOpen).toBeTrue();
+      } finally {
+        if (original) Object.defineProperty(window, 'visualViewport', original);
+        else delete (window as { visualViewport?: unknown }).visualViewport;
+      }
     });
 
     it('捲面板自己的清單 → 不重新量游標', async () => {
@@ -342,6 +352,30 @@ describe('TemplateVarPanelComponent — closed 事件與焦點在面板裡時的
     await waitFrames(2);
     expect(cmp().isOpen).toBeFalse();
     expect(events).toEqual([{ reason: 'esc', focusInPanel: true }]);
+  });
+
+  it('%% 模式，焦點從面板掉到 body（沒有落到別的元素）→ 仍算在面板裡：Esc 關面板，focusInPanel 為 true', async () => {
+    await open();
+    chip().focus();
+    chip().blur();
+    expect(document.activeElement).withContext('前提：焦點在 body').toBe(document.body);
+    esc();
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeFalse();
+    expect(events).toEqual([{ reason: 'esc', focusInPanel: true }]);
+  });
+
+  it('%% 模式，焦點從面板掉到 body 後又落到別的元素、再掉到 body → 不算在面板裡，Esc 不攔', async () => {
+    await open();
+    chip().focus();
+    chip().blur();
+    outside.focus();   // 例如使用者用 Tab 走到別的按鈕（面板還開著，例如酬金補充說明）
+    outside.blur();
+    expect(document.activeElement).withContext('前提：焦點在 body').toBe(document.body);
+    esc();
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeTrue();
+    expect(events).toEqual([]);
   });
 
   it('%% 模式，焦點不在面板裡按 Esc → 面板不攔（由使用端的編輯器路由）', async () => {

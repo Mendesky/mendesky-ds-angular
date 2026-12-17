@@ -193,7 +193,14 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     if (this.inline) {
       // %% 模式焦點在編輯器時，鍵盤由使用端路由；焦點在面板裡（情境下拉）時才由面板關。
       // 下拉的選項清單開著時，Esc 先給下拉收起
-      if (!this._focusInPanel() || document.querySelector('app-select-panel')) return;
+      if (!this._focusInPanel()) return;
+      // 收起動畫中的清單（.ds-overlay-leaving）已經關了，不算開著
+      if (document.querySelector('app-select-panel:not(.ds-overlay-leaving)')) {
+        // 這次 Esc 給下拉收起清單；下拉收起後會讓自己失焦，焦點掉到 body。先記下來，
+        // 下一次 Esc 才認得出「焦點還算在面板裡」（不靠 focusout：視窗沒有焦點時瀏覽器不發焦點事件）
+        this._focusDroppedFromPanel = true;
+        return;
+      }
     }
     e.stopPropagation();
     this.closePanel('esc');
@@ -278,6 +285,7 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
       // 焦點在編輯器時 ↑↓ Enter Esc 由使用端路由；這個監聽只處理焦點在面板裡（情境下拉）時的 Esc
       document.addEventListener('keydown',   this._onKeydown,   { capture: true });
       this._listenLayout();
+      this._listenFocus();
       this.activeIndex = this.flatDefs.length > 0 ? 0 : -1;
       this.cdr.markForCheck();
       this._updatePosition();
@@ -401,6 +409,7 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
       document.addEventListener('mousedown', this._onDocMousedown, { capture: true });
       document.addEventListener('keydown',   this._onKeydown,   { capture: true });
       this._listenLayout();
+      this._listenFocus();
 
       this._updatePosition();
     });
@@ -417,6 +426,29 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     });
   }
 
+  /**
+   * 焦點從面板裡掉到頁面最外層（沒有落到任何元素）時記下來：情境下拉按 Esc 收起清單後會讓自己失焦，
+   * 焦點落在 body。這時面板仍算「焦點在面板裡」：下一次 Esc 由面板關、焦點還給編輯器，
+   * 不讓 Esc 傳到外層（例如直接關掉報價視窗，編輯器的失焦存檔來不及做）。
+   * 兩種情況會記：焦點離開面板、沒有落到別的元素（focusout）；Esc 交給開著的下拉清單（_onKeydown）。
+   * 焦點落到任何元素（focusin）就清掉。只記一個旗標、不改 Angular 狀態，所以在 NgZone 外監聽
+   */
+  private _focusDroppedFromPanel = false;
+  private readonly _onFocusOut = (e: FocusEvent): void => {
+    const t = e.target;
+    if (e.relatedTarget !== null || !(t instanceof Element)) return;
+    if (this._panelEl?.contains(t) || t.closest('app-select-panel')) this._focusDroppedFromPanel = true;
+  };
+  private readonly _onFocusIn = (): void => { this._focusDroppedFromPanel = false; };
+
+  private _listenFocus(): void {
+    this._focusDroppedFromPanel = false;
+    this.zone.runOutsideAngular(() => {
+      document.addEventListener('focusout', this._onFocusOut, true);
+      document.addEventListener('focusin',  this._onFocusIn,  true);
+    });
+  }
+
   closePanel(reason: CloseReason): void {
     if (!this.showPanel) return;
     // 面板拿掉之前先看：焦點在面板裡的話，關閉後會掉到頁面最外層
@@ -427,6 +459,9 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
     document.removeEventListener('keydown',   this._onKeydown,   { capture: true });
     document.removeEventListener('scroll',    this._onScroll,    { capture: true });
     window.removeEventListener('resize',      this._onResize);
+    document.removeEventListener('focusout',  this._onFocusOut, true);
+    document.removeEventListener('focusin',   this._onFocusIn,  true);
+    this._focusDroppedFromPanel = false;
 
     this._cancelUpdate?.();
     this._cancelUpdate = null;
@@ -459,7 +494,7 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   /** 焦點在面板裡：面板本身，或情境下拉 portal 到 body 的選項清單 */
   private _focusInPanel(): boolean {
     const a = document.activeElement;
-    if (!a || a === document.body) return false;
+    if (!a || a === document.body) return this._focusDroppedFromPanel;
     return !!this._panelEl?.contains(a) || !!a.closest('app-select-panel');
   }
 

@@ -181,6 +181,9 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   ngOnDestroy(): void {
+    // 焦點在 `%%` 面板裡時被移除（例如按 Esc 或瀏覽器上一頁直接關掉視窗）：補做失焦，
+    // 使用端才收得到這次的修改（blurChange）。使用端的事件監聽在 ngOnDestroy 之後才解除
+    if (this._blurDeferred) this._finishBlur();
     this._stopDeferredBlur();
     const el = this.editorRef?.nativeElement;
     if (el) {
@@ -205,6 +208,12 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
     // 只有「真正的外部新值」才需要重繪。isEditing 仍保留為第二道門（編輯中一律不重繪）。
     const externalTemplateChange = !!changes['template']
       && changes['template'].currentValue !== this._lastEmittedTemplate;
+
+    // 焦點在 `%%` 面板裡時，編輯器變唯讀、或變數清單變空讓面板被移除：面板不會再送 closed，
+    // 焦點也回不到編輯器 → 等這一輪畫面更新完，焦點沒回到編輯器就補做失焦
+    if (this._blurDeferred && (this.disabled || this.filteredVarDefs.length === 0)) {
+      setTimeout(() => this._finishBlurIfFocusGone());
+    }
 
     if (externalTemplateChange && !this.isEditing) {
       this.renderTemplate();
@@ -687,12 +696,15 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
       this._refocusEditor();
       return;
     }
-    setTimeout(() => {
-      if (!this._blurDeferred) return;
-      const el = this.editorRef?.nativeElement;
-      if (el && el.contains(document.activeElement)) return;
-      this._finishBlur();
-    });
+    setTimeout(() => this._finishBlurIfFocusGone());
+  }
+
+  /** 失焦延後中、焦點沒有回到編輯器 → 補做失焦 */
+  private _finishBlurIfFocusGone(): void {
+    if (!this._blurDeferred) return;
+    const el = this.editorRef?.nativeElement;
+    if (el && el.contains(document.activeElement)) return;
+    this._finishBlur();
   }
 
   /** 焦點還給編輯器，游標放回離開前的位置；不捲動（游標可能正在可視範圍外） */
