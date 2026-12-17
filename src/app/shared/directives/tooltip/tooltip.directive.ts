@@ -90,8 +90,9 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
 
   /**
    * 字從空的變成有字時，滑鼠或焦點已經在 host 上就接著顯示（opt-in）。給停用原因用：按鈕按下後變成停用並帶原因、
-   * 處理中結束時，不用先移開再回來。照最後一次操作決定怎麼開：鍵盤焦點照焦點的規則、滑鼠照滑過、手指或筆點過照點一下
-   * （手指點過之後 :hover 會黏在最後點的地方）。沒開時跟原本一樣，字出現了也要等下一次滑過或拿到焦點
+   * 處理中結束時，不用先移開再回來。焦點看它當初是不是用鍵盤移來的（符合 appTooltipFocusTrigger 才算），照焦點的規則；
+   * 滑鼠看 :hover，只在最後的指標是滑鼠（含觸控板）時才算：手指、觸控筆點過之後 :hover 會黏在最後點的地方，
+   * 不代表停在上面，這時不自動顯示，再點一下才顯示（2026-12-17 使用者選甲）。沒開時跟原本一樣，字出現了也要等下一次滑過或拿到焦點
    */
   @Input() appTooltipShowWhenTextAppears = false;
 
@@ -115,6 +116,11 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   private _tapOutsideListener: ((e: PointerEvent) => void) | null = null;
   /** 焦點在 host 上、而且符合 appTooltipFocusTrigger：滑鼠移開不關（WCAG 1.4.13 持續：焦點還在就留著） */
   private _focusActive = false;
+  /**
+   * 現在的焦點是不是用鍵盤移來的：每次拿到焦點的當下重記，字是空的時候也照記（只在焦點在 host 上時讀）。
+   * 字剛出現時看這個，不看「最後一次操作」：焦點來了之後又動了滑鼠、按了別的鍵，焦點怎麼來的不會變
+   */
+  private _focusFromKeyboard = false;
   /** appTooltipExclusive 打開時，在 document 聽焦點移到別處；關掉時移除 */
   private _focusAwayListener: ((e: FocusEvent) => void) | null = null;
 
@@ -139,6 +145,15 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
       this.destroyRef.onDestroy(() => host.removeEventListener(type, wrapped));
     };
     this.zone.runOutsideAngular(() => {
+      // 焦點怎麼來的、失焦清掉「焦點讓它出現」：每次都做，不看有沒有字（不回到 zone，不跑變更偵測）。掛在下面那組之前，onFocus 讀得到這次的值
+      const focusIn = () => { this._focusFromKeyboard = lastInputModality() === 'keyboard'; };
+      const focusOut = () => { this._focusActive = false; };
+      host.addEventListener('focus', focusIn);
+      host.addEventListener('blur', focusOut);
+      this.destroyRef.onDestroy(() => {
+        host.removeEventListener('focus', focusIn);
+        host.removeEventListener('blur', focusOut);
+      });
       listen('mouseenter', () => this.onShow());
       listen('focus', () => this.onFocus());
       listen('mouseleave', () => this._onMouseLeave());
@@ -156,6 +171,8 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['text']) return;
     if (!this._portalRef) {
+      // 排著要開時字變成空的：取消，焦點的監聽一起收
+      if (!this.text && this._showTimeoutId !== null) this._hide();
       if (this.text && !changes['text'].firstChange && this.appTooltipShowWhenTextAppears) this._showIfAlreadyThere();
       return;
     }
@@ -193,32 +210,24 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   }
 
   onFocus(): void {
-    if (this.appTooltipFocusTrigger === 'keyboard' && lastInputModality() !== 'keyboard') return;
+    if (this.appTooltipFocusTrigger === 'keyboard' && !this._focusFromKeyboard) return;
     this._focusActive = true;
     this._scheduleShow();
   }
 
   /**
-   * 字剛出現時，滑鼠或焦點已經在 host 上：照最後一次操作排一次顯示。
-   * - 手指或筆點過（最後一次操作不是鍵盤）：照點一下，立刻顯示、4 秒或點別處關。沒開點一下顯示就不顯示
-   * - 焦點在 host 上而且符合 appTooltipFocusTrigger：照拿到焦點，滑鼠移開不關、失焦才關
-   * - 只有滑鼠在上面：照滑過，滑鼠移開就關
+   * 字剛出現時，滑鼠或焦點已經在 host 上：排一次顯示。
+   * - 焦點在 host 上，而且當初拿到焦點時符合 appTooltipFocusTrigger：照拿到焦點，滑鼠移開不關、失焦才關
+   * - 不然看滑鼠：最後的指標是滑鼠（含觸控板）而且停在 host 上，照滑過，滑鼠移開就關。
+   *   手指、觸控筆點過之後的 :hover 不算（黏在最後點的地方），不自動顯示，再點一下才顯示
    */
   private _showIfAlreadyThere(): void {
     const host = this.el.nativeElement as HTMLElement;
-    const focused = document.activeElement === host;
-    const hovered = host.matches(':hover');
-    if (!focused && !hovered) return;
-    const pointer = lastPointerType();
-    if (lastInputModality() !== 'keyboard' && (pointer === 'touch' || pointer === 'pen')) {
-      if (this.appTooltipShowOnTap) this._openByTap();
-      return;
-    }
-    if (focused && (this.appTooltipFocusTrigger === 'any' || lastInputModality() === 'keyboard')) {
+    if (document.activeElement === host && (this.appTooltipFocusTrigger === 'any' || this._focusFromKeyboard)) {
       this.onFocus();
       return;
     }
-    if (hovered) this._scheduleShow();
+    if (lastPointerType() === 'mouse' && host.matches(':hover')) this._scheduleShow();
   }
 
   /**
@@ -227,13 +236,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * 觸控筆（Apple Pencil）跟手指一樣算點一下
    */
   onPointerUp(event: PointerEvent): void {
-    if (!this.appTooltipShowOnTap || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
-    this._openByTap();
-  }
-
-  /** 照點一下打開：立刻顯示，4 秒後或點到別的地方就關；再點一次重新計時 */
-  private _openByTap(): void {
-    if (!this.text) return;
+    if (!this.appTooltipShowOnTap || (event.pointerType !== 'touch' && event.pointerType !== 'pen') || !this.text) return;
     if (this.appTooltipOnlyWhenTruncated && !this._isTruncated()) return;
     if (this._showTimeoutId !== null) {
       clearTimeout(this._showTimeoutId);
@@ -274,7 +277,6 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * 改用鍵盤（Tab）移走的照常關
    */
   private _onBlur(): void {
-    this._focusActive = false;
     if (this._tapOutsideListener && lastInputModality() !== 'keyboard') return;
     this._hide();
   }
@@ -318,6 +320,8 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     const host = this.el.nativeElement as HTMLElement;
     this._focusAwayListener = (e: FocusEvent) => {
       if (e.target instanceof Node && host.contains(e.target)) return;
+      // 還沒打開、只是排著：只有用鍵盤移走才取消。程式移焦點（打開選單時放到第一項、送出後移到別處）時滑鼠還停著，照常顯示
+      if (!this._portalRef && lastInputModality() !== 'keyboard') return;
       this.zone.run(() => this._hide());
     };
     this.zone.runOutsideAngular(() => document.addEventListener('focusin', this._focusAwayListener!, true));

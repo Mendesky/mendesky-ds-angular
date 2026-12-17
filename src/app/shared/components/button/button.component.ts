@@ -74,7 +74,7 @@ export class ButtonComponent implements OnChanges, AfterViewInit {
    * 停用的原因（選填）。disabled 為 true 而且這裡有字時：按鈕改用 aria-disabled（Tab 停得到），
    * 滑過、用鍵盤移到時在上方顯示提示框，觸控裝置點一下顯示；報讀軟體從 aria-describedby 念出原因。
    * 點擊、Enter、Space 都沒反應，Enter、Space 按下（keydown）不往外傳，放開（keyup）照常往外傳。外觀跟原生停用一樣。
-   * 處理中（loading）時照處理中（aria-busy、念 loadingLabel），不顯示原因；處理結束時滑鼠或焦點還在按鈕上就接著顯示。
+   * 處理中（loading）時照處理中（aria-busy、念 loadingLabel），不顯示原因；處理結束時滑鼠停在按鈕上、或用鍵盤移到的焦點還在，就接著顯示；用手指或觸控筆點過的不會自己跳出來，再點一下才顯示。
    * 同時設了 clickableWhenDisabled 時以這裡為準（點了不跳紅色提示）
    */
   @Input() disabledReason = '';

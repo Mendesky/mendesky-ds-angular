@@ -324,10 +324,28 @@ describe('MenuItemComponent — disabledReason（停用原因）', () => {
     expect(portals()).toEqual([]);
   });
 
-  it('M21 選項開了「字剛出現就接著顯示」（停用原因用）：變成停用時滑鼠或焦點在上面就顯示', async () => {
-    await create();
-    const dirs = fixture.debugElement.queryAll(By.directive(TooltipDirective)).map((d) => d.injector.get(TooltipDirective));
-    expect(dirs.length).toBeGreaterThan(0);
-    for (const d of dirs) expect(d.appTooltipShowWhenTextAppears).toBeTrue();
+  it('M21 滑鼠停在選項上時才變成停用＋原因：接著顯示原因；手指點過的不自己跳出來（使用者選甲）', async () => {
+    await create((h) => (h.disabledA = false));
+    // 按在選單外會關選單：最後的指標改用滑鼠真的移動兩下來設
+    for (const [x, y] of [[300, 300], [310, 310]]) {
+      document.body.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: x, clientY: y, bubbles: true }));
+    }
+    const real = item('a').matches.bind(item('a'));
+    spyOn(item('a'), 'matches').and.callFake((sel: string) => sel === ':hover' || real(sel));
+    host.disabledA = true;
+    fixture.detectChanges();
+    await wait(SHOW_MS);
+    expect(portals()).toEqual(['請先完成上一步']);
+    item('a').dispatchEvent(new MouseEvent('mouseleave'));
+    await nextFrame();
+    expect(portals()).toEqual([]);
+    host.disabledA = false;
+    fixture.detectChanges();
+    // 手指點在這一項上（點在選單裡，選單不關）
+    item('a').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    host.disabledA = true;
+    fixture.detectChanges();
+    await wait(SHOW_MS);
+    expect(portals()).toEqual([]);
   });
 });

@@ -418,6 +418,44 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
           if (!(await activeIs(p, T))) return '焦點不在按鈕上了（量不到）';
           return (await tooltip(p))?.shown ? '' : '滑鼠移開就關了，焦點還在按鈕上';
         });
+        await cell(`${bname}・按鈕・Tab 到按鈕、滑鼠在別處動一下才變成停用＋原因：照焦點顯示`, async () => {
+          await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+          await frames(p);
+          if ((await p.locator(T).getAttribute('aria-disabled')) === 'true') return '改不成啟用（量不到）';
+          await p.mouse.move(1000, 650);
+          await p.focus('[data-dr-before]');
+          await p.keyboard.press(TAB);
+          if (!(await activeIs(p, T))) return '焦點沒有到按鈕上（量不到）';
+          await p.mouse.move(900, 600);
+          await p.mouse.move(950, 620);
+          await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+          await p.waitForTimeout(SHOW_WAIT);
+          return (await tooltip(p))?.shown ? '' : '焦點是 Tab 移來的，滑鼠動過之後變停用就不顯示';
+        });
+        await cell(`${bname}・按鈕・滑過後 300ms 內程式把焦點移到別處：滑鼠還停著，照常顯示原因`, async () => {
+          if ((await p.locator(T).getAttribute('aria-disabled')) !== 'true') return '按鈕不是停用（量不到）';
+          await p.mouse.move(1000, 650);
+          await p.focus('[data-dr-before]');
+          await p.waitForTimeout(100);
+          await p.hover(T);
+          await p.waitForTimeout(80);
+          await p.evaluate(() => document.querySelector('[data-dr-after]').focus());
+          await p.waitForTimeout(SHOW_WAIT);
+          const t = await tooltip(p);
+          await p.mouse.move(1000, 650);
+          return t?.shown ? '' : '程式移焦點把排著的顯示取消了';
+        });
+        await cell(`${bname}・按鈕・「按了 2 秒後變停用」、滑鼠停著：變停用後接著顯示原因`, async () => {
+          const D = '[data-dr-delayed] button.btn';
+          await p.click('[data-dr-delayed-reset]');
+          await p.click(D);
+          await p.waitForTimeout(2000 + SHOW_WAIT);
+          if ((await p.locator(D).getAttribute('aria-disabled')) !== 'true') return '2 秒後沒有變停用（量不到）';
+          const t = await tooltip(p);
+          await p.mouse.move(1000, 650);
+          await p.click('[data-dr-delayed-reset]');
+          return t?.shown && t.text === '已經送出，處理完才能再送一次' ? '' : `滑鼠停著卻沒有顯示原因（${t?.text ?? '無'}）`;
+        });
         await p.context().close();
       }
       {
@@ -577,29 +615,50 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
         await p.waitForTimeout(200);
         return t?.shown ? '' : '點了之後提示框不見了';
       });
-      // 2026-12-17 第 2 輪審查 B：手指點過啟用的按鈕、之後才變成停用＋原因（:hover 黏在最後點的地方）
-      const tapThenDisable = async () => {
+      // 2026-12-17 第 3 輪（使用者選甲）：手指點過之後按鈕才變成停用＋原因，不自己跳出來，再點一下才顯示
+      const tapThenDisable = async (between) => {
         await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
         await p.waitForTimeout(100);
         if ((await p.locator(T).getAttribute('aria-disabled')) === 'true') return '改不成啟用（量不到）';
         await p.tap(T);
         await p.waitForTimeout(100);
+        if (between) await between();
+        await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+        await p.waitForTimeout(SHOW_WAIT);
+        if (await tooltip(p)) return '點過之後變停用，原因自己跳出來了';
+        await p.tap(T, { force: true });
+        await p.waitForTimeout(100);
+        const t = await tooltip(p);
+        await p.tap('[data-dr-after]');
+        await p.waitForTimeout(200);
+        return t?.shown ? '' : '再點一下沒有顯示原因';
+      };
+      await cell('iPad・點過啟用的按鈕、才變成停用＋原因：不自己跳出來，再點一下才顯示', () => tapThenDisable(null));
+      await cell('iPad・點過按鈕、按了外接鍵盤的鍵才變停用：一樣不跳出來', () => tapThenDisable(() => p.keyboard.press('Shift')));
+      await cell('iPad・點別處、程式把焦點放到按鈕上才變停用：不跳出來', async () => {
         await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
         await p.waitForTimeout(100);
-        return (await tooltip(p))?.shown ? '' : '變成停用後沒有顯示原因';
-      };
-      await cell('iPad・點過啟用的按鈕、才變成停用＋原因：照點一下顯示，4 秒後關', async () => {
-        const problem = await tapThenDisable();
-        if (problem) return problem;
-        await p.waitForTimeout(TAP_HIDE_MS + 300);
-        return (await tooltip(p)) ? '4 秒後還在' : '';
-      });
-      await cell('iPad・點過啟用的按鈕、才變成停用＋原因：點空白處就關', async () => {
-        const problem = await tapThenDisable();
-        if (problem) return problem;
         await p.touchscreen.tap(400, 1000);
-        await p.waitForTimeout(200);
-        return (await tooltip(p)) ? '點空白處後還在' : '';
+        await p.evaluate((s) => document.querySelector(s).focus(), T);
+        await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+        await p.waitForTimeout(SHOW_WAIT);
+        const t = await tooltip(p);
+        await p.evaluate(() => document.activeElement.blur());
+        return t ? '沒點過這顆，原因自己跳出來了' : '';
+      });
+      await cell('iPad・「按了 2 秒後變停用」：點了不自己跳出來，再點一下才顯示', async () => {
+        const D = '[data-dr-delayed] button.btn';
+        await p.tap('[data-dr-delayed-reset]');
+        await p.tap(D);
+        await p.waitForTimeout(2000 + SHOW_WAIT);
+        if ((await p.locator(D).getAttribute('aria-disabled')) !== 'true') return '2 秒後沒有變停用（量不到）';
+        if (await tooltip(p)) return '原因自己跳出來了';
+        await p.tap(D, { force: true });
+        await p.waitForTimeout(100);
+        const t = await tooltip(p);
+        await p.tap('[data-dr-after]');
+        await p.tap('[data-dr-delayed-reset]');
+        return t?.shown && t.text === '已經送出，處理完才能再送一次' ? '' : '再點一下沒有顯示原因';
       });
       await cell('iPad・一般提示照舊藏起來（只有點一下打開的停用原因例外）', async () => {
         // 點一下打開後拿掉觸控標記，等於一般的滑過提示：觸控裝置上要藏起來
@@ -636,9 +695,9 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
 }
 
 /** iPad 的格數 */
-export const IPAD_CELLS = 9;
+export const IPAD_CELLS = 11;
 /** 格數：兩個瀏覽器各量的格數＋Chromium 的強制色彩 2 格＋iPad 的格數 */
-export const PER_BROWSER = 6 + 5 + APPEARANCES.length + SIZES.length + 6 + 5 + 5 + 1 + NARROW_WIDTHS.length * NARROW_ITEMS.length + 6 + 3;
+export const PER_BROWSER = 6 + 5 + APPEARANCES.length + SIZES.length + 6 + 5 + 5 + 1 + NARROW_WIDTHS.length * NARROW_ITEMS.length + 6 + 6;
 export const EXPECTED_CELLS = PER_BROWSER * 2 + 2 + IPAD_CELLS;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

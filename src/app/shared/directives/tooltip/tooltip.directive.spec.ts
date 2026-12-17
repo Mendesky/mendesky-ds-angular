@@ -502,6 +502,7 @@ describe('TooltipDirective — 停用原因用的選項（2026-12-16 審查）',
 
   it('字剛出現時滑鼠、鍵盤焦點都在 host 上：照焦點的規則，滑鼠移開不關，失焦才關', fakeAsync(() => {
     set({ text1: '' });
+    pointer('mouse');
     keyboard();
     el('h1').focus();
     spyOn(el('h1'), 'matches').and.callFake((sel: string) => sel === ':hover');
@@ -516,33 +517,136 @@ describe('TooltipDirective — 停用原因用的選項（2026-12-16 審查）',
     expect(portals().length).toBe(0);
   }));
 
-  it('字剛出現時手指點過（:hover 黏著）：照點一下立刻顯示，點別處就關；觸控筆一樣', fakeAsync(() => {
-    const real = el('h1').matches.bind(el('h1'));
-    spyOn(el('h1'), 'matches').and.callFake((sel: string) => sel === ':hover' || real(sel));
-    for (const type of ['touch', 'pen']) {
-      set({ text1: '' });
-      pointer(type);
-      set({ text1: '第一' });
-      expect(portals().length).withContext(type).toBe(1);
-      el('plain').dispatchEvent(new PointerEvent('pointerdown', { pointerType: type, bubbles: true }));
-      tick();
-      expect(portals().length).withContext(type).toBe(0);
-    }
-  }));
+  // ── 2026-12-17 第 3 輪：字剛出現時看「焦點當初怎麼來的」與「最後的指標是不是滑鼠」，不看最後一次操作（使用者選甲） ──
+  const realMove = (x: number, y: number) =>
+    document.body.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: x, clientY: y, bubbles: true }));
+  const stickyHover = (target: HTMLElement) => {
+    const real = target.matches.bind(target);
+    return spyOn(target, 'matches').and.callFake((sel: string) => sel === ':hover' || real(sel));
+  };
 
-  it('字剛出現時手指點過：4 秒後關；沒開點一下顯示就不顯示（對照）', fakeAsync(() => {
-    set({ text1: '' });
-    pointer('touch');
-    const real = el('h1').matches.bind(el('h1'));
-    spyOn(el('h1'), 'matches').and.callFake((sel: string) => sel === ':hover' || real(sel));
-    set({ text1: '第一' });
+  it('手指、觸控筆點過之後才出現字（:hover 黏著）：不自己跳出來；中間按了鍵、程式把焦點移到別處也一樣；再點一下才顯示', fakeAsync(() => {
+    stickyHover(el('h1'));
+    const interject: Record<string, () => void> = {
+      '沒有': () => undefined,
+      '按了鍵（iPad 外接鍵盤）': () => keyboard(),
+      '程式把焦點移到別處、打字': () => { el('plain').focus(); keyboard(); },
+    };
+    for (const type of ['touch', 'pen']) {
+      for (const [name, act] of Object.entries(interject)) {
+        set({ text1: '' });
+        tapOn(el('h1'), type);
+        act();
+        set({ text1: '第一' });
+        tick(300);
+        expect(portals().length).withContext(`${type}／${name}`).toBe(0);
+        el('plain').blur();
+      }
+    }
+    tapOn(el('h1'));
     expect(portals().length).toBe(1);
     tick(4000);
     expect(portals().length).toBe(0);
-    set({ tap: false, text1: '' });
+  }));
+
+  it('手指點別處、程式把焦點放到 host 上之後才出現字：不自己跳出來（焦點不是鍵盤移來的）', fakeAsync(() => {
+    set({ text1: '' });
+    tapOn(el('plain'));
+    el('h1').focus();
     set({ text1: '第一' });
     tick(300);
     expect(portals().length).toBe(0);
+    el('h1').blur();
+    tick();
+  }));
+
+  it('用 Tab 移到 host、之後滑鼠在別處動了一下才出現字：照焦點顯示（焦點怎麼來的不變）', fakeAsync(() => {
+    set({ text1: '' });
+    keyboard();
+    el('h1').focus();
+    realMove(500, 500);
+    realMove(510, 510);
+    set({ text1: '第一' });
+    tick(300);
+    expect(portals().length).toBe(1);
+    el('h1').blur();
+    tick();
+    expect(portals().length).toBe(0);
+  }));
+
+  it('用 Tab 移到 host、再把滑鼠移上去才出現字：照焦點，滑鼠移開不關，失焦才關', fakeAsync(() => {
+    set({ text1: '' });
+    keyboard();
+    el('h1').focus();
+    realMove(500, 500);
+    realMove(20, 20);
+    stickyHover(el('h1'));
+    set({ text1: '第一' });
+    tick(300);
+    expect(portals().length).toBe(1);
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    expect(portals().length).toBe(1);
+    el('h1').blur();
+    tick();
+    expect(portals().length).toBe(0);
+  }));
+
+  it('字是空的時候失焦，焦點的記錄照樣清掉：之後滑鼠點上來、才出現字的，滑鼠移開就關', fakeAsync(() => {
+    keyboard();
+    el('h1').focus();
+    tick(300);
+    expect(portals().length).toBe(1);
+    set({ text1: '' });
+    tick();
+    expect(portals().length).toBe(0);
+    keyboard();
+    el('h1').blur();
+    pointer('mouse');
+    el('h1').focus();
+    stickyHover(el('h1'));
+    set({ text1: '第一' });
+    tick(300);
+    expect(portals().length).toBe(1);
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    expect(portals().length).toBe(0);
+    el('h1').blur();
+    tick();
+  }));
+
+  it('appTooltipExclusive：排著要開的 300ms 內程式移焦點（不是鍵盤）：不取消，滑鼠停著照常顯示', fakeAsync(() => {
+    pointer('mouse');
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(100);
+    el('plain').focus();
+    tick(300);
+    expect(portals().length).toBe(1);
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    el('plain').blur();
+    tick();
+  }));
+
+  it('appTooltipExclusive：排著要開時字變成空的：取消，焦點的監聽一起拿掉', fakeAsync(() => {
+    let live = 0;
+    const add = document.addEventListener.bind(document);
+    const remove = document.removeEventListener.bind(document);
+    spyOn(document, 'addEventListener').and.callFake(((t: string, l: EventListenerOrEventListenerObject, o?: boolean | AddEventListenerOptions) => {
+      if (t === 'focusin') live++;
+      add(t, l, o);
+    }) as typeof document.addEventListener);
+    spyOn(document, 'removeEventListener').and.callFake(((t: string, l: EventListenerOrEventListenerObject, o?: boolean | EventListenerOptions) => {
+      if (t === 'focusin') live--;
+      remove(t, l, o);
+    }) as typeof document.removeEventListener);
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(100);
+    expect(live).toBe(1);
+    set({ text1: '' });
+    expect(live).toBe(0);
+    tick(300);
+    expect(portals().length).toBe(0);
+    expect(live).toBe(0);
   }));
 
   it('appTooltipExclusive：滑過排著要開的 300ms 內焦點移到別處，取消，不會之後才跳出來；沒開這個時照舊顯示（對照）', fakeAsync(() => {

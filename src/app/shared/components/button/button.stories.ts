@@ -404,7 +404,13 @@ export const LoadingInModal: Story = {
 export const DisabledReason: Story = {
   name: '停用：滑過顯示原因',
   render: () => ({
-    props: { disabled: true, clicks: 0, outerKeys: 0, outerClicks: 0 },
+    props: {
+      disabled: true, clicks: 0, outerKeys: 0, outerClicks: 0, delayed: false,
+      // 按了 2 秒後才變成停用＋原因：看「按下去之後才變停用」時原因怎麼出現（用手指或觸控筆點的不會自己跳出來，再點一下才顯示）
+      disableLater(this: { delayed: boolean }) {
+        setTimeout(() => { this.delayed = true; }, 2000);
+      },
+    },
     template: `
       <div data-dr-outer style="padding:56px 16px 16px;display:flex;gap:12px;align-items:center;"
         (keydown)="outerKeys = outerKeys + 1" (click)="outerClicks = outerClicks + 1">
@@ -414,6 +420,12 @@ export const DisabledReason: Story = {
         <app-button data-dr-native variant="filled" color="primary" size="M" text="原生停用" [disabled]="true"></app-button>
         <button data-dr-after type="button">後一個</button>
         <button data-dr-toggle type="button" (click)="disabled = !disabled">切換停用</button>
+      </div>
+      <div style="padding:40px 16px 16px;display:flex;gap:12px;align-items:center;">
+        <app-button data-dr-delayed variant="filled" color="primary" size="M" text="送出"
+          [disabled]="delayed" disabledReason="已經送出，處理完才能再送一次" (btnClick)="disableLater()"></app-button>
+        <span style="font-size:12px;color:#686868;">按了 2 秒後變成停用</span>
+        <button data-dr-delayed-reset type="button" (click)="delayed = false">重設</button>
       </div>
       <p style="font-size:12px;color:#686868;margin:0 16px;">
         匯入送出 <span data-dr-clicks>{{ clicks }}</span> 次；外層收到按鍵 <span data-dr-outer-keys>{{ outerKeys }}</span> 次、點擊 <span data-dr-outer-clicks>{{ outerClicks }}</span> 次
