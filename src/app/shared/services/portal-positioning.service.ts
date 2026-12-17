@@ -69,6 +69,12 @@ export interface AttachOptions {
    */
   disableFlip?: boolean;
   /**
+   * 兩側都放不下時依序改試的方向（opt-in，2026-12-16 選單停用原因）。先照 placement 判斷、放不下再翻到對側（原本的翻轉）；
+   * 翻完這一側還是放不下，才依序試這裡的方向，用第一個放得下的；全都放不下就用第一個。
+   * 例：['bottom', 'top']＝右側 → 左側 → 下方 → 上方。沒給就跟原本一樣：兩側都放不下時留在這一側、夾回視窗內（會蓋住觸發元素）
+   */
+  fallbackPlacements?: readonly Placement[];
+  /**
    * 縮放動畫的原點放在觸發點那一側（opt-in）。每次定位都依實際開的方向（翻轉後）重設
    * panel 的 transform-origin：往下開放在面板上緣外、觸發點中線；翻到上方放在面板下緣外；
    * 左右開同理。彈出元件「從觸發點展開、關閉縮回觸發點」靠它（styles/_popover-motion.scss）。
@@ -147,7 +153,7 @@ class InternalOverlayRef implements PortalOverlayRef {
     private readonly panelEl: HTMLElement,
     private placement: Placement,
     private readonly options: Required<Pick<AttachOptions,
-      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean; originAtAnchor?: boolean },
+      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean; fallbackPlacements?: readonly Placement[]; originAtAnchor?: boolean },
     private readonly modalStackSize: number,
     private readonly zIndex: number,
     private readonly removeFromService: (ref: InternalOverlayRef) => void,
@@ -278,6 +284,14 @@ class InternalOverlayRef implements PortalOverlayRef {
           placement = 'left';
         }
       }
+    }
+
+    // 改試的方向（opt-in）：翻轉後這一側還是放不下，依序改試，用第一個放得下的；全都放不下就用第一個
+    const fallbacks = this.options.fallbackPlacements;
+    if (!this.options.disableFlip && fallbacks?.length) {
+      const fits = (p: Placement): boolean =>
+        p.startsWith('bottom') ? fitsBelow : p.startsWith('top') ? fitsAbove : p === 'left' ? fitsLeft : fitsRight;
+      if (!fits(placement)) placement = fallbacks.find(fits) ?? fallbacks[0];
     }
 
     // 通知 caller effective placement 是否改變（viewport flip 後同步箭頭等 UI 元素）
@@ -597,7 +611,7 @@ export class PortalPositioningService {
   private create(anchor: Anchor, panelEl: HTMLElement, options?: AttachOptions): PortalOverlayRef {
     this.ensureDocumentListeners();
     const merged: Required<Pick<AttachOptions,
-      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean; originAtAnchor?: boolean } = {
+      'trackScroll' | 'closeOnModalOpen' | 'closeOnClickOutside' | 'closeOnEscape' | 'scrollContainerStrategy' | 'gap'>> & { onClose?: (reason: CloseReason) => void; onPlacementChange?: (placement: Placement) => void; ancestorAnchorEl?: HTMLElement; companionEls?: () => ReadonlyArray<Element | null | undefined>; stableFlipHeight?: number; boundMaxHeight?: number; disableFlip?: boolean; fallbackPlacements?: readonly Placement[]; originAtAnchor?: boolean } = {
       trackScroll: options?.trackScroll ?? true,
       closeOnModalOpen: options?.closeOnModalOpen ?? false,
       closeOnClickOutside: options?.closeOnClickOutside ?? false,
@@ -615,6 +629,7 @@ export class PortalPositioningService {
       stableFlipHeight: options?.stableFlipHeight,
       boundMaxHeight: options?.boundMaxHeight,
       disableFlip: options?.disableFlip,
+      fallbackPlacements: options?.fallbackPlacements,
       originAtAnchor: options?.originAtAnchor,
     };
     const placement: Placement = options?.placement ?? 'bottom';

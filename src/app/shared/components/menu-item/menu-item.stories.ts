@@ -354,6 +354,8 @@ const disabledReasonMenu = (align: 'left' | 'right') => `
           <app-menu-item data-dr-item="ok" label="從檔案匯入" (itemClick)="picked = picked + 1; open = false"></app-menu-item>
           <app-menu-item data-dr-item="second" label="從來源二匯入" [disabled]="true"
             disabledReason="先完成上一步才能使用"></app-menu-item>
+          <app-menu-item data-dr-item="long" label="從共用資料夾匯入" [disabled]="true"
+            disabledReason="共用資料夾的權限還沒開通，請先到設定頁申請存取權限，核准後才能從這裡匯入檔案"></app-menu-item>
         </app-action-menu>
       }
     </span>

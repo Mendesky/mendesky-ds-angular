@@ -250,6 +250,41 @@ describe('PortalPositioningService', () => {
     });
   });
 
+  describe('fallbackPlacements（2026-12-16 選單停用原因：兩側都放不下改放下方、上方）', () => {
+    // 觸發元素 (100,150)–(300,182)；面板寬等於視窗寬：左右都放不下
+    function place(fallbackPlacements: readonly Placement[] | undefined, anchorTop = 150, panelW = window.innerWidth) {
+      const panel = track(makePanelEl());
+      panel.style.cssText = `position: fixed; width: ${panelW}px; height: 40px;`;
+      let placement: Placement | null = null;
+      const anchor = { top: anchorTop, left: 100, right: 300, bottom: anchorTop + 32, width: 200, height: 32 };
+      const ref = service.attach(tRef(anchor), new ElementRef(panel), {
+        placement: 'right', gap: 8, fallbackPlacements, onPlacementChange: (p) => (placement = p),
+      });
+      ref.reposition();
+      return { placement: placement as Placement | null, top: parseFloat(panel.style.top), anchor };
+    }
+
+    it('左右都放不下：放到觸發元素下方，不蓋住它', () => {
+      const r = place(['bottom', 'top']);
+      expect(r.placement).toBe('bottom');
+      expect(r.top).toBeGreaterThanOrEqual(r.anchor.bottom + 8);
+    });
+
+    it('下方也放不下：放到上方，不蓋住它', () => {
+      const r = place(['bottom', 'top'], window.innerHeight - 40);
+      expect(r.placement).toBe('top');
+      expect(r.top + 40).toBeLessThanOrEqual(r.anchor.top - 8);
+    });
+
+    it('右側放得下：照舊放右側（改試的方向用不到）', () => {
+      expect(place(['bottom', 'top'], 150, 50).placement).toBe('right');
+    });
+
+    it('沒給改試的方向：跟原本一樣留在右側（對照）', () => {
+      expect(place(undefined).placement).toBe('right');
+    });
+  });
+
   // ── API surface ──────────────────────────────────────────────────────────────
 
   describe('API surface', () => {

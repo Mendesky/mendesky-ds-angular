@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, NgZone } from '@angular/core';
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ButtonComponent } from './button.component';
 import { TOOLTIP_TAP_HIDE_MS } from '../../directives/tooltip/tooltip.directive';
@@ -16,7 +16,7 @@ import { lastInputModality } from '../action-menu/menu-context';
   imports: [ButtonComponent],
   template: `
     <div class="outer" (keydown)="outerKeys = outerKeys + 1">
-      <app-button class="ctl" text="匯入" [disabled]="disabled" [disabledReason]="reason" [loading]="loading"
+      <app-button class="ctl" text="匯入" [disabled]="disabled" [disabledReason]="reason" [loading]="loading" loadingLabel="匯入中"
         [clickableWhenDisabled]="clickableWhenDisabled" [disabledMessage]="'紅色提示'"
         (btnClick)="clicks = clicks + 1" (disabledClick)="disabledClicks = disabledClicks + 1"
         (click)="hostClicks = hostClicks + 1"></app-button>
@@ -228,9 +228,17 @@ describe('ButtonComponent — disabledReason（停用原因）', () => {
     document.querySelectorAll('app-form-error-portal').forEach((n) => n.remove());
   });
 
-  it('B15 停用＋原因＋處理中：不顯示原因，焦點照樣停得到', fakeAsync(() => {
+  it('B15 停用＋原因＋處理中：不顯示原因，焦點照樣停得到；照處理中（aria-busy、念 loadingLabel），點擊、Enter、Space 沒反應', fakeAsync(() => {
     set({ loading: true });
     expect(btn().disabled).toBeFalse();
+    expect(btn().getAttribute('aria-disabled')).toBe('true');
+    expect(btn().getAttribute('aria-busy')).toBe('true');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="status"]')!.textContent!.trim()).toBe('匯入中');
+    btn().click();
+    for (const k of ['Enter', ' ']) btn().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(host.clicks).toBe(0);
+    expect(host.disabledClicks).toBe(0);
     expect(btn().hasAttribute('aria-describedby')).toBeFalse();
     // 報讀用的原因文字也不放（沒有 describedby 指它，留著只是多一個空元素）
     expect((fixture.nativeElement as HTMLElement).querySelector('[id^="app-button-reason-"]')).toBeNull();
@@ -238,6 +246,78 @@ describe('ButtonComponent — disabledReason（停用原因）', () => {
     tick(300);
     expect(portal()).toBeNull();
   }));
+
+  it('B17 沒設原因的一般按鈕：滑過、拿到焦點、點一下都不回到 Angular（不跑變更偵測）', fakeAsync(() => {
+    set({ disabled: false, reason: '' });
+    const zone = TestBed.inject(NgZone);
+    let unstable = 0;
+    const sub = zone.onUnstable.subscribe(() => unstable++);
+    btn().dispatchEvent(new MouseEvent('mouseenter'));
+    btn().dispatchEvent(new MouseEvent('mouseleave'));
+    btn().dispatchEvent(new FocusEvent('focus'));
+    btn().dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+    sub.unsubscribe();
+    expect(unstable).toBe(0);
+  }));
+
+  it('B18 焦點（鍵盤）在按鈕上時才變成停用＋原因：不用移走再回來，接著顯示原因', fakeAsync(() => {
+    set({ disabled: false });
+    lastInput('keyboard');
+    btn().focus();
+    tick(300);
+    expect(portal()).toBeNull();
+    set({ disabled: true });
+    tick(300);
+    expect(portal()?.textContent?.trim()).toBe('請先選擇來源');
+    btn().blur();
+    tick();
+  }));
+
+  it('B19 停用＋原因＋處理中、焦點在按鈕上：處理結束時接著顯示原因', fakeAsync(() => {
+    set({ loading: true });
+    lastInput('keyboard');
+    btn().focus();
+    tick(300);
+    expect(portal()).toBeNull();
+    set({ loading: false });
+    tick(300);
+    expect(portal()?.textContent?.trim()).toBe('請先選擇來源');
+    btn().blur();
+    tick();
+  }));
+
+  it('B20 提示框開著按 Esc：只關提示框，這次按鍵不往外傳（外層對話框不會跟著關）；再按一次才往外傳', fakeAsync(() => {
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    document.addEventListener('keydown', onDoc);
+    try {
+      lastInput('keyboard');
+      btn().focus();
+      tick(300);
+      expect(portal()).not.toBeNull();
+      btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(portal()).toBeNull();
+      expect(outer).toBe(0);
+      btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(outer).toBe(1);
+    } finally {
+      document.removeEventListener('keydown', onDoc);
+    }
+  }));
+
+  it('B21 停用＋原因時按住 Space，改成啟用後才放開：放開不算點一下（擋掉預設動作）；沒按住的放開照常（對照）', () => {
+    btn().focus();
+    btn().dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    set({ disabled: false });
+    const up = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+    btn().dispatchEvent(up);
+    expect(up.defaultPrevented).toBeTrue();
+    const again = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+    btn().dispatchEvent(again);
+    expect(again.defaultPrevented).toBeFalse();
+    expect(host.clicks).toBe(0);
+  });
 
   describe('B16 觸控（2026-12-16 使用者選 A：點一下顯示）', () => {
     const tap = (el: Element) => {
@@ -278,7 +358,7 @@ describe('ButtonComponent — disabledReason（停用原因）', () => {
     }));
 
     it('「點到別的地方」的監聽：點幾次都只加一個，關掉後拿掉', fakeAsync(() => {
-      // 「最後一次操作」的整頁監聽第一次用到才裝、永久留著，先裝好免得算進來；
+      // 「最後一次操作」的整頁監聽在 menu-context 載入時就裝好了（不會在這裡加）；
       // 定位服務的整頁監聽用物件參數（{ capture: true }），這裡只算提示框自己用 true 加的
       lastInputModality();
       const added: EventListenerOrEventListenerObject[] = [];

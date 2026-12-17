@@ -42,6 +42,9 @@
   background: #e7e7e7 !important;
   color: #d3d3d3 !important;
   border-color: transparent !important;
+  /* elevated 滑過會加陰影，看起來像可以按；原生停用（pointer-events: none）進不了 :hover，沒有陰影。
+     停用而且有原因、「停用但可點」都要能滑過，所以在這裡拿掉（2026-12-16，焦點框是 outline，不受影響） */
+  box-shadow: none !important;
   cursor: pointer;
 }
 

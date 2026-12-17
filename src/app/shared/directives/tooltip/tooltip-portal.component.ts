@@ -16,9 +16,9 @@ export class TooltipPortalComponent {
   @Input() text = '';
   @Input() direction: TooltipPortalDirection = 'top';
   @Input() tooltipStyle: TooltipPortalStyle = 'default';
-  /** 長文字換行：文字最寬 520px，超過就換行（無空白的長檔名也會斷）；預設關閉 */
+  /** 長文字換行：文字最寬 520px（窄畫面不超過視窗寬減 40px），超過就換行（無空白的長檔名也會斷）；預設關閉 */
   @Input() wrap = false;
-  /** 觸控裝置也顯示（觸控點一下打開的，見 TooltipDirective 的 appTooltipShowOnTap）；預設 false，觸控裝置藏起來 */
+  /** 觸控裝置也顯示（開了 TooltipDirective 的 appTooltipShowOnTap 的提示框，不論滑過、鍵盤或點一下打開）；預設 false，觸控裝置藏起來 */
   @Input() showOnTouch = false;
 
   @HostBinding('class') get hostClass(): string {

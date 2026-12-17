@@ -52,8 +52,9 @@
 
 // 長文字換行（[appTooltipWrap]）：沒有最大寬度時，90 字無空白的檔名會把 tooltip 撐到 1735px。
 // 520px 沿用文件清單原型的實測值；overflow-wrap: anywhere 讓沒有空白的長檔名也能斷行。
+// 窄畫面（手機、放大到 400%）文字不超過視窗寬減 40px（外框左右內距 16px×2，離視窗邊各 4px），不然放在下方時會超出視窗（2026-12-16）
 .tooltip__text--wrap {
-  max-width: 520px;
+  max-width: min(520px, calc(100vw - 40px));
   overflow-wrap: anywhere;
 }
 
@@ -110,6 +111,6 @@
    看「有沒有滑鼠」，不看視窗寬度：電腦視窗拉窄照樣顯示，iPad 不論直放橫放都藏。
    條件跟 tooltips.component.scss、number-list.component.scss 同一個，改的話三處一起改。 */
 @media (hover: none) and (pointer: coarse) {
-  /* 例外：觸控點一下打開的（appTooltipShowOnTap，給停用原因用；2026-12-16 使用者選 A）照樣顯示 */
+  /* 例外：開了點一下顯示的（appTooltipShowOnTap，給停用原因用；2026-12-16 使用者選 A）照樣顯示，不論點一下、鍵盤或觸控板打開 */
   :host(:not(.tooltip-portal--touch)) { display: none !important; }
 }

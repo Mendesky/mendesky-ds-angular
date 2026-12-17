@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, NgZone } from '@angular/core';
 import { ApplicationRef } from '@angular/core';
 import { TestBed, ComponentFixture, fakeAsync, tick } from '@angular/core/testing';
 import { TooltipDirective } from './tooltip.directive';
@@ -296,5 +296,248 @@ describe('TooltipDirective — 觸控點一下（appTooltipShowOnTap）', () => 
     host.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
     expect(document.querySelector('app-tooltip-portal')).toBeNull();
     tick(300);
+  }));
+});
+
+/**
+ * 2026-12-16 審查（ds-angular#113）補的行為：
+ * - 字是空的：host 的事件不回到 Angular（不跑變更偵測）
+ * - 字從空的變成有字時，滑鼠或焦點已經在 host 上：接著顯示
+ * - appTooltipExclusive：同一時間只留一個、焦點移走就關
+ * - appTooltipShowOnTap：觸控裝置上用滑過、鍵盤打開的也看得到（觸控標記）；觸控筆算點一下；
+ *   Safari 點一下清掉焦點時不關；配 appTooltipOnlyWhenTruncated 時沒截斷不顯示
+ * - appTooltipEscapeStops：第一次 Esc 只關提示框，不往外傳
+ * - 鍵盤焦點還在時，滑鼠移開不關
+ */
+@Component({
+  standalone: true,
+  imports: [TooltipDirective],
+  template: `
+    <button class="h1" type="button" [appTooltip]="text1" appTooltipFocusTrigger="keyboard"
+      [appTooltipShowOnTap]="tap" [appTooltipExclusive]="excl" [appTooltipEscapeStops]="esc"
+      [appTooltipOnlyWhenTruncated]="trunc">一</button>
+    <button class="h2" type="button" [appTooltip]="'第二'" appTooltipFocusTrigger="keyboard" [appTooltipExclusive]="excl">二</button>
+    <button class="plain" type="button">其他</button>
+  `,
+})
+class OptHostComponent {
+  text1 = '第一';
+  tap = true;
+  excl = true;
+  esc = true;
+  trunc = false;
+}
+
+describe('TooltipDirective — 停用原因用的選項（2026-12-16 審查）', () => {
+  let fixture: ComponentFixture<OptHostComponent>;
+  let host: OptHostComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [OptHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(OptHostComponent);
+    host = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  const el = (c: string) => fixture.nativeElement.querySelector(`.${c}`) as HTMLButtonElement;
+  const portals = () => Array.from(document.querySelectorAll('app-tooltip-portal')) as HTMLElement[];
+  const set = (patch: Partial<OptHostComponent>) => {
+    Object.assign(host, patch);
+    fixture.detectChanges();
+  };
+  const keyboard = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+  const pointer = (type = 'mouse') => document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: type, bubbles: true }));
+  const tapOn = (target: Element, type = 'touch') => {
+    target.dispatchEvent(new PointerEvent('pointerdown', { pointerType: type, bubbles: true }));
+    target.dispatchEvent(new PointerEvent('pointerup', { pointerType: type, bubbles: true }));
+  };
+  const fire = (target: Element) => {
+    target.dispatchEvent(new MouseEvent('mouseenter'));
+    target.dispatchEvent(new MouseEvent('mouseleave'));
+    target.dispatchEvent(new FocusEvent('focus'));
+    target.dispatchEvent(new FocusEvent('blur'));
+    target.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  };
+
+  it('字是空的：滑過、焦點、點一下、按鍵都不回到 Angular（不跑變更偵測）；有字時才回去（對照）', fakeAsync(() => {
+    const zone = TestBed.inject(NgZone);
+    let unstable = 0;
+    const sub = zone.onUnstable.subscribe(() => unstable++);
+    // fixture.detectChanges 自己也會進 zone，先改好字再歸零
+    set({ text1: '' });
+    unstable = 0;
+    fire(el('h1'));
+    expect(unstable).toBe(0);
+    set({ text1: '第一' });
+    unstable = 0;
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    expect(unstable).toBeGreaterThan(0);
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick(300);
+    sub.unsubscribe();
+  }));
+
+  it('字從空的變成有字時焦點（鍵盤）已經在 host 上：接著顯示', fakeAsync(() => {
+    set({ text1: '' });
+    keyboard();
+    el('h1').focus();
+    tick(300);
+    expect(portals().length).toBe(0);
+    set({ text1: '第一' });
+    tick(300);
+    expect(portals().map((n) => n.textContent!.trim())).toEqual(['第一']);
+    el('h1').blur();
+    tick();
+  }));
+
+  it('字從空的變成有字時滑鼠已經在 host 上：接著顯示；滑鼠、焦點都不在就不顯示（對照）', fakeAsync(() => {
+    set({ text1: '' });
+    set({ text1: '第一' });
+    tick(300);
+    expect(portals().length).toBe(0);
+    set({ text1: '' });
+    spyOn(el('h1'), 'matches').and.callFake((sel: string) => sel === ':hover');
+    set({ text1: '第一' });
+    tick(300);
+    expect(portals().length).toBe(1);
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+  }));
+
+  it('appTooltipExclusive：另一個打開時先關掉這一個，畫面上只留一個', fakeAsync(() => {
+    keyboard();
+    el('h1').focus();
+    tick(300);
+    expect(portals().length).toBe(1);
+    el('h2').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portals().map((n) => n.textContent!.trim())).toEqual(['第二']);
+    el('h2').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+  }));
+
+  it('appTooltipExclusive：滑過打開後，焦點移到別的元素就關；沒開這個時照舊留著（對照）', fakeAsync(() => {
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portals().length).toBe(1);
+    keyboard();
+    el('plain').focus();
+    tick();
+    expect(portals().length).toBe(0);
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    el('plain').blur();
+    set({ excl: false });
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    el('plain').focus();
+    tick();
+    expect(portals().length).toBe(1);
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+  }));
+
+  it('appTooltipShowOnTap：滑過、鍵盤打開的也加觸控標記（iPad 接觸控板、鍵盤看得到）；沒開就不加（對照）', fakeAsync(() => {
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portals()[0].classList.contains('tooltip-portal--touch')).toBeTrue();
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    keyboard();
+    el('h1').focus();
+    tick(300);
+    expect(portals()[0].classList.contains('tooltip-portal--touch')).toBeTrue();
+    el('h1').blur();
+    tick();
+    set({ tap: false });
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portals()[0].classList.contains('tooltip-portal--touch')).toBeFalse();
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+  }));
+
+  it('appTooltipShowOnTap：觸控筆點一下也立刻顯示', fakeAsync(() => {
+    tapOn(el('h1'), 'pen');
+    expect(portals().length).toBe(1);
+    tapOn(el('plain'), 'pen');
+    tick();
+    expect(portals().length).toBe(0);
+    tick(4000);
+  }));
+
+  it('點一下打開後 host 失焦（Safari 點按鈕會清掉原本的焦點）：不關；改用 Tab 移走照常關（對照）', fakeAsync(() => {
+    pointer();
+    el('h1').focus();
+    tapOn(el('h1'));
+    expect(portals().length).toBe(1);
+    el('h1').blur();
+    tick();
+    expect(portals().length).toBe(1);
+    el('h1').focus();
+    keyboard();
+    el('h1').blur();
+    tick();
+    expect(portals().length).toBe(0);
+    tick(4000);
+  }));
+
+  it('appTooltipOnlyWhenTruncated 配點一下：沒被截斷，點了不顯示', fakeAsync(() => {
+    set({ trunc: true });
+    tapOn(el('h1'));
+    expect(portals().length).toBe(0);
+    tick(4000);
+  }));
+
+  it('appTooltipEscapeStops：第一次 Esc 只關提示框、不往外傳；第二次才往外傳；沒開時第一次就往外傳（對照）', fakeAsync(() => {
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    document.addEventListener('keydown', onDoc);
+    try {
+      keyboard();
+      el('h1').focus();
+      tick(300);
+      expect(portals().length).toBe(1);
+      el('h1').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(portals().length).toBe(0);
+      expect(outer).toBe(0);
+      el('h1').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(outer).toBe(1);
+      el('h1').blur();
+      set({ esc: false });
+      keyboard();
+      el('h1').focus();
+      tick(300);
+      expect(portals().length).toBe(1);
+      el('h1').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(outer).toBe(2);
+      el('h1').blur();
+      tick();
+    } finally {
+      document.removeEventListener('keydown', onDoc);
+    }
+  }));
+
+  it('鍵盤焦點還在時，滑鼠經過再移開：不關（WCAG 1.4.13 持續）；失焦才關', fakeAsync(() => {
+    keyboard();
+    el('h1').focus();
+    tick(300);
+    expect(portals().length).toBe(1);
+    el('h1').dispatchEvent(new MouseEvent('mouseenter'));
+    el('h1').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    expect(portals().length).toBe(1);
+    el('h1').blur();
+    tick();
+    expect(portals().length).toBe(0);
   }));
 });

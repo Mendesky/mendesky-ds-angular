@@ -7,6 +7,9 @@
 //     13 種外觀與 5 種尺寸的外觀都跟原生停用一樣、強制色彩（只有 Chromium 模擬得了）字與框線跟原生停用一樣、觸控點一下顯示 4 秒。
 //   app-menu-item：滑鼠點開選單不自己跳、滑過在右側顯示、鍵盤移到顯示／移走消失、Enter 沒反應選單不關、Esc 選單與提示框一起關、
 //     選單貼右邊時換到左側而且不超出視窗、報讀說明、觸控點一下顯示而且選單不關。
+//   2026-12-16 審查補：滑鼠停在上面時才變成停用＋原因也顯示；選單裡滑鼠、鍵盤混用只留一個；
+//     窄畫面（390px、320px）兩側都放不下時放在選項下方，不蓋住選項；外觀多量陰影、框線與按下；
+//     iPad 接鍵盤、觸控板時看得到，按鈕本來有焦點時點一下不會一閃就不見。
 //
 // 自己驗自己：--break '<css>' 在量之前加樣式；--break-js '<js>' 在頁面載入後執行一段程式。
 // --shots <目錄> 存截圖（給 PR 說明的外觀表用）。
@@ -21,7 +24,11 @@ import { APPEARANCES } from './check-button-loading.mjs';
 
 export const REASON = '請先選擇來源';
 /** 原生停用的外觀：停用而且有原因時要一模一樣 */
-export const DISABLED_LOOK = { bg: '#e7e7e7', color: '#d3d3d3', cursor: 'not-allowed' };
+export const DISABLED_LOOK = { bg: '#e7e7e7', color: '#d3d3d3', cursor: 'not-allowed', shadow: 'none', border: 'rgba(0, 0, 0, 0)' };
+/** 窄畫面：手機寬 390px；桌機 1280px 放大到 400% 等於寬 320px */
+export const NARROW_WIDTHS = [390, 320];
+/** 窄畫面量的選項：短原因、會換行的長原因 */
+export const NARROW_ITEMS = ['first', 'long'];
 export const SIZES = ['XXS', 'XS', 'S', 'M', 'L'];
 /** 提示框跟按鈕的距離（定位服務的 gap） */
 export const GAP = 8;
@@ -49,6 +56,10 @@ const rectOf = (page, sel) => page.evaluate((s) => {
   const r = document.querySelector(s).getBoundingClientRect();
   return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
 }, sel);
+/** 畫面上看得到的提示框有幾個 */
+const tooltipCount = (page) => page.evaluate(() => [...document.querySelectorAll('app-tooltip-portal')]
+  .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0).length);
+const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 const activeIs = (page, sel) => page.evaluate((s) => document.activeElement === document.querySelector(s), sel);
 const num = (page, sel) => page.evaluate((s) => +document.querySelector(s).textContent.trim(), sel);
 
@@ -185,6 +196,19 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
           await frames(p, 3);
           return (await activeIs(p, T)) ? '' : '焦點在按鈕上時變停用，焦點掉了';
         });
+        await cell(`${bname}・按鈕・滑鼠停在上面時才變成停用＋原因：不用移開就顯示原因`, async () => {
+          await p.mouse.move(5, 5);
+          await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+          await frames(p);
+          if ((await p.locator(T).getAttribute('aria-disabled')) === 'true') return '改不成啟用（量不到）';
+          await p.hover(T);
+          await p.waitForTimeout(SHOW_WAIT);
+          if (await tooltip(p)) return '啟用時就有提示框（量不到）';
+          await p.evaluate(() => document.querySelector('[data-dr-toggle]').click());
+          await p.waitForTimeout(SHOW_WAIT);
+          const t = await tooltip(p);
+          return t?.shown && t.text === REASON ? '' : '變成停用後滑鼠還在上面，沒有顯示原因';
+        });
         await p.context().close();
       }
       // ── 按鈕：各種外觀、尺寸、內容 ──
@@ -196,15 +220,24 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
             const look = async () => p.evaluate((s) => {
               const el = document.querySelector(s);
               const cs = getComputedStyle(el);
-              return { bg: cs.backgroundColor, color: cs.color, cursor: cs.cursor, native: el.disabled, aria: el.getAttribute('aria-disabled') };
+              return {
+                bg: cs.backgroundColor, color: cs.color, cursor: cs.cursor, shadow: cs.boxShadow, border: cs.borderTopColor,
+                native: el.disabled, aria: el.getAttribute('aria-disabled'),
+              };
             }, sel);
             const n = await look();
             if (n.native || n.aria !== 'true') return '不是 aria-disabled（或還是原生停用）';
             await p.hover(sel);
             const h = await look();
-            for (const [state, v] of [['平常', n], ['滑過', h]]) {
-              if (own(v.bg) !== DISABLED_LOOK.bg || own(v.color) !== DISABLED_LOOK.color || v.cursor !== DISABLED_LOOK.cursor) {
-                return `${state}：底 ${own(v.bg)}、字 ${own(v.color)}、游標 ${v.cursor}`;
+            // 按下：滑鼠按著量，再到按鈕外面放開（停用的按鈕點了本來就沒反應）
+            await p.mouse.down();
+            const d = await look();
+            await p.mouse.move(1000, 650);
+            await p.mouse.up();
+            for (const [state, v] of [['平常', n], ['滑過', h], ['按下', d]]) {
+              if (own(v.bg) !== DISABLED_LOOK.bg || own(v.color) !== DISABLED_LOOK.color || v.cursor !== DISABLED_LOOK.cursor
+                || v.shadow !== DISABLED_LOOK.shadow || v.border !== DISABLED_LOOK.border) {
+                return `${state}：底 ${own(v.bg)}、字 ${own(v.color)}、游標 ${v.cursor}、陰影 ${v.shadow}、框線 ${v.border}`;
               }
             }
             return '';
@@ -333,6 +366,28 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
           if (!(await p.$(ITEM('second')))) return '選單關了';
           return (await num(p, '[data-dr-picked]')) ? '選到了' : '';
         });
+        await cell(`${bname}・選單・滑鼠停在停用選項、再用方向鍵移走：只留一個原因`, async () => {
+          // 接在 Enter、Space 那格後面：焦點在「從來源二匯入」（停用，原因顯示中）。這格最後焦點停在可以用的選項，
+          // 所以要排在按 Enter 的格子後面，不然 Enter 會真的選到。滑鼠停到「從來源一匯入」（停用）：只剩來源一的原因
+          await p.hover(ITEM('first'));
+          await p.waitForTimeout(SHOW_WAIT);
+          let n = await tooltipCount(p);
+          let t = await tooltip(p);
+          if (n !== 1 || t?.text !== '來源一還沒有資料') return `滑過後有 ${n} 個提示框（${t?.text ?? '無'}）`;
+          // 滑鼠不動，用方向鍵移到「從共用資料夾匯入」（停用）：來源一的收掉，只剩它的
+          await p.keyboard.press('ArrowDown');
+          await p.waitForTimeout(SHOW_WAIT);
+          n = await tooltipCount(p);
+          t = await tooltip(p);
+          if (n !== 1 || !t?.text.startsWith('共用資料夾')) return `方向鍵移到另一個停用項後有 ${n} 個提示框（${t?.text ?? '無'}）`;
+          // 再移到可以用的「從檔案匯入」：全部收掉（↓ 繞回第一項，再 ↓ 到「從檔案匯入」）
+          await p.keyboard.press('ArrowDown');
+          await p.keyboard.press('ArrowDown');
+          await p.waitForTimeout(SHOW_WAIT);
+          if (!(await activeIs(p, ITEM('ok')))) return '焦點沒有到「從檔案匯入」（量不到）';
+          n = await tooltipCount(p);
+          return n === 0 ? '' : `移到可以用的選項，還有 ${n} 個提示框（${(await tooltip(p))?.text}）`;
+        });
         await cell(`${bname}・選單・Esc：選單關、提示框一起消失、焦點回到觸發鈕`, async () => {
           await p.keyboard.press('Escape');
           await p.waitForTimeout(400);
@@ -357,6 +412,28 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
           if (t.right > r.left) return `提示框右邊 ${Math.round(t.right)} 蓋到選項（左邊 ${Math.round(r.left)}）`;
           return t.left >= 0 ? '' : '超出視窗左邊';
         });
+        await p.context().close();
+      }
+      // ── 窄畫面：兩側都放不下時放在選項下方，不蓋住選項（2026-12-16 使用者選 A）──
+      for (const w of NARROW_WIDTHS) {
+        const p = await open(browser, 'menu-item--disabled-reason', TRIG, { viewport: { width: w, height: 700 } });
+        await p.click(TRIG);
+        await p.waitForSelector(ITEM('first'));
+        for (const k of NARROW_ITEMS) {
+          await cell(`${bname}・窄畫面 ${w}px・${k === 'long' ? '會換行的長原因' : '短原因'}：不蓋住選項、離視窗邊留 4px`, async () => {
+            await p.mouse.move(w - 2, 690);
+            await p.waitForTimeout(200);
+            await p.hover(ITEM(k), { force: true });
+            await p.waitForTimeout(SHOW_WAIT);
+            const t = await tooltip(p);
+            if (!t?.shown) return '沒有出現提示框';
+            const r = await rectOf(p, ITEM(k));
+            if (shots) await p.screenshot({ path: path.join(shots, `${bname}-narrow-${w}-${k}.png`), clip: { x: 0, y: 0, width: w, height: 320 } });
+            if (overlaps(t, r)) return `提示框（${Math.round(t.left)},${Math.round(t.top)}–${Math.round(t.right)},${Math.round(t.bottom)}）蓋到選項（${Math.round(r.left)},${Math.round(r.top)}–${Math.round(r.right)},${Math.round(r.bottom)}）`;
+            // 定位服務離視窗邊至少留 4px；長原因的寬度上限要跟著視窗縮，右邊才留得出這 4px
+            return t.left >= 4 - 0.5 && t.right <= w - 4 + 0.5 ? '' : `離視窗邊不到 4px（${Math.round(t.left)}–${Math.round(t.right)}，視窗寬 ${w}）`;
+          });
+        }
         await p.context().close();
       }
       // ── 選單：各種選項 ──
@@ -411,6 +488,36 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
         await p.waitForTimeout(200);
         return (await tooltip(p))?.shown ? '點別處後還在' : '';
       });
+      await cell('iPad・接鍵盤：Tab 到停用的按鈕，看得到原因', async () => {
+        await p.mouse.move(1, 1);
+        await p.focus('[data-dr-before]');
+        await p.keyboard.press('Alt+Tab');
+        if (!(await activeIs(p, T))) return 'Tab 沒有停在停用的按鈕（量不到）';
+        await p.waitForTimeout(SHOW_WAIT);
+        const t = await tooltip(p);
+        await p.keyboard.press('Escape');
+        return t?.shown ? '' : (t ? '提示框有建立但藏起來（display:none）' : '沒有提示框');
+      });
+      await cell('iPad・接觸控板：滑過停用的按鈕，看得到原因', async () => {
+        await p.mouse.move(1, 1);
+        await p.waitForTimeout(100);
+        await p.hover(T, { force: true });
+        await p.waitForTimeout(SHOW_WAIT);
+        const t = await tooltip(p);
+        await p.mouse.move(1, 1);
+        await p.waitForTimeout(200);
+        return t?.shown ? '' : (t ? '提示框有建立但藏起來（display:none）' : '沒有提示框');
+      });
+      await cell('iPad・按鈕本來有焦點時點一下：原因不會一閃就不見', async () => {
+        await p.evaluate((s) => document.querySelector(s).focus(), T);
+        await p.waitForTimeout(100);
+        await p.tap(T, { force: true });
+        await p.waitForTimeout(400);
+        const t = await tooltip(p);
+        await p.tap('[data-dr-after]');
+        await p.waitForTimeout(200);
+        return t?.shown ? '' : '點了之後提示框不見了';
+      });
       await cell('iPad・一般提示照舊藏起來（只有點一下打開的停用原因例外）', async () => {
         // 點一下打開後拿掉觸控標記，等於一般的滑過提示：觸控裝置上要藏起來
         await p.tap(T, { force: true });
@@ -445,9 +552,11 @@ export async function checkDisabledReason(dir, { breakCss = '', breakJs = '', sh
   return { failures, cells };
 }
 
-/** 格數：兩個瀏覽器各量的格數＋Chromium 的強制色彩 2 格＋iPad 4 格 */
-export const PER_BROWSER = 6 + 4 + APPEARANCES.length + SIZES.length + 6 + 5 + 4 + 1 + 6;
-export const EXPECTED_CELLS = PER_BROWSER * 2 + 2 + 4;
+/** iPad 的格數 */
+export const IPAD_CELLS = 7;
+/** 格數：兩個瀏覽器各量的格數＋Chromium 的強制色彩 2 格＋iPad 的格數 */
+export const PER_BROWSER = 6 + 5 + APPEARANCES.length + SIZES.length + 6 + 5 + 5 + 1 + NARROW_WIDTHS.length * NARROW_ITEMS.length + 6;
+export const EXPECTED_CELLS = PER_BROWSER * 2 + 2 + IPAD_CELLS;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
@@ -463,6 +572,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exitCode = 1;
   } else {
-    console.log(`停用原因檢查通過：${cells} 格（Chromium、WebKit 各 ${PER_BROWSER} 格，強制色彩 2 格，iPad 4 格）`);
+    console.log(`停用原因檢查通過：${cells} 格（Chromium、WebKit 各 ${PER_BROWSER} 格，強制色彩 2 格，iPad ${IPAD_CELLS} 格）`);
   }
 }

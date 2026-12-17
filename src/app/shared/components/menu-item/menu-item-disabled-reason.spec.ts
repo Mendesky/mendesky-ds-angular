@@ -1,8 +1,9 @@
 import { Component } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActionMenuComponent } from '../action-menu/action-menu.component';
 import { MenuItemComponent } from './menu-item.component';
-import { TOOLTIP_TAP_HIDE_MS } from '../../directives/tooltip/tooltip.directive';
+import { TOOLTIP_TAP_HIDE_MS, TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 
 /**
  * 選單選項的停用原因（disabledReason，2026-12-16）：
@@ -237,6 +238,77 @@ describe('MenuItemComponent — disabledReason（停用原因）', () => {
       expect(portal()).toBeNull();
     } finally {
       jasmine.clock().uninstall();
+    }
+  });
+
+  // ── 2026-12-16 審查：選單裡滑鼠與鍵盤混用，同一時間只留一個原因 ──
+  const portals = () => Array.from(document.querySelectorAll<HTMLElement>('app-tooltip-portal')).map((n) => n.textContent!.trim());
+
+  it('M14 滑鼠停在停用的 C、用方向鍵在可以用的選項間移動：C 的原因收掉', async () => {
+    await create((h) => (h.disabledA = false));
+    item('c').dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(SHOW_MS);
+    expect(portals()).toEqual(['第三項的原因']);
+    item('a').focus();
+    key(item('a'), 'ArrowDown'); // 到 B
+    expect(document.activeElement).toBe(item('b'));
+    await wait(SHOW_MS);
+    expect(portals()).toEqual([]);
+  });
+
+  it('M15 滑鼠停在停用的 C、用方向鍵移到另一個停用的 A：只留 A 的原因', async () => {
+    await create();
+    item('c').dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(SHOW_MS);
+    item('b').focus();
+    key(item('b'), 'ArrowUp'); // 到 A
+    expect(document.activeElement).toBe(item('a'));
+    await wait(SHOW_MS);
+    expect(portals()).toEqual(['請先完成上一步']);
+  });
+
+  it('M16 鍵盤停在停用的 A、滑鼠移到停用的 C：只留 C 的原因', async () => {
+    await create();
+    item('b').focus();
+    key(item('b'), 'ArrowUp'); // 到 A
+    await wait(SHOW_MS);
+    expect(portals()).toEqual(['請先完成上一步']);
+    item('c').dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(SHOW_MS);
+    expect(portals()).toEqual(['第三項的原因']);
+  });
+
+  it('M17 滑鼠停在停用的 C、用方向鍵移到有補充說明的 A：C 的原因收掉，不跟補充說明面板疊在同一側', async () => {
+    await create((h) => { h.disabledA = false; h.detailsA = ['第一條說明']; });
+    item('c').dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(SHOW_MS);
+    expect(portals()).toEqual(['第三項的原因']);
+    item('b').focus();
+    key(item('b'), 'ArrowUp'); // 到 A
+    await wait(SHOW_MS);
+    fixture.detectChanges();
+    expect(portals()).toEqual([]);
+  });
+
+  it('M18 焦點（鍵盤）在選項上時才變成停用＋原因：不用移走再回來，接著顯示原因', async () => {
+    await create((h) => (h.disabledA = false));
+    item('b').focus();
+    key(item('b'), 'ArrowUp'); // 到 A（還可以用）
+    await wait(SHOW_MS);
+    expect(portals()).toEqual([]);
+    host.disabledA = true;
+    fixture.detectChanges();
+    await wait(SHOW_MS);
+    expect(portals()).toEqual(['請先完成上一步']);
+  });
+
+  it('M19 窄畫面左右都放不下時改放選項下方、再不行放上方：選項把這兩個方向交給提示框（2026-12-16 使用者選 A）', async () => {
+    await create();
+    const dirs = fixture.debugElement.queryAll(By.directive(TooltipDirective)).map((d) => d.injector.get(TooltipDirective));
+    expect(dirs.length).toBeGreaterThan(0);
+    for (const d of dirs) {
+      expect(d.appTooltipDirection).toBe('right');
+      expect(d.appTooltipFallbackPlacements).toEqual(['bottom', 'top']);
     }
   });
 });
