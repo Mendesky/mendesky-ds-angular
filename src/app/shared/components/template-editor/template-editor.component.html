@@ -39,7 +39,8 @@
       [defaultContextId]="defaultContextId"
       [defaultOptionId]="defaultOptionId"
       (contextChange)="contextChange.emit($event)"
-      (insert)="insertVariable($event)">
+      (insert)="insertVariable($event)"
+      (closed)="onVarPanelClosed($event)">
     </app-template-var-panel>
   }
 
