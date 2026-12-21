@@ -1,0 +1,216 @@
+// 範例回報高度（story-height.mjs）的測試：用假的範例頁（版面照 Storybook：html、body 高 100%、body 內距 16px），
+// 嵌在另一頁的框裡，量外面收到的訊息。需要瀏覽器，CI 的 smoke job 會跑。
+// 用法：node --test scripts/story-height.browser.mjs
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'story-height.mjs');
+const PAD = 16; // 假範例頁 body 的內距，跟 Storybook 的 sb-main-padded 一樣
+
+// 假的範例頁：版面跟 Storybook 的 iframe.html 一樣（html、body 高 100%，body 有內距，內容畫在 #storybook-root）
+const CHILD = `<!doctype html><html><head><meta charset="utf-8"><style>
+  html, body { height: 100%; margin: 0; }
+  body { padding: ${PAD}px; box-sizing: border-box; font: 16px/20px sans-serif; }
+  .sb-hidden { display: none; }
+</style></head><body>
+<div class="sb-hidden">載入中</div>
+<div id="storybook-root"></div>
+<div id="storybook-docs" class="sb-hidden"></div>
+<script type="module">
+  import { startStoryHeightReporter } from '/story-height.mjs';
+  window.__stop = startStoryHeightReporter(window);
+</script></body></html>`;
+
+// 外面的頁面：只收「從這個框送來」的訊息
+const PARENT = `<!doctype html><html><head><meta charset="utf-8"><style>body { margin: 0; } iframe { border: 0; display: block; }</style></head><body>
+<iframe id="f" width="413" height="140"></iframe>
+<script>
+  window.__msgs = [];
+  addEventListener('message', (e) => { if (e.source === document.getElementById('f').contentWindow) window.__msgs.push(e.data); });
+</script></body></html>`;
+
+let server;
+let base;
+let browser;
+
+before(async () => {
+  server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/story-height.mjs') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+      res.end(readFileSync(SCRIPT));
+    } else if (url.pathname === '/iframe.html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(CHILD);
+    } else if (url.pathname === '/parent.html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(PARENT);
+    } else res.writeHead(404).end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+/** 打開外面的頁面，框載入假範例頁；回傳 page 與框 */
+async function embed(query = 'viewMode=story&id=demo--default') {
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.goto(`${base}/parent.html`);
+  await page.evaluate((src) => {
+    document.getElementById('f').src = src;
+  }, `${base}/iframe.html?${query}`);
+  const frame = await (await page.$('#f')).contentFrame();
+  await frame.waitForLoadState('load');
+  await frame.waitForFunction(() => 'storyHeightReady' in window || document.readyState === 'complete');
+  return { page, frame };
+}
+
+/** 等兩個畫面更新（讓排程的量測跑完、訊息送到） */
+async function settle(frame, page) {
+  await frame.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForTimeout(50);
+}
+
+const msgs = (page) => page.evaluate(() => window.__msgs);
+const heights = async (page) => (await msgs(page)).map((m) => m.height);
+
+/** 在假範例頁的根節點放一塊指定高度的內容 */
+const setBlock = (frame, h) =>
+  frame.evaluate((h) => {
+    document.getElementById('storybook-root').innerHTML = `<div style="height:${h}px"></div>`;
+  }, h);
+
+test('被嵌在框裡、內容 300px → 送一則訊息：類型、範例代號、高度＝內容＋上下內距', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 300);
+  await settle(frame, page);
+  const list = await msgs(page);
+  assert.deepEqual(list.at(-1), { type: 'mendesky-ds:story-height', id: 'demo--default', height: 300 + PAD * 2 });
+  await page.close();
+});
+
+test('內容 300 → 500 → 300：依序回報，變回 300 時高度跟著變小（量法不受框高影響）', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 300);
+  await settle(frame, page);
+  // 外面照回報把框調高，模擬本體文件網站
+  await page.evaluate((h) => (document.getElementById('f').height = h), 300 + PAD * 2);
+  await setBlock(frame, 500);
+  await settle(frame, page);
+  await page.evaluate((h) => (document.getElementById('f').height = h), 500 + PAD * 2);
+  await setBlock(frame, 300);
+  await settle(frame, page);
+  assert.deepEqual((await heights(page)).slice(-3), [332, 532, 332]);
+  await page.close();
+});
+
+test('框從 413 變 240 寬、文字折行變高，DOM 沒有變動 → 回報新的高度', async () => {
+  const { page, frame } = await embed();
+  await frame.evaluate(() => {
+    document.getElementById('storybook-root').innerHTML = `<p style="margin:0">${'文字 '.repeat(60)}</p>`;
+  });
+  await settle(frame, page);
+  const wide = (await heights(page)).at(-1);
+  await page.evaluate(() => (document.getElementById('f').width = 240));
+  await settle(frame, page);
+  const narrow = (await heights(page)).at(-1);
+  assert.ok(narrow > wide, `窄框應該更高：寬 ${wide}、窄 ${narrow}`);
+  // 確認真的是折行造成的：框內根節點的高度跟回報一致
+  const rootH = await frame.evaluate(() => document.getElementById('storybook-root').scrollHeight);
+  assert.equal(narrow, rootH + PAD * 2);
+  await page.close();
+});
+
+test('內容晚 200ms 才畫出來 → 回報畫出後的高度', async () => {
+  const { page, frame } = await embed();
+  await frame.evaluate(() => setTimeout(() => {
+    document.getElementById('storybook-root').innerHTML = '<div style="height:260px"></div>';
+  }, 200));
+  await page.waitForTimeout(400);
+  await settle(frame, page);
+  assert.equal((await heights(page)).at(-1), 260 + PAD * 2);
+  await page.close();
+});
+
+test('同一個畫面更新裡加 5 個元素 → 只送 1 則；高度沒變的變動 → 不送', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 100);
+  await settle(frame, page);
+  const before = (await msgs(page)).length;
+  // 每加一個就等一次 microtask：DOM 變動通知會分成 5 次送來，但都在同一個畫面更新之前，只能送 1 則
+  await frame.evaluate(async () => {
+    const root = document.getElementById('storybook-root');
+    for (let i = 0; i < 5; i++) {
+      root.insertAdjacentHTML('beforeend', '<div style="height:20px"></div>');
+      await Promise.resolve();
+    }
+  });
+  await settle(frame, page);
+  const after5 = await msgs(page);
+  assert.equal(after5.length - before, 1, `應該只多 1 則，實際多 ${after5.length - before} 則`);
+  assert.equal(after5.at(-1).height, 100 + 5 * 20 + PAD * 2);
+  // 只改屬性、不影響高度
+  await frame.evaluate(() => document.getElementById('storybook-root').setAttribute('data-x', '1'));
+  await settle(frame, page);
+  assert.equal((await msgs(page)).length, after5.length);
+  await page.close();
+});
+
+test('往下超出根節點的絕對定位元素算進高度；固定定位、放在很下面的元素不算', async () => {
+  const { page, frame } = await embed();
+  await frame.evaluate(() => {
+    document.getElementById('storybook-root').innerHTML =
+      '<div style="position:relative;height:100px"><div style="position:absolute;top:400px;height:50px;width:10px"></div></div>';
+    // 掛在 body 底下的固定定位浮層，放在很下面
+    document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;top:900px;left:0;height:40px;width:10px"></div>');
+  });
+  await settle(frame, page);
+  assert.equal((await heights(page)).at(-1), 450 + PAD * 2);
+  await page.close();
+});
+
+test('之後才掛到 body 底下、不是固定定位的浮層也算（DS 的浮層會搬到 body）；根節點與 body 的尺寸都沒變，只有 DOM 變動通知得到', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 80);
+  await settle(frame, page);
+  assert.equal((await heights(page)).at(-1), 80 + PAD * 2);
+  await frame.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div style="position:absolute;top:300px;left:0;height:60px;width:10px"></div>');
+  });
+  await settle(frame, page);
+  assert.equal((await heights(page)).at(-1), 360 + PAD);
+  await page.close();
+});
+
+test('不是被嵌入（直接打開範例頁）→ 什麼都不做', async () => {
+  const page = await browser.newPage();
+  const own = [];
+  await page.exposeFunction('__collect', (d) => own.push(d));
+  await page.addInitScript(() => addEventListener('message', (e) => window.__collect(e.data)));
+  await page.goto(`${base}/iframe.html?viewMode=story&id=demo--default`);
+  await page.waitForFunction(() => '__stop' in window);
+  assert.equal(await page.evaluate(() => window.__stop), null);
+  await page.evaluate(() => (document.getElementById('storybook-root').innerHTML = '<div style="height:300px"></div>'));
+  await page.waitForTimeout(200);
+  assert.deepEqual(own, []);
+  await page.close();
+});
+
+test('說明頁模式 → 什麼都不做', async () => {
+  const { page, frame } = await embed('viewMode=docs&id=demo--docs');
+  await setBlock(frame, 300);
+  await settle(frame, page);
+  assert.deepEqual(await msgs(page), []);
+  assert.equal(await frame.evaluate(() => window.__stop), null);
+  await page.close();
+});

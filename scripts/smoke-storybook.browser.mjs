@@ -72,6 +72,50 @@ test('「可以／不要這樣做」嵌入的範例在窄視窗出現橫向捲�
   assert.equal(result.narrowChecked, 1);
 });
 
+// 上下方向：每支被嵌入的範例各用 240、413px 寬嵌進 140px 高的框，照回報調高後檢查
+const heightSpec = {
+  id: 'demo',
+  dos: ['fits', 'settles', 'silent', 'short'].map((story) => ({ text: '示範項目', story })),
+  donts: ['grows', 'fixed-out'].map((story) => ({ text: '示範項目', story })),
+};
+const forStory = (failures, story) => failures.filter((f) => f.startsWith(`demo--${story}：`));
+
+test('嵌入的範例上下被切的各種情況 → 各自失敗並指出範例與寬度；回報正確的範例通過', async () => {
+  const { failures, heightChecked } = await smokeStorybook(path.join(fixtures, 'height'), { specs: [heightSpec], heightTimeout: 1500 });
+  // 6 支範例 × 2 種寬度都量過
+  assert.equal(heightChecked, 12);
+  assert.deepEqual(forStory(failures, 'fits'), []);
+  // 第一次回報偏高、調高後改正的範例：多調一輪就收斂，不算失敗
+  assert.deepEqual(forStory(failures, 'settles'), []);
+  const expects = {
+    silent: /240px 寬的框裡，1\.5 秒內沒有收到範例回報的高度.*413px 寬的框裡，1\.5 秒內沒有收到/,
+    short: /240px 寬的框裡，框調成回報的 \d+px 後仍有上下捲動.*413px/,
+    grows: /240px 寬的框裡，照回報調了 5 次高度還在變（(\d+ → ){5}\d+px）：高度沒有收斂.*413px/,
+    'fixed-out': /240px 寬的框裡，框調成回報的 \d+px 後，固定定位的元素超出框：div（上 500、下 520）.*413px/,
+  };
+  for (const [story, re] of Object.entries(expects)) {
+    const got = forStory(failures, story);
+    assert.equal(got.length, 1, `demo--${story} 應該失敗：\n${failures.join('\n')}`);
+    assert.match(got[0], re);
+  }
+  // 每支範例只會有自己那一種問題，不會誤報別的
+  assert.doesNotMatch(forStory(failures, 'short')[0], /收斂|固定定位|沒有收到/);
+  assert.doesNotMatch(forStory(failures, 'fixed-out')[0], /上下捲動|收斂|沒有收到/);
+});
+
+test('嵌入的範例回報正確、沒有被切 → 不因為上下方向失敗，量過的組數＝範例數 × 2', async () => {
+  const result = await smokeStorybook(path.join(fixtures, 'v2-ok'), { specs: [demoSpec] });
+  assert.equal(result.heightChecked, 2);
+  assert.deepEqual(result.failures, []);
+});
+
+test('嵌入的範例畫不出來、高度沒量到 → 少量的組數也要算失敗，不能當成通過', async () => {
+  const spec = { id: 'demo', dos: [{ text: '示範項目', story: 'bad' }] };
+  const result = await smokeStorybook(path.join(fixtures, 'bad'), { specs: [spec], heightTimeout: 1500 });
+  assert.equal(result.heightChecked, 0);
+  assert.ok(result.failures.some((f) => /高度應該量 2 組.*實際只量了 0 組/.test(f)), result.failures.join('\n'));
+});
+
 test('「可以／不要這樣做」引用的範例一個都對不上範例網站 → 失敗，不能當成窄視窗都沒問題', async () => {
   const spec = { ...demoSpec, dos: [{ text: '需要撐滿寬度時用 fullWidth', story: 'gone' }] };
   const result = await smokeStorybook(path.join(fixtures, 'narrow-overflow'), { specs: [spec] });

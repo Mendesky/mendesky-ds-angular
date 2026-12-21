@@ -34,4 +34,13 @@
     document.getElementById('storybook-docs').appendChild(el);
   }, 50);
 </script>
+<script>
+  // 模擬範例網站回報高度的契約（scripts/story-height.mjs）：被嵌入的單一範例，畫出內容後送出高度
+  (() => {
+    const p = new URLSearchParams(location.search);
+    if (parent === window || p.get('viewMode') !== 'story') return;
+    const send = () => parent.postMessage({ type: 'mendesky-ds:story-height', id: p.get('id'), height: document.documentElement.scrollHeight }, '*');
+    new MutationObserver(send).observe(document.body, { childList: true, subtree: true });
+  })();
+</script>
 </body></html>

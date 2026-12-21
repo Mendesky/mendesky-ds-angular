@@ -8,6 +8,8 @@
 //   - 有第 2 版欄位的元件都要找得到說明頁，不然等於沒檢查。
 // 「可以／不要這樣做」連到的範例，本體文件網站會嵌在半欄寬的框裡（最窄約 240px）：
 // 這些範例再用 240px 寬的視窗打開一次，出現橫向捲軸就算失敗（範例外框寫死寬度，在本體網站會被切掉）。
+// 上下方向：本體網站的框照範例回報的高度調整（scripts/story-height.mjs）。這些範例各用 240px、413px 寬嵌進 140px 高的框，
+// 要在時限內收到高度；框調成回報的高度後，範例裡不能有上下捲動、固定定位的元素要在框裡，再等一輪回報不能再變（收斂）。
 //
 // 用法：npm run build-storybook && node scripts/smoke-storybook.mjs [storybook-static 目錄]
 // 自己起一個只綁 127.0.0.1、port 由系統分配的靜態伺服器，跑完就關。
@@ -190,6 +192,95 @@ const VIEWPORT = { width: 1280, height: 720 };
 /** 本體文件網站「可以／不要這樣做」裡嵌入範例的最窄寬度 */
 const EMBED_WIDTH = 240;
 
+/** 本體文件網站嵌入「可以／不要這樣做」範例的寬度：最窄（窄視窗、半欄）與最寬（寬視窗、半欄） */
+const EMBED_HEIGHT_WIDTHS = [240, 413];
+/** 本體文件網站那個框原本的高度 */
+const EMBED_FRAME_HEIGHT = 140;
+/** 等範例回報高度的時限 */
+const HEIGHT_TIMEOUT = 5000;
+/** 跟 scripts/story-height.mjs 的訊息類型相同 */
+const HEIGHT_MESSAGE = 'mendesky-ds:story-height';
+/**
+ * 照回報調高框最多幾輪。框太矮時範例裡有捲軸，捲軸佔掉寬度、內容多折行；框調高後捲軸消失，
+ * 高度會再少幾 px，要多調一輪才停。調了這麼多輪還在變，就算不收斂。
+ */
+const HEIGHT_ROUNDS = 5;
+
+/**
+ * 把範例嵌進框裡，模擬本體文件網站：框寬 width、高 140，收到回報就把框調成回報的高度。
+ * 回傳這一組的問題（字串陣列，空的就是通過）。
+ */
+async function embedHeightProblems(browser, base, id, width, timeout) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const harness = `${base}/__embed-harness.html`;
+  try {
+    // 外面的頁面跟範例網站同一個 origin（本體文件網站上線時也是），只收「從這個框送來」的訊息
+    await page.route(harness, (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body:
+          `<!doctype html><html><body style="margin:0"><iframe id="f" style="border:0;display:block" width="${width}" height="${EMBED_FRAME_HEIGHT}"></iframe>` +
+          `<script>window.__h = []; addEventListener('message', (e) => { const f = document.getElementById('f');` +
+          ` if (e.source === f.contentWindow && e.data && e.data.type === ${JSON.stringify(HEIGHT_MESSAGE)}) window.__h.push(e.data.height); });</script></body></html>`,
+      }),
+    );
+    await page.goto(harness);
+    await page.evaluate((src) => (document.getElementById('f').src = src), `${base}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
+    try {
+      await page.waitForFunction(() => window.__h.length > 0, null, { timeout });
+    } catch {
+      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內沒有收到範例回報的高度（範例網站沒有啟動 scripts/story-height.mjs？）`];
+    }
+    // 字型與晚一點才畫出的內容：等回報穩定一下再取最後一筆
+    await page.waitForTimeout(300);
+    const frame = await (await page.$('#f')).contentFrame();
+    const settle = async () => {
+      await frame.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.waitForTimeout(200);
+    };
+    // 照最後一則回報調高框，直到回報不再變
+    const trail = [];
+    let applied;
+    for (let round = 0; round < HEIGHT_ROUNDS; round++) {
+      applied = await page.evaluate(() => {
+        const h = window.__h.at(-1);
+        document.getElementById('f').height = String(h);
+        return h;
+      });
+      trail.push(applied);
+      await settle();
+      if ((await page.evaluate(() => window.__h.at(-1))) === applied) break;
+    }
+    const problems = [];
+    const inside = await frame.evaluate(() => {
+      const { scrollHeight, clientHeight } = document.documentElement;
+      const out = [];
+      for (const el of document.querySelectorAll('body *')) {
+        if (getComputedStyle(el).position !== 'fixed') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (r.top < -1 || r.bottom > innerHeight + 1) out.push(`${el.tagName.toLowerCase()}（上 ${Math.round(r.top)}、下 ${Math.round(r.bottom)}）`);
+      }
+      return { scrollHeight, clientHeight, fixedOut: out };
+    });
+    if (inside.scrollHeight > inside.clientHeight) {
+      problems.push(`嵌在 ${width}px 寬的框裡，框調成回報的 ${applied}px 後仍有上下捲動（內容高 ${inside.scrollHeight}px）：回報的高度量少了`);
+    }
+    if (inside.fixedOut.length) {
+      problems.push(`嵌在 ${width}px 寬的框裡，框調成回報的 ${applied}px 後，固定定位的元素超出框：${inside.fixedOut.join('、')}`);
+    }
+    const last = await page.evaluate(() => window.__h.at(-1));
+    if (last !== applied) {
+      problems.push(
+        `嵌在 ${width}px 寬的框裡，照回報調了 ${HEIGHT_ROUNDS} 次高度還在變（${[...trail, last].join(' → ')}px）：高度沒有收斂（內容的高度跟著框的高度變）`,
+      );
+    }
+    return problems;
+  } finally {
+    await page.close();
+  }
+}
+
 /** 範例在目前視窗寬度下有沒有橫向捲軸 */
 async function horizontalOverflow(page) {
   // 等兩個畫面更新，讓改過的視窗寬度排版完
@@ -201,13 +292,14 @@ async function horizontalOverflow(page) {
 }
 
 /**
- * 逐頁檢查；回傳 { visited, failures, narrowChecked }（narrowChecked：用窄視窗量過幾個範例）。
+ * 逐頁檢查；回傳 { visited, failures, narrowChecked, heightChecked }
+ * （narrowChecked：用窄視窗量過幾個範例；heightChecked：嵌進框裡量過高度的組數＝範例數 × 寬度數）。
  * refIds：Angular 有的元件 id；有給就檢查說明頁沒有留下這些 #元件id。給空陣列算失敗（拿不到 id 不等於沒有殘留）。
  * specs：元件規格（exportDocs 的 components[].doc）；有給就逐頁對照說明頁 data-ds-id 的規格檢查第 2 版欄位
  *        （沒有第 2 版欄位的元件也查：不能畫出第 2 版的標題與項目）。
  *        給空陣列、沒有任何元件有第 2 版欄位、說明頁的 data-ds-id 對不到規格，都算失敗（檢查沒有執行不等於通過）。
  */
-export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {}) {
+export async function smokeStorybook(dir, { timeout = 15000, refIds, specs, heightTimeout = HEIGHT_TIMEOUT } = {}) {
   const root = path.resolve(dir);
   const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8'));
   const entries = Object.values(index.entries);
@@ -227,6 +319,7 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {
     (specs ?? []).flatMap((s) => [...(s.dos ?? []), ...(s.donts ?? [])].map((e) => exampleStoryId(s, e)).filter(Boolean)),
   );
   const narrowChecked = new Set(); // 真的用窄視窗量過的範例
+  let heightChecked = 0; // 真的嵌進框裡量過高度的組數
   const testids = V2_SECTIONS.map(([, testid]) => testid);
   const seen = new Set(); // 找得到說明頁的元件 id（data-ds-id）
 
@@ -296,6 +389,16 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {
       }
       page.off('pageerror', onError);
       page.off('console', onConsole);
+      if (rendered && !docs && embedded.has(entry.id)) {
+        for (const width of EMBED_HEIGHT_WIDTHS) {
+          try {
+            errors.push(...(await embedHeightProblems(browser, base, entry.id, width, heightTimeout)));
+            heightChecked++;
+          } catch (e) {
+            errors.push(`嵌在 ${width}px 寬的框裡量高度時出錯：${e.message}`);
+          }
+        }
+      }
       visited++;
       if (errors.length) failures.push(`${entry.id}：${[...new Set(errors)].join('；')}`);
     }
@@ -306,7 +409,12 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {
   for (const spec of v2Specs) {
     if (!seen.has(spec.id)) failures.push(`${spec.id}：規格有第 2 版欄位，但範例網站找不到 data-ds-id="${spec.id}" 的說明頁，第 2 版欄位沒有檢查到`);
   }
-  return { visited, failures, narrowChecked: narrowChecked.size };
+  // 規格引用、範例網站也有的範例，每個寬度都要量到；少量了不能當成通過
+  const expectHeights = [...embedded].filter((id) => storyIds.has(id)).length * EMBED_HEIGHT_WIDTHS.length;
+  if (heightChecked !== expectHeights) {
+    failures.push(`嵌入範例的高度應該量 ${expectHeights} 組（範例數 × ${EMBED_HEIGHT_WIDTHS.length} 種寬度），實際只量了 ${heightChecked} 組`);
+  }
+  return { visited, failures, narrowChecked: narrowChecked.size, heightChecked };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -314,13 +422,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = process.argv[2] ?? path.join(repo, 'storybook-static');
   const specs = (await exportDocs(repo)).components.map((c) => c.doc);
   const refIds = specs.map((s) => s.id);
-  const { visited, failures, narrowChecked } = await smokeStorybook(dir, { refIds, specs });
+  const { visited, failures, narrowChecked, heightChecked } = await smokeStorybook(dir, { refIds, specs });
   if (failures.length) {
     console.error(`冒煙測試失敗（${failures.length} 項，共 ${visited} 頁）：`);
     for (const f of failures) console.error(`  - ${f}`);
     // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
     process.exitCode = 1;
   } else {
-    console.log(`冒煙測試通過：${visited} 頁都畫出內容、沒有錯誤；${specs.filter(hasV2).length} 個元件的第 2 版欄位都跟規格一致；${narrowChecked} 個嵌入的範例在 ${EMBED_WIDTH}px 寬沒有橫向捲軸`);
+    console.log(`冒煙測試通過：${visited} 頁都畫出內容、沒有錯誤；${specs.filter(hasV2).length} 個元件的第 2 版欄位都跟規格一致；${narrowChecked} 個嵌入的範例在 ${EMBED_WIDTH}px 寬沒有橫向捲軸；${heightChecked} 組（${EMBED_HEIGHT_WIDTHS.join('、')}px 寬）嵌進框裡、照回報調高後上下沒被切`);
   }
 }

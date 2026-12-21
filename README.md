@@ -131,6 +131,9 @@ Angular 注意事項 → 無障礙 → 說明與注意事項 → 其他變體。
    （`FullWidth` → `full-width`，story id 是 `button--full-width`）。漏寫 `id` 時 story id 會從 `title` 產生，對不上規格的範例代號，冒煙測試會失敗。
    dos／donts 引用的 story 會嵌進本體文件網站半欄寬的框裡，最窄約 240px：外框別寫死寬度（用 `max-width`），
    冒煙測試會用 240px 寬打開這些 story，出現橫向捲軸就失敗。
+   上下方向不用自己留高度：範例網站會回報內容的高度（`scripts/story-height.mjs`），本體的框照著變高。
+   冒煙測試會把這些 story 用 240px、413px 寬嵌進框裡，照回報的高度調高後還有上下捲動、固定定位的元素超出框，
+   或高度一直跟著框變高（例如內容用了 `100vh`）就失敗。
 4. 改了本體之後，本 repo 的 `package.json` 把 `@mendesky/ds` 改指新版本（用 `npm i "github:Mendesky/mendesky-ds#<tag>"` 指名安裝）。
 5. 本機跑一次：
 

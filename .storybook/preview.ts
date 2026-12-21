@@ -1,5 +1,9 @@
 import type { Preview } from '@storybook/angular';
 import { DsDocsPage } from './ds-docs-page';
+import { startStoryHeightReporter } from '../scripts/story-height.mjs';
+
+// 被本體文件網站嵌進框裡的單一範例，回報內容高度，框才能跟著變高、不切掉內容（說明在 scripts/story-height.mjs）
+startStoryHeightReporter(window);
 
 const preview: Preview = {
   tags: ['autodocs'],
