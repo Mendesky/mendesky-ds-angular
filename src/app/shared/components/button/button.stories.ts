@@ -412,7 +412,7 @@ export const DisabledReason: Story = {
       },
     },
     template: `
-      <div data-dr-outer style="padding:56px 16px 16px;display:flex;gap:12px;align-items:center;"
+      <div data-dr-outer style="padding:56px 16px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;"
         (keydown)="outerKeys = outerKeys + 1" (click)="outerClicks = outerClicks + 1">
         <button data-dr-before type="button">前一個</button>
         <app-button data-dr-target variant="filled" color="primary" size="M" text="匯入"
@@ -421,7 +421,7 @@ export const DisabledReason: Story = {
         <button data-dr-after type="button">後一個</button>
         <button data-dr-toggle type="button" (click)="disabled = !disabled">切換停用</button>
       </div>
-      <div style="padding:40px 16px 16px;display:flex;gap:12px;align-items:center;">
+      <div style="padding:40px 16px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
         <app-button data-dr-delayed variant="filled" color="primary" size="M" text="送出"
           [disabled]="delayed" disabledReason="已經送出，處理完才能再送一次" (btnClick)="disableLater()"></app-button>
         <span style="font-size:12px;color:#686868;">按了 2 秒後變成停用</span>
