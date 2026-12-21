@@ -7,9 +7,17 @@
 // 送給任何 origin（'*'）：範例網站不知道外面是本機開發還是正式網站；內容只有範例代號和一個數字，
 // 來源檢查由收的那一邊做。
 //
+// 補問：外面的頁面可能比範例晚開始收（範例先載入完、先送了高度，那一則就掉了），所以外面開始收時會問一次：
+//   { type: 'mendesky-ds:story-height-request' }
+// 範例收到後，不管高度有沒有變，都再送一次目前的高度。只接受「外面那一頁」（window.parent）送來、格式正確的詢問；
+// 回覆一樣只送給 window.parent，問的人如果不是外面那一頁，什麼都拿不到。
+// 不檢查詢問的 origin：範例網站不知道外面是哪個網址（Firefox 沒有 location.ancestorOrigins），
+// 而發送者已經確定是 window.parent。
+//
 // 這支檔案不依賴 Node，範例網站的瀏覽器端（.storybook/preview.ts）直接用；測試在 story-height.browser.mjs。
 
 export const STORY_HEIGHT_MESSAGE = 'mendesky-ds:story-height';
+export const STORY_HEIGHT_REQUEST = 'mendesky-ds:story-height-request';
 
 /** 不算內容的 body 子元素：說明頁（只在說明頁模式出現）與不佔版面的標籤 */
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT']);
@@ -41,7 +49,7 @@ export function measureStoryHeight(doc) {
  * 被嵌進別人的頁面、而且是單一範例（viewMode=story）時，開始回報高度；回傳停止回報的函式。
  * 不是被嵌入（頂層視窗）、或是說明頁，回傳 null，什麼都不做。
  * 內容變化（DOM 變動、尺寸變化，例如展開收合、字型載入、框變寬變窄）時重新量；
- * 同一個畫面更新裡只量一次，高度沒變就不送。
+ * 同一個畫面更新裡只量一次，高度沒變就不送；外面的頁面詢問時，高度沒變也再送一次。
  */
 export function startStoryHeightReporter(win) {
   if (!win || win.parent === win) return null;
@@ -69,8 +77,18 @@ export function startStoryHeightReporter(win) {
   // DOM 變動：範例晚一點才畫出來、展開收合、浮層搬到 body
   const mutation = new win.MutationObserver(schedule);
   mutation.observe(doc.body, { childList: true, subtree: true, attributes: true, characterData: true });
+  // 補問：外面那一頁開始收的時候問一次，高度沒變也要再送
+  const onRequest = (event) => {
+    if (event.source !== win.parent) return;
+    const data = event.data;
+    if (!data || typeof data !== 'object' || data.type !== STORY_HEIGHT_REQUEST) return;
+    last = -1;
+    schedule();
+  };
+  win.addEventListener('message', onRequest);
   schedule();
   return () => {
+    win.removeEventListener('message', onRequest);
     resize.disconnect();
     mutation.disconnect();
     if (frame) win.cancelAnimationFrame(frame);

@@ -26,12 +26,13 @@ const CHILD = `<!doctype html><html><head><meta charset="utf-8"><style>
   window.__stop = startStoryHeightReporter(window);
 </script></body></html>`;
 
-// 外面的頁面：只收「從這個框送來」的訊息
+// 外面的頁面：只收「從這個框送來」的訊息。網址帶 ?late 時先不收，由測試之後再呼叫 __listen()（模擬外面比範例晚開始收）
 const PARENT = `<!doctype html><html><head><meta charset="utf-8"><style>body { margin: 0; } iframe { border: 0; display: block; }</style></head><body>
 <iframe id="f" width="413" height="140"></iframe>
 <script>
   window.__msgs = [];
-  addEventListener('message', (e) => { if (e.source === document.getElementById('f').contentWindow) window.__msgs.push(e.data); });
+  window.__listen = () => addEventListener('message', (e) => { if (e.source === document.getElementById('f').contentWindow) window.__msgs.push(e.data); });
+  if (!location.search.includes('late')) window.__listen();
 </script></body></html>`;
 
 let server;
@@ -63,9 +64,9 @@ after(async () => {
 });
 
 /** 打開外面的頁面，框載入假範例頁；回傳 page 與框 */
-async function embed(query = 'viewMode=story&id=demo--default') {
+async function embed(query = 'viewMode=story&id=demo--default', parentQuery = '') {
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
-  await page.goto(`${base}/parent.html`);
+  await page.goto(`${base}/parent.html${parentQuery}`);
   await page.evaluate((src) => {
     document.getElementById('f').src = src;
   }, `${base}/iframe.html?${query}`);
@@ -212,5 +213,60 @@ test('說明頁模式 → 什麼都不做', async () => {
   await settle(frame, page);
   assert.deepEqual(await msgs(page), []);
   assert.equal(await frame.evaluate(() => window.__stop), null);
+  await page.close();
+});
+
+// ── 補問：外面的頁面開始收時問一次，範例再送一次目前的高度 ─────────────
+
+const REQUEST = 'mendesky-ds:story-height-request';
+/** 外面那一頁對框送詢問 */
+const ask = (page, data) => page.evaluate((d) => document.getElementById('f').contentWindow.postMessage(d, '*'), data);
+
+test('範例先送了高度、外面那時還沒開始收 → 外面開始收後詢問，範例再送一次目前的高度', async () => {
+  const { page, frame } = await embed(undefined, '?late');
+  await setBlock(frame, 300);
+  await settle(frame, page);
+  // 範例已經送過，但外面還沒在收：一則都沒收到
+  assert.deepEqual(await msgs(page), []);
+  await page.evaluate(() => window.__listen());
+  await ask(page, { type: REQUEST });
+  await settle(frame, page);
+  assert.deepEqual(await msgs(page), [{ type: 'mendesky-ds:story-height', id: 'demo--default', height: 300 + PAD * 2 }]);
+  await page.close();
+});
+
+test('外面一開始就在收（文件網站先載入）→ 照常收到；再詢問一次，高度沒變也再送一次', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 200);
+  await settle(frame, page);
+  const before = (await msgs(page)).length;
+  assert.equal((await heights(page)).at(-1), 200 + PAD * 2);
+  await ask(page, { type: REQUEST });
+  await settle(frame, page);
+  const after = await msgs(page);
+  assert.equal(after.length, before + 1);
+  assert.equal(after.at(-1).height, 200 + PAD * 2);
+  await page.close();
+});
+
+test('詢問的格式不對 → 不回應', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 200);
+  await settle(frame, page);
+  const before = (await msgs(page)).length;
+  for (const bad of [null, REQUEST, { type: 'other' }, { kind: REQUEST }, { type: 'mendesky-ds:story-height' }]) await ask(page, bad);
+  await settle(frame, page);
+  assert.equal((await msgs(page)).length, before);
+  await page.close();
+});
+
+test('詢問不是外面那一頁送的（例如範例頁自己送）→ 不回應', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 200);
+  await settle(frame, page);
+  const before = (await msgs(page)).length;
+  await frame.evaluate((t) => window.postMessage({ type: t }, '*'), REQUEST);
+  await settle(frame, page);
+  assert.equal((await msgs(page)).length, before);
   await page.close();
 });
