@@ -73,7 +73,7 @@ test('「可以／不要這樣做」嵌入的範例在窄視窗出現橫向捲�
   assert.equal(result.narrowChecked, 1);
 });
 
-// 上下方向：「可以／不要這樣做」的範例各用 240、413px 寬嵌進 140px 高的框，其他範例用 688px 寬嵌進 260px 高的框，照回報調高後檢查
+// 上下方向：「可以／不要這樣做」的範例各用 240、413px 寬嵌進 140px 高的框，其他範例用 688px 寬嵌進 120px 高的框，照回報調高後檢查
 const heightSpec = {
   id: 'demo',
   dos: ['fits', 'settles', 'silent', 'short', 'late', 'tall'].map((story) => ({ text: '示範項目', story })),
@@ -83,8 +83,8 @@ const forStory = (failures, story) => failures.filter((f) => f.startsWith(`demo-
 
 test('嵌入的範例上下被切的各種情況 → 各自失敗並指出範例與寬度；回報正確的範例通過', async () => {
   const { failures, heightChecked } = await smokeStorybook(path.join(fixtures, 'height'), { specs: [heightSpec], heightTimeout: 1500 });
-  // 「可以／不要這樣做」8 支 × 2 種寬度，加上沒被嵌入的 5 支各 1 組，都量過
-  assert.equal(heightChecked, 8 * 2 + 5);
+  // 「可以／不要這樣做」8 支 × 2 種寬度，加上沒被嵌入的 7 支各 1 組，都量過
+  assert.equal(heightChecked, 8 * 2 + 7);
   assert.deepEqual(forStory(failures, 'fits'), []);
   assert.deepEqual(forStory(failures, 'plain'), []);
   // 沒被「可以／不要這樣做」嵌入的範例：固定定位的元素在框外、超過 1000px 都不查
@@ -98,13 +98,16 @@ test('嵌入的範例上下被切的各種情況 → 各自失敗並指出範例
     short: /240px 寬的框裡，框照回報的 \d+px 調成 \d+px 後仍有上下捲動.*413px/,
     grows: /240px 寬的框裡，照回報調了 5 次高度還在變（(\d+ → ){5}\d+px）：高度沒有收斂.*413px/,
     'fixed-out': /240px 寬的框裡，框照回報的 \d+px 調成 \d+px 後，固定定位的元素超出框：div（上 500、下 520）.*413px/,
-    // 範例晚畫出來：要等畫出來才量，不能拿第一則（空的根節點）判定沒被切
+    // 範例晚畫出來：要等 Storybook 的渲染階段到 completed 才量，不能拿第一則或空殼判定沒被切
     late: /240px 寬的框裡，框照回報的 32px 調成 140px 後仍有上下捲動.*413px 寬的框裡，框照回報的 32px 調成 140px 後仍有上下捲動/,
     tall: /240px 寬的框裡，內容高 1132px，超過本體文件網站框的上限 1000px.*413px/,
     // 沒被「可以／不要這樣做」嵌入的範例也要查收斂（元件頁「用法」分頁、指南文章會嵌）
     vh: /^demo--vh：.*688px 寬的框裡，照回報調了 5 次高度還在變.*高度沒有收斂/,
-    // 嵌進框裡畫不出來：量不到高度，不能當成通過
-    frameless: /^demo--frameless：嵌在 688px 寬的框裡，1\.5 秒內範例沒有畫出內容，高度沒有量$/,
+    // 嵌進框裡一直沒畫完、或渲染出錯：量不到高度，不能當成通過
+    frameless: /^demo--frameless：嵌在 688px 寬的框裡，1\.5 秒內範例沒有畫完，高度沒有量$/,
+    broken: /^demo--broken：嵌在 688px 寬的框裡，範例畫的時候出錯，高度沒有量$/,
+    // 回報少算、內容比用法分頁的 260 矮：框用指南最小的 120 當最小值才查得到
+    small: /^demo--small：嵌在 688px 寬的框裡，框照回報的 162px 調成 162px 後仍有上下捲動/,
   };
   for (const [story, re] of Object.entries(expects)) {
     const got = forStory(failures, story);

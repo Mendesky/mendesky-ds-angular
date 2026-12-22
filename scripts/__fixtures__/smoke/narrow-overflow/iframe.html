@@ -3,6 +3,15 @@
 <body>
 <div id="storybook-root"></div><div id="storybook-docs"></div>
 <script>
+  // 模擬 Storybook 的渲染階段（__STORYBOOK_PREVIEW__.currentRender.phase）：範例畫進 #storybook-root 後變成 completed
+  window.__STORYBOOK_PREVIEW__ = { currentRender: { phase: 'preparing' } };
+  new MutationObserver((_, obs) => {
+    if (!document.getElementById('storybook-root').firstChild) return;
+    window.__STORYBOOK_PREVIEW__.currentRender.phase = 'completed';
+    obs.disconnect();
+  }).observe(document.getElementById('storybook-root'), { childList: true });
+</script>
+<script>
   // 同 v2-ok 的說明頁，但範例的外框寫死寬度：「可以這樣做」嵌入的 demo--full-width 在窄視窗會超出。
   // 模擬有第 2 版欄位的說明頁（data-ds-id="demo"），結構同 .storybook/ds-docs-page.ts：
   // 部位 2 項、狀態 1 項、可以 1 項（連到範例 demo--full-width）、不要 1 項、範例、無障礙 2 項（鍵盤、ARIA 各 1 項，分在兩組）

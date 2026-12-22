@@ -362,6 +362,27 @@ test('WebKit（Safari）：畫面外的框，範例畫出內容後 1 秒內送�
   }
 });
 
+test('WebKit（Safari）：畫面外的框只改寬度（文字折行變高、DOM 沒變）→ 1 秒內送出新高度', async () => {
+  const wk = await webkit.launch();
+  try {
+    const page = await wk.newPage({ viewport: { width: 800, height: 600 } });
+    await page.goto(`${base}/parent-far.html`);
+    await page.evaluate((src) => (document.getElementById('f').src = src), `${base}/iframe.html?viewMode=story&id=demo--default`);
+    const frame = await (await page.$('#f')).contentFrame();
+    await frame.waitForFunction(() => '__stop' in window, null, { polling: 20 });
+    assert.ok(await page.evaluate(() => document.getElementById('f').getBoundingClientRect().top > innerHeight));
+    await frame.evaluate(() => {
+      document.getElementById('storybook-root').innerHTML = `<p style="margin:0">${'文字 '.repeat(60)}</p>`;
+    });
+    await page.waitForFunction(() => window.__msgs.length > 0 && window.__msgs.at(-1).height > 100, null, { timeout: 1000, polling: 20 });
+    const wide = await page.evaluate(() => window.__msgs.at(-1).height);
+    await page.evaluate(() => (document.getElementById('f').width = 200));
+    await page.waitForFunction((w) => window.__msgs.at(-1).height > w, wide, { timeout: 1000, polling: 20 });
+  } finally {
+    await wk.close();
+  }
+});
+
 test('畫面更新與計時器都不來 → 外面詢問時馬上量、送出高度', async () => {
   const { page, frame } = await embed('viewMode=story&id=demo--default&frozen', '?late');
   await setBlock(frame, 300);
@@ -389,7 +410,7 @@ test('呼叫回傳的停止函式後 → 內容變化、外面詢問都不再送
   await page.close();
 });
 
-test('Storybook 原地換頁（只改網址）：換到說明頁就不送；換到別的範例，送出的代號跟著換', async () => {
+test('Storybook 原地換頁（只改網址）：換到說明頁就不送；換到別的範例，高度剛好一樣也送出新代號', async () => {
   const { page, frame } = await embed();
   await setBlock(frame, 200);
   await settle(frame, page);
@@ -399,8 +420,9 @@ test('Storybook 原地換頁（只改網址）：換到說明頁就不送；換�
   await settle(frame, page);
   assert.equal((await msgs(page)).length, before);
   await frame.evaluate(() => history.replaceState(null, '', '?viewMode=story&id=demo--other'));
-  await setBlock(frame, 300);
+  // 新範例的高度跟換頁前送出的一樣（200）
+  await setBlock(frame, 200);
   await settle(frame, page);
-  assert.deepEqual((await msgs(page)).at(-1), { type: 'mendesky-ds:story-height', id: 'demo--other', height: 300 + PAD * 2 });
+  assert.deepEqual((await msgs(page)).at(-1), { type: 'mendesky-ds:story-height', id: 'demo--other', height: 200 + PAD * 2 });
   await page.close();
 });

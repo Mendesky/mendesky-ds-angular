@@ -10,8 +10,9 @@
 // 這些範例再用 240px 寬的視窗打開一次，出現橫向捲軸就算失敗（範例外框寫死寬度，在本體網站會被切掉）。
 // 上下方向：本體網站的框照範例回報的高度調整（scripts/story-height.mjs）。每支範例都嵌進框裡量：
 //   - 「可以／不要這樣做」的範例各用 240px、413px 寬嵌進 140px 高的框；
-//   - 其他範例（元件頁「用法」分頁的主範例、指南文章用 StoryEmbed 嵌的範例都在其中）用 688px 寬嵌進 260px 高的框。
-// 等範例畫出內容後，要在時限內收到高度；框照回報調整（跟本體一樣不低於框原本的高度）後，範例裡不能有上下捲動，
+//   - 其他範例（元件頁「用法」分頁的主範例、指南文章用 StoryEmbed 嵌的範例都在其中）用 688px 寬嵌進 120px 高的框
+//     （指南裡 StoryEmbed 最小的 height；用法分頁 260px 比它高，用最小的才不會讓框高蓋掉少算的高度）。
+// 等範例畫完（Storybook 自己的渲染階段到了 completed）後，要在時限內收到高度；框照回報調整（跟本體一樣不低於框原本的高度）後，範例裡不能有上下捲動，
 // 再等一輪框的高度不能再變（收斂）。
 // 「可以／不要這樣做」的範例另外要求：固定定位的元素在框裡、高度不超過本體框的上限 1000px。
 // 其他範例不查這兩項：框高由嵌入的人照浮層打開時的高度設，冒煙測試不知道那個高度；
@@ -202,9 +203,17 @@ const EMBED_WIDTH = 240;
 const EMBED_HEIGHT_WIDTHS = [240, 413];
 /** 本體文件網站「可以／不要這樣做」那個框原本的高度 */
 const EMBED_FRAME_HEIGHT = 140;
-/** 其他範例：本體文件網站內文的寬度（寬視窗）與「用法」分頁那個框原本的高度 */
+/**
+ * 其他範例：本體文件網站內文的寬度（寬視窗）與框原本的高度。高度用本體指南裡 StoryEmbed 最小的 height（120px）：
+ * 框原本的高度是最小值，比內容高時少算的高度會被蓋掉；「用法」分頁的 260px 比它高，用最小的才查得到
+ */
 const OTHER_WIDTH = 688;
-const OTHER_FRAME_HEIGHT = 260;
+const OTHER_FRAME_HEIGHT = 120;
+/**
+ * Storybook 畫完一支範例後的渲染階段（storybook/preview-api 的 StoryRender：rendering → … → completed → afterEach → finished）。
+ * Angular 範例會先在 #storybook-root 掛一個空殼元素，等 bootstrap 跑完才畫內容，所以不能只看根節點底下有沒有元素
+ */
+const RENDERED_PHASES = ['completed', 'afterEach', 'finished'];
 /** 本體文件網站的框最高多少（跟本體 scripts/story-frame-height.mjs 的 MAX_FRAME_HEIGHT 相同）；超過時框裡會有捲軸 */
 const MAX_FRAME_HEIGHT = 1000;
 /** 同時量幾組（每組開一個分頁） */
@@ -242,13 +251,24 @@ async function embedHeightProblems(browser, base, id, { width, frameHeight, dodo
     await page.goto(harness);
     await page.evaluate((src) => (document.getElementById('f').src = src), `${base}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
     const frame = await (await page.$('#f')).contentFrame();
-    // 先等框裡的範例畫出來：回報程式比範例早啟動，第一則量的是還沒畫的空根節點；只等第一則就量，
-    // 範例晚畫出來時量到的是空內容，被切也看不出來
+    // 先等框裡的範例畫完：回報程式比範例早啟動，第一則量的是還沒畫的空根節點；只等第一則就量，
+    // 範例晚畫出來時量到的是空內容，被切也看不出來。畫完的依據是 Storybook 自己的渲染階段，不看 DOM 長相
+    let phase;
     try {
-      await frame.waitForSelector('#storybook-root > *', { state: 'attached', timeout });
+      phase = await (
+        await frame.waitForFunction(
+          (done) => {
+            const p = window.__STORYBOOK_PREVIEW__?.currentRender?.phase;
+            return done.includes(p) || p === 'errored' ? p : false;
+          },
+          RENDERED_PHASES,
+          { timeout },
+        )
+      ).jsonValue();
     } catch {
-      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內範例沒有畫出內容，高度沒有量`];
+      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內範例沒有畫完，高度沒有量`];
     }
+    if (phase === 'errored') return [`嵌在 ${width}px 寬的框裡，範例畫的時候出錯，高度沒有量`];
     try {
       await page.waitForFunction(() => window.__h.length > 0, null, { timeout });
     } catch {

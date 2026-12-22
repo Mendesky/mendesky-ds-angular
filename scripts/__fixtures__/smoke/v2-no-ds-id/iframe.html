@@ -3,6 +3,15 @@
 <body>
 <div id="storybook-root"></div><div id="storybook-docs"></div>
 <script>
+  // 模擬 Storybook 的渲染階段（__STORYBOOK_PREVIEW__.currentRender.phase）：範例畫進 #storybook-root 後變成 completed
+  window.__STORYBOOK_PREVIEW__ = { currentRender: { phase: 'preparing' } };
+  new MutationObserver((_, obs) => {
+    if (!document.getElementById('storybook-root').firstChild) return;
+    window.__STORYBOOK_PREVIEW__.currentRender.phase = 'completed';
+    obs.disconnect();
+  }).observe(document.getElementById('storybook-root'), { childList: true });
+</script>
+<script>
   // 模擬說明頁畫出了第 2 版欄位，但最外層沒有 data-ds-id：冒煙測試認不出這是哪個元件的說明頁
   const params = new URLSearchParams(location.search);
   const docs = params.get('viewMode') === 'docs';

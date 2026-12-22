@@ -73,6 +73,7 @@ export function startStoryHeightReporter(win) {
   if (params().get('viewMode') !== 'story') return null;
   const doc = win.document;
   let last = -1;
+  let lastId = null;
   let frame = 0;
   let timer = 0;
   const report = () => {
@@ -83,9 +84,12 @@ export function startStoryHeightReporter(win) {
     const now = params();
     if (now.get('viewMode') !== 'story') return;
     const height = measureStoryHeight(doc);
-    if (height === last) return;
+    const id = now.get('id') ?? '';
+    // 高度沒變、範例也沒換就不送；原地換成另一支範例時，高度剛好一樣也要送一次新代號
+    if (height === last && id === lastId) return;
     last = height;
-    win.parent.postMessage({ type: STORY_HEIGHT_MESSAGE, id: now.get('id') ?? '', height }, '*');
+    lastId = id;
+    win.parent.postMessage({ type: STORY_HEIGHT_MESSAGE, id, height }, '*');
   };
   // 下一個畫面更新量；畫面外的框等不到畫面更新時，由計時器量（哪個先到就用哪個，另一個取消）
   const schedule = () => {
