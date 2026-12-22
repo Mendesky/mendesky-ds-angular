@@ -7,13 +7,21 @@
 <body>
 <div id="storybook-root"></div><div id="storybook-docs"></div>
 <script>
-  // 上下被切的各種情況（每支範例都被「可以／不要這樣做」嵌入）：
+  // 上下被切的各種情況。fits 到 fixed-out、late、tall 被「可以／不要這樣做」嵌入；vh、plain、loose、frameless、spin 沒有：
   //   demo--fits     內容 300px，回報正確 → 沒問題
   //   demo--settles  第一次回報多 30px，框調高後改回報正確的高度（像框太矮時有捲軸、調高後捲軸消失）→ 第二輪收斂，沒問題
   //   demo--silent   內容 300px，一則都不回報 → 收不到高度
   //   demo--short    內容 300px，回報少 40px → 調高後仍有上下捲動
   //   demo--grows    內容永遠比框高 20px，每次框變高就再回報 → 不收斂
   //   demo--fixed-out 內容 100px、回報正確，但有固定定位的元素放在 500px 處 → 超出框
+  //   demo--late     先回報還沒畫的空根節點，800ms 後才畫出 300px 內容，之後不再回報 → 調高後仍有上下捲動
+  //                  （只等第一則回報就量的話，量到的是空內容，看不出被切）
+  //   demo--tall     內容 1100px，回報正確 → 超過本體框的上限 1000px
+  //   demo--vh       內容高 100vh，每次框變高就再回報 → 不收斂（沒被嵌入的範例也要查）
+  //   demo--plain    內容 300px，回報正確 → 沒問題
+  //   demo--loose    內容 1100px、固定定位的元素放在 1200px 處，回報正確 → 沒被「可以／不要這樣做」嵌入，這兩項不查，沒問題
+  //   demo--frameless 直接打開畫得出來，嵌進框裡就畫不出內容（只回報空的根節點）→ 高度沒有量，要算失敗
+  //   demo--spin     內容 40px，回報的高度一直在 70～72px 之間跳（像旋轉中的圖示）→ 都比框原本矮，框不動，算收斂，沒問題
   // 說明頁只畫最外層，第 2 版欄位的檢查不是這組 fixture 要驗的
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
@@ -30,12 +38,36 @@
       return;
     }
     const el = document.createElement('div');
-    el.style.height = (id === 'demo--fixed-out' ? 100 : 300) + 'px';
+    el.style.height = ({ 'demo--fixed-out': 100, 'demo--tall': 1100, 'demo--loose': 1100 }[id] ?? 300) + 'px';
+    if (id === 'demo--frameless' && parent !== window) {
+      send(content());
+      return;
+    }
+    if (id === 'demo--late') {
+      if (parent !== window) send(content());
+      setTimeout(() => root.appendChild(el), 800);
+      return;
+    }
     root.appendChild(el);
-    if (id === 'demo--fixed-out') {
-      document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;top:500px;left:0;width:40px;height:20px;background:#3a9ccd"></div>');
+    if (id === 'demo--fixed-out' || id === 'demo--loose') {
+      const top = id === 'demo--loose' ? 1200 : 500;
+      document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;top:${top}px;left:0;width:40px;height:20px;background:#3a9ccd"></div>`);
     }
     if (parent === window) return;
+    if (id === 'demo--tall' || id === 'demo--plain' || id === 'demo--loose') send(content());
+    if (id === 'demo--spin') {
+      el.style.height = '40px';
+      let n = 0;
+      setInterval(() => send(content() + (n++ % 3)), 50);
+    }
+    if (id === 'demo--vh') {
+      const grow = () => {
+        el.style.height = innerHeight + 'px';
+        send(content());
+      };
+      grow();
+      addEventListener('resize', grow);
+    }
     if (id === 'demo--fits' || id === 'demo--fixed-out') send(content());
     if (id === 'demo--short') send(content() - 40);
     if (id === 'demo--settles') {

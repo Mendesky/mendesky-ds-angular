@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
+import { chromium, webkit } from '@playwright/test';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'story-height.mjs');
 const PAD = 16; // 假範例頁 body 的內距，跟 Storybook 的 sb-main-padded 一樣
@@ -21,6 +21,12 @@ const CHILD = `<!doctype html><html><head><meta charset="utf-8"><style>
 <div class="sb-hidden">載入中</div>
 <div id="storybook-root"></div>
 <div id="storybook-docs" class="sb-hidden"></div>
+<script>
+  // 模擬 Safari 畫面外的框：?noraf 時畫面更新永遠不來；?frozen 時畫面更新與計時器都不來
+  const q = new URLSearchParams(location.search);
+  if (q.has('noraf') || q.has('frozen')) window.requestAnimationFrame = () => 1;
+  if (q.has('frozen')) window.setTimeout = () => 1;
+</script>
 <script type="module">
   import { startStoryHeightReporter } from '/story-height.mjs';
   window.__stop = startStoryHeightReporter(window);
@@ -35,6 +41,9 @@ const PARENT = `<!doctype html><html><head><meta charset="utf-8"><style>body { m
   if (!location.search.includes('late')) window.__listen();
 </script></body></html>`;
 
+// 框放在畫面外很下面的地方（前面墊 3000px），框裡的範例照常載入
+const PARENT_FAR = PARENT.replace('<iframe id="f"', '<div style="height:3000px"></div><iframe id="f"');
+
 let server;
 let base;
 let browser;
@@ -48,9 +57,9 @@ before(async () => {
     } else if (url.pathname === '/iframe.html') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(CHILD);
-    } else if (url.pathname === '/parent.html') {
+    } else if (url.pathname === '/parent.html' || url.pathname === '/parent-far.html') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(PARENT);
+      res.end(url.pathname === '/parent.html' ? PARENT : PARENT_FAR);
     } else res.writeHead(404).end();
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -63,16 +72,17 @@ after(async () => {
   server?.close();
 });
 
-/** 打開外面的頁面，框載入假範例頁；回傳 page 與框 */
-async function embed(query = 'viewMode=story&id=demo--default', parentQuery = '') {
-  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+/** 打開外面的頁面，框載入假範例頁；回傳 page 與框。using：用哪個瀏覽器（預設共用的那個） */
+async function embed(query = 'viewMode=story&id=demo--default', parentQuery = '', using = browser) {
+  const page = await using.newPage({ viewport: { width: 800, height: 600 } });
   await page.goto(`${base}/parent.html${parentQuery}`);
   await page.evaluate((src) => {
     document.getElementById('f').src = src;
   }, `${base}/iframe.html?${query}`);
   const frame = await (await page.$('#f')).contentFrame();
   await frame.waitForLoadState('load');
-  await frame.waitForFunction(() => 'storyHeightReady' in window || document.readyState === 'complete');
+  // polling 用計時器：?noraf、?frozen 的框裡 requestAnimationFrame 不會執行
+  await frame.waitForFunction(() => '__stop' in window, null, { polling: 20 });
   return { page, frame };
 }
 
@@ -180,7 +190,7 @@ test('往下超出根節點的絕對定位元素算進高度；固定定位、�
   await page.close();
 });
 
-test('之後才掛到 body 底下、不是固定定位的浮層也算（DS 的浮層會搬到 body）；根節點與 body 的尺寸都沒變，只有 DOM 變動通知得到', async () => {
+test('之後才掛到 body 底下、不是固定定位的元素也算（例如範例自己用絕對定位掛到 body）；根節點與 body 的尺寸都沒變，只有 DOM 變動通知得到', async () => {
   const { page, frame } = await embed();
   await setBlock(frame, 80);
   await settle(frame, page);
@@ -268,5 +278,129 @@ test('詢問不是外面那一頁送的（例如範例頁自己送）→ 不回�
   await frame.evaluate((t) => window.postMessage({ type: t }, '*'), REQUEST);
   await settle(frame, page);
   assert.equal((await msgs(page)).length, before);
+  await page.close();
+});
+
+// ── 量法的其他分支 ─────────────────────────────────────────────
+
+test('body 有下外距 → 算進高度', async () => {
+  const { page, frame } = await embed();
+  await frame.evaluate(() => (document.body.style.marginBottom = '10px'));
+  await setBlock(frame, 300);
+  await settle(frame, page);
+  assert.equal((await heights(page)).at(-1), 300 + PAD * 2 + 10);
+  await page.close();
+});
+
+test('說明頁區塊（#storybook-docs）顯示出來也不算', async () => {
+  const { page, frame } = await embed();
+  await frame.evaluate(() => {
+    const docs = document.getElementById('storybook-docs');
+    docs.classList.remove('sb-hidden');
+    docs.innerHTML = '<div style="height:500px"></div>';
+  });
+  await setBlock(frame, 100);
+  await settle(frame, page);
+  // 根節點排在說明頁區塊前面，說明頁不算時只有根節點的內容
+  assert.equal((await heights(page)).at(-1), 100 + PAD * 2);
+  await page.close();
+});
+
+test('內容比框寬、底部有橫向捲軸 → 捲軸的高度也算，框調成回報的高度後沒有上下捲動', async () => {
+  // 無頭模式預設不畫捲軸（--hide-scrollbars），這條測試要真的畫出來
+  const withBars = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+  // 失敗時也要關掉這個瀏覽器，不然測試程式不會結束
+  try {
+    const { page, frame } = await embed(undefined, '', withBars);
+    await frame.evaluate(() => {
+      // 範例網站載入 DS 的 core.scss，它把捲軸設成 6px，Chrome 因此畫出佔空間的捲軸（無頭模式預設不畫捲軸）
+      document.head.insertAdjacentHTML('beforeend', '<style>::-webkit-scrollbar { width: 6px; height: 6px; }</style>');
+      document.getElementById('storybook-root').innerHTML = '<div style="width:1000px;height:100px"></div>';
+    });
+    await settle(frame, page);
+    const h = (await heights(page)).at(-1);
+    await page.evaluate((h) => (document.getElementById('f').height = h), h);
+    await settle(frame, page);
+    const doc = await frame.evaluate(() => {
+      const { scrollHeight, clientHeight } = document.documentElement;
+      return { scrollHeight, clientHeight, bar: innerHeight - clientHeight };
+    });
+    assert.ok(doc.bar > 0, '測試前提：框底部要有橫向捲軸');
+    assert.equal(h, 100 + PAD * 2 + doc.bar);
+    assert.ok(doc.scrollHeight <= doc.clientHeight, `框調成 ${h}px 後仍有上下捲動（內容 ${doc.scrollHeight}、可視 ${doc.clientHeight}）`);
+  } finally {
+    await withBars.close();
+  }
+});
+
+// ── 畫面外的框（Safari 把畫面更新壓到大約 10 秒一次） ─────────────────
+
+test('畫面更新一直不來 → 內容變化仍由計時器量、送出高度', async () => {
+  const { page, frame } = await embed('viewMode=story&id=demo--default&noraf');
+  await setBlock(frame, 300);
+  await page.waitForTimeout(400);
+  assert.equal((await heights(page)).at(-1), 300 + PAD * 2);
+  await page.close();
+});
+
+test('WebKit（Safari）：畫面外的框，範例畫出內容後 1 秒內送出高度，不用等捲進畫面', async () => {
+  // WebKit 把完全在畫面外的框的畫面更新壓到大約 10 秒一次；只靠畫面更新時，這條 4 秒內都收不到
+  const wk = await webkit.launch();
+  try {
+    const page = await wk.newPage({ viewport: { width: 800, height: 600 } });
+    await page.goto(`${base}/parent-far.html`);
+    await page.evaluate((src) => (document.getElementById('f').src = src), `${base}/iframe.html?viewMode=story&id=demo--default`);
+    const frame = await (await page.$('#f')).contentFrame();
+    await frame.waitForFunction(() => '__stop' in window, null, { polling: 20 });
+    // 測試前提：框確實在畫面外
+    assert.ok(await page.evaluate(() => document.getElementById('f').getBoundingClientRect().top > innerHeight));
+    await page.waitForTimeout(300);
+    await setBlock(frame, 300);
+    await page.waitForFunction((h) => window.__msgs.some((m) => m.height === h), 300 + PAD * 2, { timeout: 1000, polling: 20 });
+  } finally {
+    await wk.close();
+  }
+});
+
+test('畫面更新與計時器都不來 → 外面詢問時馬上量、送出高度', async () => {
+  const { page, frame } = await embed('viewMode=story&id=demo--default&frozen', '?late');
+  await setBlock(frame, 300);
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__listen());
+  await ask(page, { type: REQUEST });
+  await page.waitForTimeout(100);
+  assert.deepEqual(await msgs(page), [{ type: 'mendesky-ds:story-height', id: 'demo--default', height: 300 + PAD * 2 }]);
+  await page.close();
+});
+
+// ── 停止回報、原地換頁 ─────────────────────────────────────────────
+
+test('呼叫回傳的停止函式後 → 內容變化、外面詢問都不再送', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 200);
+  await settle(frame, page);
+  const before = (await msgs(page)).length;
+  await frame.evaluate(() => window.__stop());
+  await setBlock(frame, 400);
+  await settle(frame, page);
+  await ask(page, { type: REQUEST });
+  await page.waitForTimeout(300);
+  assert.equal((await msgs(page)).length, before);
+  await page.close();
+});
+
+test('Storybook 原地換頁（只改網址）：換到說明頁就不送；換到別的範例，送出的代號跟著換', async () => {
+  const { page, frame } = await embed();
+  await setBlock(frame, 200);
+  await settle(frame, page);
+  const before = (await msgs(page)).length;
+  await frame.evaluate(() => history.replaceState(null, '', '?viewMode=docs&id=demo--docs'));
+  await setBlock(frame, 400);
+  await settle(frame, page);
+  assert.equal((await msgs(page)).length, before);
+  await frame.evaluate(() => history.replaceState(null, '', '?viewMode=story&id=demo--other'));
+  await setBlock(frame, 300);
+  await settle(frame, page);
+  assert.deepEqual((await msgs(page)).at(-1), { type: 'mendesky-ds:story-height', id: 'demo--other', height: 300 + PAD * 2 });
   await page.close();
 });
