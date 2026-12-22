@@ -14,10 +14,11 @@ const meta: Meta<TabsComponent> = {
   component: TabsComponent,
   tags: ['autodocs'],
   argTypes: {
-    items: { control: 'object', description: '頁籤：{ value, label, disabled?, status?: { label } }（必填）' },
+    items: { control: 'object', description: '頁籤：{ value, label, disabled?, status?: { label }, tags?: { text, color }[] }（必填）' },
     value: { control: 'text', description: '選中的頁籤的 value；null＝都沒選中', table: { defaultValue: { summary: 'null' } } },
     ariaLabel: { control: 'text', description: '頁籤列的名稱（必填）' },
     panelId: { control: 'text', description: '內容外框的 id；給了每個頁籤用 aria-controls 指向它', table: { defaultValue: { summary: "''" } } },
+    appearance: { control: 'inline-radio', options: ['underline', 'pill'], description: '外觀：underline 底線（預設）、pill 膠囊', table: { defaultValue: { summary: "'underline'" } } },
     valueChange: { action: 'valueChange' },
   },
 };
@@ -96,5 +97,65 @@ export const Overflow: Story = {
   render: (args) => ({
     props: args,
     template: `<div style="max-width:320px">${interactive()}</div>`,
+  }),
+};
+
+// ── 膠囊：頁籤放在圓角托盤裡，選中深灰底白字 ──────────────────
+// 外框用平台頁面的底色：托盤是 10% 的白，放在純白底上看不出範圍。下方留 32px 給托盤的陰影（往下約 26px）
+const PILL_FRAME = 'max-width:100%;padding:16px 16px 32px;background:#EEF1F5;border-radius:8px;box-sizing:border-box';
+
+export const Pill: Story = {
+  name: '膠囊',
+  args: {
+    items: [
+      { value: 'a', label: '第一組' },
+      { value: 'b', label: '第二組', status: { label: '需處理' } },
+      { value: 'c', label: '第三組', disabled: true },
+      { value: 'd', label: '第四組' },
+    ],
+    value: 'a',
+    ariaLabel: '資料分組',
+    appearance: 'pill',
+  },
+  render: (args) => ({
+    props: args,
+    template: `<div style="${PILL_FRAME}">${interactive('', '[appearance]="appearance"')}</div>`,
+  }),
+};
+
+// ── 膠囊＋小標籤：名稱後面接 XXS 的標籤；選中時透明底標籤的字跟著變白 ──
+export const PillWithTags: Story = {
+  name: '膠囊＋小標籤',
+  args: {
+    items: [
+      { value: 'a', label: '第一組', tags: [{ text: '草稿', color: 'LightWhite' }] },
+      { value: 'b', label: '第二組', tags: [{ text: '草稿', color: 'LightWhite' }, { text: '已封存', color: 'Grey70' }] },
+      { value: 'c', label: '第三組', tags: [{ text: '已封存', color: 'Grey70' }] },
+    ],
+    value: 'a',
+    ariaLabel: '資料分組',
+    appearance: 'pill',
+  },
+  render: (args) => ({
+    props: args,
+    template: `<div style="${PILL_FRAME}">${interactive('', '[appearance]="appearance"')}</div>`,
+  }),
+};
+
+// ── 膠囊放不下：托盤最寬到外層寬度，裡面的頁籤左右捲動；尾端自訂內容留在托盤裡 ──
+export const PillOverflow: Story = {
+  name: '膠囊放不下時捲動',
+  args: {
+    items: Array.from({ length: 10 }, (_, i) => ({ value: i, label: `第 ${i + 1} 組` })),
+    value: 0,
+    ariaLabel: '資料分組',
+    appearance: 'pill',
+  },
+  render: (args) => ({
+    props: args,
+    template: `<div style="${PILL_FRAME};max-width:360px">${interactive(`
+      <app-button variant="ghost" color="neutral" size="S" leftIcon="Plus" ariaLabel="新增一組"></app-button>
+    `, '[appearance]="appearance"')}</div>`,
+    moduleMetadata: { imports: [ButtonComponent] },
   }),
 };
