@@ -3,7 +3,7 @@ import {
   ViewChild, ElementRef, OnDestroy, forwardRef,
   ApplicationRef, EnvironmentInjector, createComponent,
   ComponentRef, HostListener, effect,
- ChangeDetectionStrategy, } from '@angular/core';
+  ChangeDetectionStrategy, AfterViewInit, ChangeDetectorRef, NgZone, inject, } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
 import { IconComponent } from '../icon/icon.component';
@@ -13,6 +13,8 @@ import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
+import { truncateMiddle } from './truncate-middle';
+import { FontLoadWatch, watchFontLoads } from './font-loads';
 
 export interface SelectOption {
   value: any;
@@ -53,13 +55,20 @@ function optionsEqual(a: SelectOption[], b: SelectOption[]): boolean {
   styleUrls: ['./select.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SelectComponent implements ControlValueAccessor, OnDestroy {
+export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterViewInit {
   @ViewChild('triggerWrap')  triggerWrapRef!:  ElementRef<HTMLDivElement>;
   @ViewChild('triggerInput') triggerInputRef!: ElementRef<HTMLInputElement>;
   @ViewChild('triggerDiv')   triggerDivRef!:   ElementRef<HTMLDivElement>;
+  /** 選取框（不可輸入模式）的全名提示：第一次 Esc 要先看它開著沒有 */
+  @ViewChild('triggerDiv', { read: TooltipDirective }) private _triggerTip?: TooltipDirective;
 
   private readonly _options = signal<SelectOption[]>([], { equal: optionsEqual });
-  @Input() set options(val: SelectOption[]) { this._options.set(val ?? []); }
+  @Input() set options(val: SelectOption[]) {
+    const before = this.displayLabel();
+    this._options.set(val ?? []);
+    // 選中項目的名稱跟著換了：裁好的字作廢，畫好後重裁
+    if (this.displayLabel() !== before) this._invalidateFit();
+  }
   @Input() placeholder = '請選擇';
   @Input() errorMessage = '';
   @Input() size: 'S' | 'M' | 'L' = 'M';
@@ -67,6 +76,19 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
   @Input() searchable = false;
   @Input() clearable = false;
   @Input() set disabled(val: boolean) { this.isDisabled.set(val); }
+  /**
+   * 長名稱放不下時怎麼裁（選項與選取框都適用）：
+   * - end（預設）：裁後面，畫「…」。
+   * - middle：保留開頭與結尾，中間換成「…」。給名稱靠結尾分辨的下拉（分公司、檔名的版本與副檔名）。
+   * 兩種都是被切掉時滑過、鍵盤移到顯示全名；觸控裝置的選項一律換行顯示全名。可輸入模式（searchable）的選取框不裁中間
+   */
+  @Input() set truncate(val: 'end' | 'middle') {
+    this._truncate = val === 'middle' ? 'middle' : 'end';
+    if (this._viewReady) this._syncFitWatch();
+    this._invalidateFit();
+  }
+  get truncate(): 'end' | 'middle' { return this._truncate; }
+  private _truncate: 'end' | 'middle' = 'end';
 
   /* ── 內部狀態 ── */
   value       = signal<any>(null);
@@ -75,6 +97,22 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
   inputText   = signal('');
   activeIndex = signal(-1);
   isFocused   = signal(false);
+
+  /** 裁中間時選取框裡畫的字；null＝沒被裁（放得下、沒開裁中間、沒有值） */
+  fittedLabel = signal<string | null>(null);
+
+  /** 選取框的全名提示文字：清單打開時不給（清單裡的選項自己有提示）、沒有值不給、可輸入模式不給 */
+  triggerTipText = computed(() =>
+    (!this.searchable && !this.isOpen() && this.hasValue()) ? this.displayLabel() : ''
+  );
+
+
+  /** 選取框的字有沒有被裁：裁中間裁過，或被 CSS 刪節號切掉（有狀態標記時量文字那一層） */
+  readonly isTriggerCut = (): boolean => {
+    if (this.fittedLabel() !== null) return true;
+    const el = this._triggerTextEl();
+    return !!el && el.scrollWidth > el.clientWidth + 1; // +1 吸收 subpixel 誤差
+  };
 
   /** 已選項目的顯示文字 */
   displayLabel = computed(() =>
@@ -128,6 +166,13 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
   /** 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
   private readonly _playLeave = injectOverlayLeave();
 
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly zone = inject(NgZone);
+  private _viewReady = false;
+  private _resizeObserver: ResizeObserver | null = null;
+  private _fontWatch: FontLoadWatch | null = null;
+  private _refitFrame = 0;
+
   constructor(
     private appRef:      ApplicationRef,
     private envInjector: EnvironmentInjector,
@@ -148,8 +193,90 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
    * 使用端的元件測試在 detectChanges 後立刻斷言就會讀到空白（ds-angular v0.21.33）。
    */
   private _setValue(val: any): void {
+    const before = this.displayLabel();
     this.value.set(val);
     this.panelRef?.setInput('selectedValue', val);
+    if (this.displayLabel() !== before) this._invalidateFit();
+  }
+
+  ngAfterViewInit(): void {
+    this._viewReady = true;
+    this._syncFitWatch();
+    this._scheduleRefit();
+  }
+
+  /* ── 裁中間（選取框） ── */
+
+  /** 選取框裡畫字的那一層：有狀態標記時是文字那一格，不然是選取框本身。可輸入模式畫的是輸入框、沒有這一層：回 null＝不裁 */
+  private _triggerTextEl(): HTMLElement | null {
+    const div = this.triggerDivRef?.nativeElement;
+    if (!div) return null;
+    return div.querySelector<HTMLElement>('.select-field__text') ?? div;
+  }
+
+  /** 裁好的字作廢（名稱換了、設定換了），畫好後重裁。不用 effect：見 _setValue 的說明 */
+  private _invalidateFit(): void {
+    if (this.fittedLabel() !== null) this.fittedLabel.set(null);
+    this._scheduleRefit();
+  }
+
+  /** 開了裁中間才看寬度與字型：選取框寬度變了、字型載入完都重裁 */
+  private _syncFitWatch(): void {
+    const on = this._truncate === 'middle';
+    if (on && !this._resizeObserver && this.triggerDivRef) {
+      this.zone.runOutsideAngular(() => {
+        this._resizeObserver = new ResizeObserver(() => this._scheduleRefit());
+        this._resizeObserver.observe(this.triggerDivRef.nativeElement);
+      });
+      this._fontWatch = watchFontLoads(() => this._scheduleRefit(), this.zone);
+    } else if (!on) {
+      this._stopFitWatch();
+    }
+  }
+
+  private _stopFitWatch(): void {
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = null;
+    this._fontWatch?.stop();
+    this._fontWatch = null;
+  }
+
+  /** 下一幀（畫面更新之後）重裁；同一幀裡排多次只做一次。排在 zone 外：等待本身不讓整頁更新往後延 */
+  private _scheduleRefit(): void {
+    if (!this._viewReady || this._refitFrame || this._truncate !== 'middle') return;
+    this.zone.runOutsideAngular(() => {
+      this._refitFrame = requestAnimationFrame(() => {
+        this._refitFrame = 0;
+        this.refitTrigger();
+      });
+    });
+  }
+
+  /**
+   * 裁選取框裡的字：先放回全名、量出可用寬度，用 canvas 裁好放進去；
+   * 畫好後再量一次，還放不下就扣掉超出的寬度重裁，最多 3 輪（畫面上逐字補字型時，canvas 量的可能比畫面窄）
+   */
+  refitTrigger(): void {
+    if (!this._viewReady) return;
+    const on = this._truncate === 'middle' && this.hasValue();
+    if (this.fittedLabel() !== null) {
+      this.fittedLabel.set(null);
+      this.cdr.detectChanges();
+    }
+    const el = this._triggerTextEl();
+    if (!on || !el) return;
+    const label = this.displayLabel();
+    const font = getComputedStyle(el).font;
+    let avail = el.clientWidth;
+    for (let round = 0; round < 4; round++) {
+      const s = truncateMiddle(label, font, avail);
+      this.fittedLabel.set(s === label ? null : s);
+      this.cdr.detectChanges();
+      const over = el.scrollWidth - el.clientWidth;
+      if (over <= 1) break;
+      avail -= over + 1;
+    }
+    this._fontWatch?.recheck();
   }
 
   /* ── CVA ── */
@@ -242,6 +369,13 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
         if (this.isOpen()) this.confirmActive();
         break;
       case 'Escape':
+        // 清單關著、選取框的全名提示開著：第一次 Esc 只關提示，焦點留著、不往外傳（外層對話框不跟著關）。
+        // 選取框自己先處理 Esc，提示框的「Esc 只關提示」走不到，由這裡接手（WCAG 1.4.13；同 app-button 的停用原因）
+        if (!this.isOpen() && this._triggerTip?.isShown) {
+          e.stopPropagation();
+          this._triggerTip.onHide();
+          break;
+        }
         if (this.isOpen()) {
           e.stopPropagation();
         }
@@ -299,6 +433,7 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
     this.panelRef.setInput('activeIndex',  initIdx);
     this.panelRef.setInput('selectedValue', this.value());
     this.panelRef.setInput('width',        rect.width);
+    this.panelRef.setInput('truncate',     this._truncate);
 
     this.panelRef.instance.optionSelected.subscribe((val: any) => {
       this._setValue(val);
@@ -355,5 +490,9 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy {
     this.onTouched();
   }
 
-  ngOnDestroy(): void { this.close(); }
+  ngOnDestroy(): void {
+    this.close();
+    this._stopFitWatch();
+    if (this._refitFrame) cancelAnimationFrame(this._refitFrame);
+  }
 }

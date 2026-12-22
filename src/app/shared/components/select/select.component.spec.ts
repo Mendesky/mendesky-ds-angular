@@ -1075,9 +1075,13 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     const r = render({ options: [LONG, ...OPTS] });
     click(r);
     finishAnimations();
+    // 刪節號畫在選項的文字層：按鈕是 flex，字直接放在按鈕裡時只會被切斷、不畫「…」（2026-12-22 UX-11 修正，
+    // 之前量按鈕本身的 text-overflow 與溢出，兩個都成立但畫面上沒有「…」）
     const opt = options()[0];
-    expect(css(opt).textOverflow).toBe('ellipsis');
-    expect(opt.scrollWidth).toBeGreaterThan(opt.clientWidth);
+    const label = opt.querySelector('.panel-option__label') as HTMLElement;
+    expect(css(label).textOverflow).toBe('ellipsis');
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+    expect(opt.scrollWidth).toBeLessThanOrEqual(opt.clientWidth + 1);
     expect(Math.abs(panel()!.getBoundingClientRect().width - r.box.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
   });
 });

@@ -843,3 +843,130 @@ describe('TooltipDirective — 停用原因用的選項（2026-12-16 審查）',
     expect(portals().length).toBe(0);
   }));
 });
+
+@Component({
+  standalone: true,
+  imports: [TooltipDirective],
+  template: `
+    <span class="host"
+          style="display:inline-block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap"
+          [style.width.px]="width"
+          [appTooltip]="text"
+          [appTooltipOnlyWhenTruncated]="true"
+          [appTooltipIsTruncated]="isTruncated">{{ shown }}</span>
+  `,
+})
+class TruncatedByCallerHostComponent {
+  text = '開頭的一段很長很長很長的名稱結尾';
+  /** 畫面上的字：使用端自己裁過（例如裁中間），host 不會溢出 */
+  shown = '開頭…結尾';
+  width = 2000;
+  isTruncated: (() => boolean) | null = () => true;
+}
+
+describe('TooltipDirective — appTooltipIsTruncated（使用端自己判斷有沒有被裁）', () => {
+  let fixture: ComponentFixture<TruncatedByCallerHostComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [TruncatedByCallerHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(TruncatedByCallerHostComponent);
+    document.body.appendChild(fixture.nativeElement);
+  });
+
+  afterEach(() => {
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  const host = (): HTMLElement => fixture.nativeElement.querySelector('.host') as HTMLElement;
+  const dir = (): TooltipDirective =>
+    fixture.debugElement.children[0].injector.get(TooltipDirective);
+  const portal = (): HTMLElement | null => document.querySelector('app-tooltip-portal');
+  const overflowsHost = (): boolean => host().scrollWidth > host().clientWidth + 1;
+
+  it('有給判斷：host 沒溢出、判斷說有被裁 → 滑過顯示全名', fakeAsync(() => {
+    fixture.detectChanges();
+    expect(host().scrollWidth).toBeLessThanOrEqual(host().clientWidth);
+    host().dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(portal()?.textContent?.trim()).toBe('開頭的一段很長很長很長的名稱結尾');
+    host().dispatchEvent(new Event('mouseleave'));
+    tick();
+  }));
+
+  it('有給判斷：host 溢出、判斷說沒被裁 → 不顯示（以判斷為準，不量 host）', fakeAsync(() => {
+    fixture.componentInstance.width = 20;
+    fixture.componentInstance.shown = '一段一定會溢出的很長很長很長的字';
+    fixture.componentInstance.isTruncated = () => false;
+    fixture.detectChanges();
+    expect(host().scrollWidth).toBeGreaterThan(host().clientWidth + 1);
+    host().dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(portal()).toBeNull();
+  }));
+
+  it('判斷在顯示當下才問：先說沒被裁、滑過前改成有被裁 → 顯示', fakeAsync(() => {
+    let cut = false;
+    fixture.componentInstance.isTruncated = () => cut;
+    fixture.detectChanges();
+    host().dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(portal()).toBeNull();
+    host().dispatchEvent(new Event('mouseleave'));
+    cut = true;
+    host().dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(portal()).not.toBeNull();
+    host().dispatchEvent(new Event('mouseleave'));
+    tick();
+  }));
+
+  it('給 null（預設）：照原本量 host 有沒有溢出', fakeAsync(() => {
+    fixture.componentInstance.isTruncated = null;
+    fixture.detectChanges();
+    host().dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(portal()).withContext('沒溢出').toBeNull();
+    host().dispatchEvent(new Event('mouseleave'));
+    fixture.componentInstance.width = 20;
+    fixture.componentInstance.shown = '一段一定會溢出的很長很長很長的字';
+    fixture.detectChanges();
+    host().dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(portal()).withContext('溢出').not.toBeNull();
+    host().dispatchEvent(new Event('mouseleave'));
+    tick();
+  }));
+
+  it('有給判斷：host 能不能用 Tab 停到由使用端管，不掛 tabindex（溢出也不掛）', fakeAsync(() => {
+    fixture.componentInstance.width = 20;
+    fixture.componentInstance.shown = '一段一定會溢出的很長很長很長的字';
+    fixture.detectChanges();
+    tick();
+    expect(overflowsHost()).toBeTrue();
+    expect(host().hasAttribute('tabindex')).withContext('有給判斷').toBeFalse();
+  }));
+
+  it('對照：沒給判斷（null）時照原本，溢出就掛 tabindex=0', fakeAsync(() => {
+    fixture.componentInstance.isTruncated = null;
+    fixture.componentInstance.width = 20;
+    fixture.componentInstance.shown = '一段一定會溢出的很長很長很長的字';
+    fixture.detectChanges();
+    tick();
+    expect(host().getAttribute('tabindex')).toBe('0');
+  }));
+
+  it('isShown：關著 false、排著要開還沒開 false、開著 true、關掉後 false', fakeAsync(() => {
+    fixture.detectChanges();
+    expect(dir().isShown).toBeFalse();
+    host().dispatchEvent(new Event('mouseenter'));
+    tick(100);
+    expect(dir().isShown).withContext('排著').toBeFalse();
+    tick(200);
+    expect(dir().isShown).withContext('開著').toBeTrue();
+    dir().onHide();
+    tick();
+    expect(dir().isShown).withContext('關掉').toBeFalse();
+    expect(portal()).toBeNull();
+  }));
+});

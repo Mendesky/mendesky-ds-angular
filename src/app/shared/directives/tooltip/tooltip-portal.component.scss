@@ -1,3 +1,5 @@
+@use '../../../../styles/touch';
+
 /* Portal host — fixed positioning set by TooltipDirective */
 :host {
   position: fixed;
@@ -109,8 +111,9 @@
 
 /* ─── 觸控裝置隱藏 ───
    看「有沒有滑鼠」，不看視窗寬度：電腦視窗拉窄照樣顯示，iPad 不論直放橫放都藏。
-   條件跟 tooltips.component.scss、number-list.component.scss 同一個，改的話三處一起改。 */
-@media (hover: none) and (pointer: coarse) {
+   條件在 styles/_touch.scss，下拉選項的觸控換行引用同一個（藏提示的裝置就換行）；
+   tooltips.component.scss、number-list.component.scss 也是同一個條件，改的話一起改。 */
+@include touch.touch-only {
   /* 例外：開了點一下顯示的（appTooltipShowOnTap，給停用原因用；2026-12-16 使用者選 A）照樣顯示，不論點一下、鍵盤或觸控板打開 */
   :host(:not(.tooltip-portal--touch)) { display: none !important; }
 }

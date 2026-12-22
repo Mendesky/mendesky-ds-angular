@@ -16,7 +16,8 @@
 
   <div class="select-box">
 
-    <!-- 不可輸入模式（預設）：div trigger，focus 不觸發虛擬鍵盤 -->
+    <!-- 不可輸入模式（預設）：div trigger，focus 不觸發虛擬鍵盤。
+         選好的字被切掉時：滑過、用鍵盤移到顯示全名（滑鼠點進來的焦點不算）；清單打開時不顯示（選項自己有提示） -->
     @if (!searchable) {
       <div
         #triggerDiv
@@ -28,14 +29,28 @@
         [class.select-field--placeholder]="!hasValue()"
         [class.select-field--with-status]="showStatus()"
         [attr.aria-describedby]="showStatus() ? statusId : null"
+        [appTooltip]="triggerTipText()"
+        [appTooltipOnlyWhenTruncated]="true"
+        [appTooltipIsTruncated]="isTriggerCut"
+        [appTooltipWrap]="true"
+        appTooltipFocusTrigger="keyboard"
         (focus)="onTriggerFocus()"
         (blur)="onTriggerBlur()"
         (keydown)="onKeydown($event)">
         @if (showStatus()) {
-          <span class="select-field__text">{{ displayLabel() }}</span>
+          <span class="select-field__text">
+            @if (fittedLabel(); as cut) {
+              <span aria-hidden="true">{{ cut }}</span><span class="select-sr">{{ displayLabel() }}</span>
+            } @else {
+              {{ displayLabel() }}
+            }
+          </span>
           <span class="select-status" aria-hidden="true" [appTooltip]="selectedStatus()?.label ?? ''">
             <app-icon name="Alert-Info" size="16"></app-icon>
           </span>
+        } @else if (fittedLabel() !== null) {
+          <!-- 裁中間：看得到的裁過的字報讀軟體不念，另放一份看不見的全名給它念 -->
+          <span aria-hidden="true">{{ fittedLabel() }}</span><span class="select-sr">{{ displayLabel() }}</span>
         } @else {
           {{ hasValue() ? displayLabel() : placeholder }}
         }

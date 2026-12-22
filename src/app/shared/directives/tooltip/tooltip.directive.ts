@@ -96,6 +96,18 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   @Input() appTooltipShowWhenTextAppears = false;
 
+  /**
+   * 「有沒有被裁」由使用端判斷（opt-in，配 appTooltipOnlyWhenTruncated）。有給就在顯示當下問它，不量 host 有沒有溢出；null 照原本量 host。
+   * 給自己裁字的使用端用：下拉的「裁中間」把字裁好才放進畫面，host 不會溢出，量 host 會判成沒被裁。
+   * 有給時 host 能不能用 Tab 停到由使用端管，這裡不掛 tabindex（例：停用的下拉不能因為字被切掉就變成停得到）
+   */
+  @Input() appTooltipIsTruncated: (() => boolean) | null = null;
+
+  /** 提示框現在開著沒有（排著要開、還沒開的不算）。給要自己接 Esc 的使用端用：開著時第一次 Esc 只關提示框 */
+  get isShown(): boolean {
+    return this._portalRef !== null;
+  }
+
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly appRef = inject(ApplicationRef);
   private readonly envInjector = inject(EnvironmentInjector);
@@ -187,7 +199,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   }
 
   ngAfterViewInit(): void {
-    if (!this.appTooltipOnlyWhenTruncated) return;
+    if (!this.appTooltipOnlyWhenTruncated || this.appTooltipIsTruncated) return;
     const host = this.el.nativeElement as HTMLElement;
     if (host.hasAttribute('tabindex')) return;
     this._ownsTabindex = true;
@@ -289,6 +301,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   }
 
   private _isTruncated(): boolean {
+    if (this.appTooltipIsTruncated) return this.appTooltipIsTruncated();
     const host = this.el.nativeElement as HTMLElement;
     return host.scrollWidth > host.clientWidth + 1; // +1 吸收 subpixel 誤差
   }

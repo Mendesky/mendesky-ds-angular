@@ -1,0 +1,11 @@
+// 觸控裝置（沒有滑鼠可以「滑過」）：(hover: none) and (pointer: coarse)。
+// 看有沒有滑鼠，不看視窗寬度：電腦視窗拉窄照樣有滑鼠，iPad 不論直放橫放、接不接觸控板都算觸控裝置
+// （2026-11-04 使用者拍板；跟 mendesky-web 的 TouchDeviceService 同一個條件）。
+//
+// 滑過提示（appTooltip）在這個條件下藏起來；靠滑過提示看全文的元件（例如下拉選項被切掉時），
+// 要在同一個條件下改成換行把全文畫出來。兩邊都引用這裡，才不會改一邊漏一邊（2026-12-22 UX-11）。
+// 程式裡要判斷時用同一段字串（select-panel.component.ts 的 TOUCH_QUERY），touch-hide-rules.spec.ts 會對照。
+
+@mixin touch-only {
+  @media (hover: none) and (pointer: coarse) { @content; }
+}
