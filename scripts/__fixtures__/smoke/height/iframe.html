@@ -1,0 +1,109 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  /* 版面照 Storybook：html、body 高 100%，body 有內距 */
+  html, body { height: 100%; margin: 0; }
+  body { padding: 16px; box-sizing: border-box; }
+</style></head>
+<body>
+<div id="storybook-root"></div><div id="storybook-docs"></div>
+<script>
+  // 上下被切的各種情況。fits 到 fixed-out、late、tall 被「可以／不要這樣做」嵌入；vh、plain、loose、frameless、spin、broken、small 沒有。
+  // 結構照 Storybook Angular：先在 #storybook-root 掛一個空殼元素，畫完才把內容放進殼裡，
+  // 渲染階段（__STORYBOOK_PREVIEW__.currentRender.phase）畫完時才變成 completed：
+  //   demo--fits     內容 300px，回報正確 → 沒問題
+  //   demo--settles  第一次回報多 30px，框調高後改回報正確的高度（像框太矮時有捲軸、調高後捲軸消失）→ 第二輪收斂，沒問題
+  //   demo--silent   內容 300px，一則都不回報 → 收不到高度
+  //   demo--short    內容 300px，回報少 40px → 調高後仍有上下捲動
+  //   demo--grows    內容永遠比框高 20px，每次框變高就再回報 → 不收斂
+  //   demo--fixed-out 內容 100px、回報正確，但有固定定位的元素放在 500px 處 → 超出框
+  //   demo--late     先掛空殼、回報空內容，800ms 後才在殼裡畫出 300px 內容，之後不再回報 → 調高後仍有上下捲動
+  //                  （只等第一則回報、或只等根節點底下有元素就量的話，量到的是空殼，看不出被切）
+  //   demo--tall     內容 1100px，回報正確 → 超過本體框的上限 1000px
+  //   demo--vh       內容高 100vh，每次框變高就再回報 → 不收斂（沒被嵌入的範例也要查）
+  //   demo--plain    內容 300px，回報正確 → 沒問題
+  //   demo--loose    內容 1100px、固定定位的元素放在 1200px 處，回報正確 → 沒被「可以／不要這樣做」嵌入，這兩項不查，沒問題
+  //   demo--frameless 直接打開畫得出來，嵌進框裡只掛空殼、一直沒畫完（只回報空殼）→ 高度沒有量，要算失敗
+  //   demo--broken   直接打開畫得出來，嵌進框裡渲染出錯（階段 errored）→ 高度沒有量，要算失敗
+  //   demo--small    內容 150px，回報少 20px → 比 260 矮、比 120 高：框用 120 當最小值才查得到仍有上下捲動
+  //   demo--spin     內容 40px，回報的高度一直在 70～72px 之間跳（像旋轉中的圖示）→ 都比框原本矮，框不動，算收斂，沒問題
+  // 說明頁只畫最外層，第 2 版欄位的檢查不是這組 fixture 要驗的
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  window.__STORYBOOK_PREVIEW__ = { currentRender: { phase: 'preparing' } };
+  const setPhase = (phase) => (window.__STORYBOOK_PREVIEW__.currentRender.phase = phase);
+  const root = document.getElementById('storybook-root');
+  const send = (height) => parent.postMessage({ type: 'mendesky-ds:story-height', id, height }, '*');
+  // 跟真的回報程式一樣：內容高度＋上下內距
+  const content = () => Math.ceil(root.getBoundingClientRect().bottom + 16);
+  setTimeout(() => {
+    if (params.get('viewMode') === 'docs') {
+      const el = document.createElement('div');
+      el.className = 'sbdocs';
+      el.textContent = '說明頁';
+      document.getElementById('storybook-docs').appendChild(el);
+      setPhase('completed');
+      return;
+    }
+    // 空殼：Angular 範例 bootstrap 前掛上的那個元素
+    const shell = document.createElement('demo-host');
+    shell.style.display = 'block';
+    root.appendChild(shell);
+    setPhase('rendering');
+    const el = document.createElement('div');
+    el.style.height = ({ 'demo--fixed-out': 100, 'demo--tall': 1100, 'demo--loose': 1100, 'demo--small': 150 }[id] ?? 300) + 'px';
+    if (id === 'demo--frameless' && parent !== window) {
+      send(content());
+      return;
+    }
+    if (id === 'demo--broken' && parent !== window) {
+      send(content());
+      setPhase('errored');
+      return;
+    }
+    if (id === 'demo--late') {
+      if (parent !== window) send(content());
+      setTimeout(() => {
+        shell.appendChild(el);
+        setPhase('completed');
+      }, 800);
+      return;
+    }
+    shell.appendChild(el);
+    setPhase('completed');
+    if (id === 'demo--fixed-out' || id === 'demo--loose') {
+      const top = id === 'demo--loose' ? 1200 : 500;
+      document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;top:${top}px;left:0;width:40px;height:20px;background:#3a9ccd"></div>`);
+    }
+    if (parent === window) return;
+    if (id === 'demo--tall' || id === 'demo--plain' || id === 'demo--loose') send(content());
+    if (id === 'demo--spin') {
+      el.style.height = '40px';
+      let n = 0;
+      setInterval(() => send(content() + (n++ % 3)), 50);
+    }
+    if (id === 'demo--vh') {
+      const grow = () => {
+        el.style.height = innerHeight + 'px';
+        send(content());
+      };
+      grow();
+      addEventListener('resize', grow);
+    }
+    if (id === 'demo--fits' || id === 'demo--fixed-out') send(content());
+    if (id === 'demo--short') send(content() - 40);
+    if (id === 'demo--small') send(content() - 20);
+    if (id === 'demo--settles') {
+      send(content() + 30);
+      addEventListener('resize', () => send(content()));
+    }
+    if (id === 'demo--grows') {
+      const grow = () => {
+        el.style.height = innerHeight + 20 + 'px';
+        send(content());
+      };
+      grow();
+      addEventListener('resize', grow);
+    }
+  }, 50);
+</script>
+</body></html>
