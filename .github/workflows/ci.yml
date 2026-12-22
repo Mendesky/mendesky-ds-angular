@@ -100,3 +100,5 @@ jobs:
       - run: node scripts/check-option-colors.mjs storybook-static
       # 停用而且有原因（disabledReason）：Tab 停得到、滑過與鍵盤顯示原因、不往外傳、強制色彩、選單換邊、觸控點一下；Chromium＋WebKit＋iPad
       - run: node scripts/check-disabled-reason.mjs storybook-static
+      # 勾選標籤群組：整組只停一次 Tab、方向鍵與 Home／End、停用的跳過、Tab 出去再回來停在原處、報讀名稱、390px 換行；Chromium＋WebKit 用真的鍵盤量
+      - run: node scripts/check-chip-group-keys.mjs storybook-static
