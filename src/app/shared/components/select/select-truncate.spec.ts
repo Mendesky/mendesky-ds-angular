@@ -500,6 +500,36 @@ describe('SelectComponent — 長名稱被切掉時顯示全名（UX-11）', () 
       expect(shown.endsWith('台中第二分公司'.slice(-2))).toBeTrue();
     });
 
+    // 畫面外的框（文件網站嵌入的範例）：WebKit 把下一幀壓到約 10 秒一次，重裁靠 100ms 的計時器備援（after-next-frame.ts）
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    it('下一幀一直不來（畫面外的框）：選取框照樣在 100ms 內裁中間', async () => {
+      // spyOn 在測試結束時自動還原 window.requestAnimationFrame
+      spyOn(window, 'requestAnimationFrame').and.returnValue(0);
+      setup({ value: 'b', truncate: 'middle' });
+      await wait(150);
+      const shown = visibleText(trigger());
+      expect(shown.split('…').length - 1).withContext(`畫面上是「${shown}」`).toBe(1);
+      expect(spokenText(trigger())).toBe(LONG_B);
+      expect(overflows(trigger())).toBeFalse();
+    });
+
+    it('下一幀一直不來（畫面外的框）：清單開著時換一組選項，選項照樣在 100ms 內重裁', async () => {
+      setup({ truncate: 'middle' });
+      await settle();
+      openByClick();
+      await settle();
+      spyOn(window, 'requestAnimationFrame').and.returnValue(0);
+      const NEW = '另一家示範有限公司桃園營業處第三辦公室';
+      fixture.componentInstance.options = [{ value: 'x', label: NEW }, OPTS[0]];
+      fixture.detectChanges();
+      appRef.tick();
+      await wait(150);
+      const shown = visibleText(labels()[0]);
+      expect(shown.split('…').length - 1).withContext(`畫面上是「${shown}」`).toBe(1);
+      expect(overflows(labels()[0])).toBeFalse();
+      select().close();
+    });
+
     it('AC-11 清單開著時換一組選項：選項重裁', async () => {
       setup({ truncate: 'middle' });
       await settle();

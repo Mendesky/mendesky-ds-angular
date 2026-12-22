@@ -11,6 +11,7 @@ import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import { lastInputModality } from '../action-menu/menu-context';
 import { truncateMiddle } from './truncate-middle';
 import { FontLoadWatch, watchFontLoads } from './font-loads';
+import { afterNextFrame } from './after-next-frame';
 
 /**
  * 觸控裝置（沒有滑鼠可以滑過）：選項換行顯示全名，不裁中間。
@@ -72,7 +73,8 @@ export class SelectPanelComponent implements OnChanges, AfterViewInit, OnDestroy
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly zone = inject(NgZone);
   private _fontWatch: FontLoadWatch | null = null;
-  private _refitFrame = 0;
+  /** 排著的重裁（下一幀或備援計時器）；null＝沒排 */
+  private _cancelRefit: (() => void) | null = null;
   private _tipTimer: ReturnType<typeof setTimeout> | null = null;
   /** 每個選項「有沒有被裁」的判斷（給提示框），按 index 快取，畫面更新時不換新的函式 */
   private readonly _cutChecks = new Map<number, () => boolean>();
@@ -105,7 +107,7 @@ export class SelectPanelComponent implements OnChanges, AfterViewInit, OnDestroy
 
   ngOnDestroy(): void {
     this._fontWatch?.stop();
-    if (this._refitFrame) cancelAnimationFrame(this._refitFrame);
+    this._cancelRefit?.();
     if (this._tipTimer !== null) clearTimeout(this._tipTimer);
   }
 
@@ -170,12 +172,12 @@ export class SelectPanelComponent implements OnChanges, AfterViewInit, OnDestroy
     this.cdr.detectChanges();
   }
 
-  /** 下一幀（畫面更新之後）重裁；同一幀裡排多次只做一次 */
+  /** 畫面更新之後重裁（下一幀，畫面外的框靠 100ms 備援，見 after-next-frame.ts）；排著的時候再排只做一次 */
   private _scheduleRefit(): void {
-    if (this.truncate !== 'middle' || this._refitFrame) return;
+    if (this.truncate !== 'middle' || this._cancelRefit) return;
     this.zone.runOutsideAngular(() => {
-      this._refitFrame = requestAnimationFrame(() => {
-        this._refitFrame = 0;
+      this._cancelRefit = afterNextFrame(() => {
+        this._cancelRefit = null;
         this.refit();
       });
     });

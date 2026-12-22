@@ -15,6 +15,7 @@ import { PortalOverlayRef, PortalPositioningService } from '../../services/porta
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import { truncateMiddle } from './truncate-middle';
 import { FontLoadWatch, watchFontLoads } from './font-loads';
+import { afterNextFrame } from './after-next-frame';
 
 export interface SelectOption {
   value: any;
@@ -171,7 +172,8 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
   private _viewReady = false;
   private _resizeObserver: ResizeObserver | null = null;
   private _fontWatch: FontLoadWatch | null = null;
-  private _refitFrame = 0;
+  /** 排著的重裁（下一幀或備援計時器）；null＝沒排 */
+  private _cancelRefit: (() => void) | null = null;
 
   constructor(
     private appRef:      ApplicationRef,
@@ -241,12 +243,15 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
     this._fontWatch = null;
   }
 
-  /** 下一幀（畫面更新之後）重裁；同一幀裡排多次只做一次。排在 zone 外：等待本身不讓整頁更新往後延 */
+  /**
+   * 畫面更新之後重裁（下一幀；畫面外的框 WebKit 會停掉下一幀，靠 100ms 備援，見 after-next-frame.ts）。
+   * 排著的時候再排只做一次。排在 zone 外：等待本身不讓整頁更新往後延
+   */
   private _scheduleRefit(): void {
-    if (!this._viewReady || this._refitFrame || this._truncate !== 'middle') return;
+    if (!this._viewReady || this._cancelRefit || this._truncate !== 'middle') return;
     this.zone.runOutsideAngular(() => {
-      this._refitFrame = requestAnimationFrame(() => {
-        this._refitFrame = 0;
+      this._cancelRefit = afterNextFrame(() => {
+        this._cancelRefit = null;
         this.refitTrigger();
       });
     });
@@ -493,6 +498,6 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
   ngOnDestroy(): void {
     this.close();
     this._stopFitWatch();
-    if (this._refitFrame) cancelAnimationFrame(this._refitFrame);
+    this._cancelRefit?.();
   }
 }

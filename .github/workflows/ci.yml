@@ -101,5 +101,5 @@ jobs:
       - run: node scripts/check-option-colors.mjs storybook-static
       # 停用而且有原因（disabledReason）：Tab 停得到、滑過與鍵盤顯示原因、不往外傳、強制色彩、選單換邊、觸控點一下；Chromium＋WebKit＋iPad
       - run: node scripts/check-disabled-reason.mjs storybook-static
-      # 下拉長名稱：選項畫「…」、被切掉時滑過與方向鍵顯示全名、Esc 只關提示、裁中間（中文、英文、框變窄、字型晚到）、觸控換行、1000 個選項：Chromium＋WebKit＋手機
+      # 下拉長名稱：選項畫「…」、被切掉時滑過與方向鍵顯示全名、Esc 只關提示、裁中間（中文、英文、框變窄、字型晚到、框在畫面外）、觸控換行、1000 個選項：Chromium＋WebKit＋手機
       - run: node scripts/check-select-truncate.mjs storybook-static

@@ -4,7 +4,8 @@
 // 量不到「字型載入完才重裁」「提示框蓋住上一個選項時點得到」這些要真的瀏覽器才看得到的事。這裡逐項量：
 //   選項畫出「…」、滑過被切掉的才顯示全名、方向鍵移到顯示（畫面上只留一個）、提示蓋住的選項點得到、
 //   選取框滑過顯示、Esc 第一次只關提示不往外傳、裁中間只有一個「…」不溢出（中文、英文）、框變窄重裁、
-//   字型晚到（先擋住網路字型、再放行）重裁的結果跟字型一開始就在時一樣、電腦視窗拉窄不換行照樣顯示、
+//   字型晚到（先擋住網路字型、再放行）重裁的結果跟字型一開始就在時一樣、
+//   範例嵌在框裡而且框在畫面外時照樣裁中間（WebKit 會停掉畫面外框的下一幀）、電腦視窗拉窄不換行照樣顯示、
 //   觸控裝置選項換行顯示全名不裁、選取框照樣裁中間、1000 個長名稱打開清單的時間。
 //
 // 自己驗自己：--break '<css>' 在量之前加樣式；--break-js '<js>' 在頁面載入後執行一段程式。--shots <目錄> 存截圖。
@@ -299,6 +300,34 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
         return '';
       });
 
+      // ── 範例嵌在框裡、框在畫面外：WebKit 把畫面外框的下一幀壓到約 10 秒一次，重裁靠計時器備援（after-next-frame.ts） ──
+      await cell(`${bname}・裁中間・範例嵌在框裡、框在畫面外：1 秒內裁好`, async () => {
+        const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+        const page = await ctx.newPage();
+        // 外面那一頁跟範例同一個網址來源：文件網站嵌範例的樣子，框前面墊 3000px，框整個在畫面外
+        const host = `http://127.0.0.1:${server.address().port}/__offscreen-host.html`;
+        await page.route(host, (r) => r.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><html><body style="margin:0"><div style="height:3000px"></div><iframe id="f" src="${base}${STORY}" width="400" height="500"></iframe></body></html>`,
+        }));
+        await page.goto(host);
+        const frame = await (await page.waitForSelector('#f')).contentFrame();
+        await frame.waitForSelector(trig('middle'), { timeout: 15000 });
+        if (breakJs) await frame.evaluate(breakJs);
+        const start = Date.now();
+        let shown = '';
+        while (Date.now() - start < 1000) {
+          shown = (await textInfo(frame, trig('middle'))).shown;
+          if (!middleProblem(shown, NAMES[1])) break;
+          await page.waitForTimeout(50);
+        }
+        const offscreen = await page.evaluate(() => document.getElementById('f').getBoundingClientRect().top >= innerHeight);
+        await ctx.close();
+        if (!offscreen) return '框不在畫面外（量不到畫面外的情況）';
+        const bad = middleProblem(shown, NAMES[1]);
+        return bad ? `框在畫面外，1 秒內沒裁好：${bad}` : '';
+      });
+
       // ── 電腦視窗拉窄：不換行，照樣滑過顯示 ──
       {
         const p = await open(browser, STORY, { viewport: { width: 375, height: 760 } });
@@ -378,7 +407,7 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
 }
 
 /** 每個瀏覽器量的格數 */
-export const PER_BROWSER = 16;
+export const PER_BROWSER = 17;
 export const EXPECTED_CELLS = PER_BROWSER * 2;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
