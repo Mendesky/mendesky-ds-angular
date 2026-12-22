@@ -21,6 +21,7 @@
     [style.max-height]="maxHeight"
     role="dialog"
     aria-modal="true"
+    [attr.aria-busy]="busy ? 'true' : null"
     [attr.aria-label]="labelText || null"
     [attr.aria-labelledby]="labelText ? null : (ariaLabelledBy || labelledBy() || null)"
     cdkTrapFocus

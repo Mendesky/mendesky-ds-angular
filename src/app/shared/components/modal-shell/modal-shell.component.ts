@@ -81,8 +81,20 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
    * parent 傳 `[canDismiss]="!isDirty()"`：dirty 時 false → backdrop 完全 inert（不 emit、不關）；
    * clean 時 true → 照常 emit backdropClick。預設 true，既有使用點不傳即維持原行為。
    * 注意：此 gate 只作用於 backdrop；ESC 不受 gate（dirty 時仍 emit escapePress，由 parent 決定直接關或彈二次確認）。
+   * 送出中要連 Esc、X 一起鎖，用 busy（busy 為 true 時以 busy 為準）。
    */
   @Input() canDismiss = true;
+
+  private readonly busyState = signal(false);
+  /**
+   * 送出中全部鎖住（對齊 modal.dismissal 的 savingLocked）。true 時按 Esc 不送 escapePress、
+   * 點 backdrop 不送 backdropClick（不管 canDismiss），卡片加 aria-busy="true"；
+   * 卡片裡的 app-modal-close-btn 也跟著鎖。使用端放進卡片的「取消」按鈕仍要自己擋。預設 false。
+   */
+  @Input() set busy(value: boolean) { this.busyState.set(!!value); }
+  get busy(): boolean { return this.busyState(); }
+  /** 卡片裡的元件（app-modal-close-btn）讀目前是否忙碌 */
+  readonly busyLocked = this.busyState.asReadonly();
 
   /** 點擊 backdrop 時觸發（父層決定是否關閉） */
   @Output() backdropClick = new EventEmitter<void>();
@@ -145,6 +157,11 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
     if (!this.isOpen) return;
     // 只有 stack 最上層的 modal 才回應 Escape
     if (!this.modalStack.isTopmost(this.modalId)) return;
+    // 送出中（busy）全部鎖住：吞掉這次 Esc、不送 escapePress；沒有狀態要變，不回到 zone
+    if (this.busyState()) {
+      event.preventDefault();
+      return;
+    }
     this.zone.run(() => {
       event.preventDefault();
       this.escapePress.emit();
@@ -369,6 +386,8 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   }
 
   protected onBackdropClick(): void {
+    // 送出中（busy）全部鎖住，不管 canDismiss
+    if (this.busyState()) return;
     // dirty 時 canDismiss=false → backdrop 完全 inert，不 emit（不關閉，避免誤觸丟失輸入）
     if (this.canDismiss) this.backdropClick.emit();
   }

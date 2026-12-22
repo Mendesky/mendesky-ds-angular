@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const modalShellDoc: ComponentApi = {
   id: 'modal-shell',
   selector: 'app-modal-shell',
-  summary: '[isOpen] width maxHeight variant: default|search|floating-right · overflowVisible · darkBackdrop · canDismiss · ariaLabel · ariaLabelledBy · (backdropClick) · (escapePress) · <ng-content>（標題加 appModalTitle）',
+  summary: '[isOpen] width maxHeight variant: default|search|floating-right · overflowVisible · darkBackdrop · canDismiss · busy · ariaLabel · ariaLabelledBy · (backdropClick) · (escapePress) · <ng-content>（標題加 appModalTitle）',
   props: [
     {
       name: 'isOpen',
@@ -45,7 +45,13 @@ export const modalShellDoc: ComponentApi = {
       name: 'canDismiss',
       type: 'boolean',
       default: 'true',
-      desc: '點 backdrop 是否可關（對齊 modal.dismissal）。dirty 時傳 false → backdrop 完全 inert（不 emit、不關）；只作用於 backdrop，ESC 不受此 gate。用法 [canDismiss]="!isDirty()"',
+      desc: '點 backdrop 是否可關（對齊 modal.dismissal）。dirty 時傳 false → backdrop 完全 inert（不 emit、不關）；只作用於 backdrop，ESC 不受此 gate。用法 [canDismiss]="!isDirty()"。busy 為 true 時以 busy 為準',
+    },
+    {
+      name: 'busy',
+      type: 'boolean',
+      default: 'false',
+      desc: '送出中全部鎖住（對齊 modal.dismissal 的 savingLocked）。true 時按 Esc 不送 (escapePress)、點遮罩不送 (backdropClick)（canDismiss 是 true 也一樣），卡片加 aria-busy="true"；放在卡片裡的 app-modal-close-btn 自動跟著鎖（aria-disabled，焦點在 X 上時留著）。自己放進卡片的「取消」按鈕、當 X 用的其他按鈕不會自動鎖，要自己擋。設回 false 立刻恢復。用法 [busy]="saving()"',
     },
     {
       name: 'frostedGlass',
@@ -62,13 +68,13 @@ export const modalShellDoc: ComponentApi = {
     {
       name: '(backdropClick)',
       type: 'EventEmitter<void>',
-      desc: '點擊遮罩時觸發（canDismiss=true 才 emit）；父層決定是否關閉',
+      desc: '點擊遮罩時觸發（canDismiss=true 而且 busy=false 才 emit）；父層決定是否關閉',
       isOutput: true,
     },
     {
       name: '(escapePress)',
       type: 'EventEmitter<void>',
-      desc: '按 ESC 時觸發（不受 canDismiss gate）；父層決定直接關或彈二次確認',
+      desc: '按 ESC 時觸發（不受 canDismiss gate；busy=true 時不 emit）；父層決定直接關或彈二次確認',
       isOutput: true,
     },
     {

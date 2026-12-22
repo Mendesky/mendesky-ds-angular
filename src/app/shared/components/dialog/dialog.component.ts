@@ -63,6 +63,9 @@ export class DialogComponent implements OnChanges, OnDestroy {
    */
   @Input() loadingLabel = '';
 
+  /** 讀取中取消鈕停用的原因：滑過、鍵盤移到時顯示，報讀軟體從 aria-describedby 念出 */
+  protected readonly cancelLockedReason = '處理中，完成後才能關閉';
+
   @Output() cancel = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<void>();
 
@@ -112,6 +115,12 @@ export class DialogComponent implements OnChanges, OnDestroy {
     if (event.isComposing || event.keyCode === 229) return;
     if (!this.isOpen) return;
     if (!this.modalStack.isTopmost(this.dialogId)) return;
+    // 讀取中全部鎖住（UX-23，modal.dismissal 的 savingLocked）：請求已經送出，關掉也擋不住它。
+    // 吞掉這次 Esc、不送出 cancel；沒有狀態要變，不回到 zone
+    if (this.loading) {
+      event.preventDefault();
+      return;
+    }
     this.zone.run(() => {
       event.preventDefault();
       this.onCancel();

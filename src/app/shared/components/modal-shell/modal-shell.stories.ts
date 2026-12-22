@@ -86,6 +86,11 @@ const meta: Meta<ModalShellComponent> = {
       description: '點 backdrop 是否可關；false 時 backdrop 完全不回應（ESC 不受影響）',
       table: { defaultValue: { summary: 'true' } },
     },
+    busy: {
+      control: 'boolean',
+      description: '送出中全部鎖住：Esc、點背景都不送事件，卡片裡的 X 跟著鎖，卡片加 aria-busy',
+      table: { defaultValue: { summary: 'false' } },
+    },
     overflowVisible: {
       control: 'boolean',
       description: '讓卡片 overflow: visible（stepper 浮在卡片上方的 wizard 模式）',
@@ -126,6 +131,7 @@ export const Default: Story = {
     frostedGlass: true,
     darkBackdrop: false,
     canDismiss: true,
+    busy: false,
     overflowVisible: false,
     animateContentHeight: false,
     ariaLabelledBy: '',
@@ -142,6 +148,7 @@ export const Default: Story = {
         [frostedGlass]="frostedGlass"
         [darkBackdrop]="darkBackdrop"
         [canDismiss]="canDismiss"
+        [busy]="busy"
         [overflowVisible]="overflowVisible"
         [animateContentHeight]="animateContentHeight"
         [ariaLabelledBy]="ariaLabelledBy"
@@ -243,6 +250,53 @@ export const CannotDismiss: Story = {
         (backdropClick)="backdropClick()"
         (escapePress)="escapePress()">
         ${ARCHIVE_CONTENT('onClose()')}
+      </app-modal-shell>
+    `,
+    moduleMetadata: { imports: IMPORTS },
+  }),
+};
+
+// ── 送出中（busy）：Esc、背景、X 全鎖 ─────────────────────
+const BUSY_CONTENT = `
+  <div style="display:flex;flex-direction:column;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 24px 0;">
+      <div appModalTitle style="display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:var(--text\\/title, #3e3e3e);">
+        <app-icon name="Archive" size="24"></app-icon>
+        <span>封存項目</span>
+      </div>
+      <app-modal-close-btn (closeClick)="onClose()"></app-modal-close-btn>
+    </div>
+    <p style="margin:0;padding:12px 24px 0;font-size:13px;line-height:1.6;color:var(--text\\/secondary, #686868);">
+      按「確認封存」後送出 2 秒。送出中按 Esc、點背景、按右上角 X 都不會關。
+    </p>
+    <div style="display:flex;justify-content:space-between;gap:12px;padding:16px 24px 24px;margin-top:16px;border-top:1px solid var(--border\\/primary, #e5e5e5);">
+      <app-button variant="elevated" color="neutral" size="M" text="取消" [disabled]="busy" [disabledReason]="busy ? '處理中，完成後才能關閉' : ''" (btnClick)="onClose()"></app-button>
+      <app-button variant="filled" color="danger" size="M" text="確認封存" [loading]="busy" loadingLabel="處理中" (btnClick)="submit()"></app-button>
+    </div>
+  </div>
+`;
+
+export const Busy: Story = {
+  name: '送出中（busy）',
+  render: () => ({
+    props: {
+      busy: false,
+      onClose,
+      submit(this: { busy: boolean }) {
+        this.busy = true;
+        setTimeout(() => (this.busy = false), 2000);
+      },
+    },
+    template: `
+      <app-modal-shell
+        [isOpen]="true"
+        width="520px"
+        maxHeight="85vh"
+        [frostedGlass]="true"
+        [busy]="busy"
+        (backdropClick)="onClose()"
+        (escapePress)="onClose()">
+        ${BUSY_CONTENT}
       </app-modal-shell>
     `,
     moduleMetadata: { imports: IMPORTS },

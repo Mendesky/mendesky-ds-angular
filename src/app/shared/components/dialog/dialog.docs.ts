@@ -52,7 +52,7 @@ export const dialogDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '確認按鈕顯示 loading spinner（API 飛行中），不能按：點擊、Enter、Space 都不送 (confirm)。焦點在確認鈕上的話會留在原處（不是原生 disabled，改用 aria-disabled、aria-busy），名稱還是 confirmText；取消按鈕不受影響。要讓報讀軟體念出在等什麼，設 loadingLabel',
+      desc: '讀取中（API 飛行中）整個對話框鎖住（對齊 modal.dismissal 的 savingLocked）：確認鈕只剩轉圈，點擊、Enter、Space 都不送 (confirm)；取消鈕停用，點擊、Enter、Space 都不送 (cancel)，滑過或用鍵盤移到時顯示「處理中，完成後才能關閉」；按 Esc 也不送 (cancel)；卡片加 aria-busy="true"。兩顆按鈕都不是原生 disabled（改用 aria-disabled），焦點在哪顆上就留在哪顆上；確認鈕的名稱還是 confirmText。讀取結束後取消鈕、Esc 立刻恢復。要讓報讀軟體念出在等什麼，設 loadingLabel',
     },
     {
       name: 'loadingLabel',
@@ -63,7 +63,7 @@ export const dialogDoc: ComponentApi = {
     {
       name: '(cancel)',
       type: 'EventEmitter<void>',
-      desc: '取消/關閉事件（取消鈕、Esc）。淡出期間不送出',
+      desc: '取消/關閉事件（取消鈕、Esc）。讀取中（loading）與淡出期間不送出',
       isOutput: true,
     },
     {
