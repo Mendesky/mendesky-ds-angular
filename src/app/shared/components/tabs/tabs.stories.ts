@@ -129,8 +129,8 @@ export const PillWithTags: Story = {
   args: {
     items: [
       { value: 'a', label: '第一組', tags: [{ text: '草稿', color: 'LightWhite' }] },
-      { value: 'b', label: '第二組', tags: [{ text: '草稿', color: 'LightWhite' }, { text: '已封存', color: 'Grey70' }] },
-      { value: 'c', label: '第三組', tags: [{ text: '已封存', color: 'Grey70' }] },
+      { value: 'b', label: '第二組', tags: [{ text: '草稿', color: 'LightWhite' }, { text: '已封存', color: 'White' }] },
+      { value: 'c', label: '第三組', tags: [{ text: '已封存', color: 'White' }] },
     ],
     value: 'a',
     ariaLabel: '資料分組',

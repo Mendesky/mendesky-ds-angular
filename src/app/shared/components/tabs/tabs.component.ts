@@ -140,11 +140,15 @@ export class TabsComponent implements OnChanges, AfterViewChecked {
     const i = this.items.findIndex(t => t.value === this.value);
     const tab = i < 0 ? undefined : this.tabBtns?.get(i)?.nativeElement;
     if (!list || !tab) return;
-    const box = list.getBoundingClientRect();
+    // 頁籤列自己的左右內距（膠囊外觀 8px）也要留出來，不然頁籤貼著托盤邊框
+    const cs = getComputedStyle(list);
+    const rect = list.getBoundingClientRect();
+    const left = rect.left + (parseFloat(cs.paddingLeft) || 0);
+    const right = rect.right - (parseFloat(cs.paddingRight) || 0);
     const r = tab.getBoundingClientRect();
     let delta = 0;
-    if (r.right > box.right) delta = r.right - box.right;
-    if (r.left - delta < box.left) delta = r.left - box.left;
+    if (r.right > right) delta = r.right - right;
+    if (r.left - delta < left) delta = r.left - left;
     if (delta !== 0) list.scrollLeft += delta;
   }
 

@@ -76,7 +76,7 @@ activeGroup = signal<string | number>('a');`,
 
 groups: TabItem[] = [
   { value: 'a', label: '第一組', tags: [{ text: '草稿', color: 'LightWhite' }] },
-  { value: 'b', label: '第二組', tags: [{ text: '已封存', color: 'Grey70' }] },
+  { value: 'b', label: '第二組', tags: [{ text: '已封存', color: 'White' }] },
 ];`,
     },
   ],
@@ -86,6 +86,7 @@ groups: TabItem[] = [
       type: 'warn',
       content: '膠囊托盤的陰影往下延伸約 26px。外層設了 overflow: hidden 之類會裁切的樣式時，托盤下方要留這麼多空間，不然陰影會被切成一條直線。',
     },
+    '小標籤的顏色：透明底的 LightWhite、Transparent、GreyOutline 在膠囊選中的深灰底上會自動變白字。要有底色的標籤用 White（白底灰框），選中時也分得出標籤範圍。不要用 Grey80：它跟選中的深灰底同一個顏色，選中時看不出標籤。也不要用 Grey70：白字對比只有 4.12:1。',
     'selectedTabId 是元件上的唯讀屬性。用範本參考變數（例如 #groupTabs）取到元件，再把 groupTabs.selectedTabId 綁到內容外框的 aria-labelledby。都沒選中時是 null，aria-labelledby 就不輸出。',
     {
       type: 'warn',

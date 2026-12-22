@@ -529,6 +529,48 @@ describe('TabsComponent', () => {
       expect(tray().getBoundingClientRect().height).withContext('底座高度').toBeCloseTo(46, 0);
     });
 
+    it('托盤寬度跟著內容，不撐滿外層；頁籤列有圓角，捲到一半的頁籤不會以直角蓋到托盤圓角', () => {
+      el.style.width = '800px';
+      fixture.detectChanges();
+      expect(css(tray()).display).toBe('inline-flex');
+      expect(tray().getBoundingClientRect().width).withContext('四個頁籤加尾端按鈕，不到 800px').toBeLessThan(600);
+      expect(css(list()).borderTopLeftRadius).toBe('99px');
+      expect(css(list()).borderBottomRightRadius).toBe('99px');
+    });
+
+    it('尾端放置區：在托盤裡、頁籤列右邊，右側留 8px；放的按鈕不超出托盤、垂直置中', () => {
+      const add = el.querySelector('[data-testid="add"]') as HTMLElement;
+      const end = el.querySelector('.tabs__end') as HTMLElement;
+      const t = tray().getBoundingClientRect();
+      const a = add.getBoundingClientRect();
+      expect(css(end).paddingRight).toBe('8px');
+      expect(a.left).toBeGreaterThanOrEqual(list().getBoundingClientRect().right - 0.5);
+      // 托盤 1px 框＋8px 內距
+      expect(t.right - a.right).withContext('按鈕到托盤右緣').toBeGreaterThanOrEqual(9 - 0.5);
+      expect(a.top).toBeGreaterThanOrEqual(t.top);
+      expect(a.bottom).toBeLessThanOrEqual(t.bottom);
+      expect(Math.abs((a.top + a.bottom) / 2 - (t.top + t.bottom) / 2)).toBeLessThan(1);
+    });
+
+    it('選中的頁籤捲進看得到的範圍時，離頁籤列邊緣留 8px，不貼著托盤邊框', () => {
+      // 捲到頭尾時瀏覽器本來就停在內距外；中間的頁籤才看得出有沒有算進內距
+      host.items = Array.from({ length: 12 }, (_, i) => ({ value: i, label: `第 ${i + 1} 組` }));
+      host.value = 0;
+      el.style.width = '240px';
+      fixture.detectChanges();
+      const box = () => list().getBoundingClientRect();
+      host.value = 6;
+      fixture.detectChanges();
+      const right = tabs()[6].getBoundingClientRect().right;
+      expect(list().scrollLeft).withContext('有往右捲').toBeGreaterThan(0);
+      expect(list().scrollLeft).withContext('不是捲到底').toBeLessThan(list().scrollWidth - list().clientWidth - 1);
+      expect(box().right - right).withContext('右邊留 8px').toBeGreaterThanOrEqual(8 - 1);
+      host.value = 3;
+      fixture.detectChanges();
+      expect(list().scrollLeft).withContext('不是捲回最左').toBeGreaterThan(1);
+      expect(tabs()[3].getBoundingClientRect().left - box().left).withContext('左邊留 8px').toBeGreaterThanOrEqual(8 - 1);
+    });
+
     it('鍵盤焦點：選中的深灰頁籤白框、往內 4px（藍在深灰上不到 3:1）；未選中藍框', () => {
       tabs()[0].focus();
       expect(tabs()[0].matches(':focus-visible')).withContext('程式聚焦算鍵盤焦點').toBeTrue();
@@ -550,6 +592,10 @@ describe('TabsComponent', () => {
       expect(pillRules(tabs()[1], '', fc).some(r => low(r.style.backgroundColor) === 'highlight'))
         .withContext('未選中的不套 Highlight').toBeFalse();
       expect(pillRules(tray(), '', fc).some(r => low(r.style.borderTopColor) === 'canvastext')).withContext('托盤框 CanvasText').toBeTrue();
+      // 選中的 forced-color-adjust: none 會傳給小標籤；透明底標籤的字要跟著 HighlightText，不能留白色（淺色 Highlight 上看不見）
+      for (const v of ['--text/body', '--text/title', '--text/body-light']) {
+        expect(sel.some(r => low(r.style.getPropertyValue(v).trim()) === 'highlighttext')).withContext(`選中的 ${v} 是 HighlightText`).toBeTrue();
+      }
     });
 
     it('減少動態：膠囊頁籤沒有轉場（規則要含 tabs--pill，權重才蓋得過膠囊的轉場）', () => {
@@ -576,10 +622,35 @@ describe('TabsComponent', () => {
         expect(tabs()[2].querySelector('app-label')).toBeNull();
       });
 
-      it('標籤文字算進頁籤名稱，報讀軟體一起念（沒有 aria-hidden）', () => {
+      it('標籤文字算進頁籤名稱，報讀軟體一起念（沒有 aria-hidden）；名稱和標籤之間用看不見的逗號隔開，不連成一個詞', () => {
         const t = tabs()[0];
         expect(t.querySelector('[aria-hidden="true"] app-label, app-label[aria-hidden="true"]')).toBeNull();
-        expect((t.textContent ?? '').replace(/\s+/g, '')).toBe('第一組標籤甲標籤乙');
+        expect((t.textContent ?? '').replace(/\s+/g, '')).toBe('第一組，標籤甲，標籤乙');
+        const commas = Array.from(t.querySelectorAll('.tabs__sr'));
+        expect(commas.length).toBe(2);
+        commas.forEach(c => {
+          expect(c.getBoundingClientRect().width).withContext('逗號看不見').toBeLessThanOrEqual(1);
+          expect((c.nextElementSibling as HTMLElement).tagName).withContext('逗號接在標籤前面').toBe('APP-LABEL');
+        });
+      });
+
+      it('三種透明底標籤（LightWhite、Transparent、GreyOutline）在選中的深灰頁籤上都改白；White 標籤維持白底深灰字', () => {
+        host.items = ['a', 'b'].map(v => ({
+          value: v,
+          label: v === 'a' ? '第一組' : '第二組',
+          tags: (['LightWhite', 'Transparent', 'GreyOutline', 'White'] as const).map(color => ({ text: color, color })),
+        }));
+        fixture.detectChanges();
+        const text = (i: number, k: number) => css(tabs()[i].querySelectorAll('.label__text')[k]).color;
+        for (const k of [0, 1, 2]) {
+          expect(text(0, k)).withContext(`選中、第 ${k + 1} 種透明底`).toBe('rgb(255, 255, 255)');
+          expect(text(1, k)).withContext(`未選中、第 ${k + 1} 種透明底`).not.toBe('rgb(255, 255, 255)');
+        }
+        expect(text(1, 1)).withContext('未選中 Transparent').toBe('rgb(104, 104, 104)');
+        expect(text(1, 2)).withContext('未選中 GreyOutline').toBe('rgb(104, 104, 104)');
+        const white = (i: number) => tabs()[i].querySelectorAll('.label')[3] as HTMLElement;
+        expect(css(white(0)).backgroundColor).withContext('選中時 White 標籤還是白底').toBe('rgb(255, 255, 255)');
+        expect(text(0, 3)).withContext('選中時 White 標籤的字不變白').toBe('rgb(104, 104, 104)');
       });
 
       it('選中的深灰頁籤：透明底標籤的字改白；有底色的標籤不變', () => {

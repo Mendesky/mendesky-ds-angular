@@ -136,9 +136,12 @@
   backdrop-filter: blur(6px);
   box-shadow: 0 12px 20px -6px rgba(0, 0, 0, 0.25);
 
+  // 頁籤列左右捲動時會裁切內容；不給圓角的話，捲到一半的頁籤以直角被切，蓋到托盤的圓角（12-22 #116 審查）。
+  // 99px 會被限制在高度的一半，剛好等於托盤框內側的圓角
   .tabs__list {
     align-items: center;
     padding: 8px;
+    border-radius: 99px;
   }
 
   .tabs__end {
@@ -191,7 +194,12 @@
   @media (forced-colors: active) {
     border-color: CanvasText;
 
+    // forced-color-adjust: none 會傳給裡面的小標籤，透明底標籤的字還是上面設的白色；
+    // 有些高對比主題的 Highlight 是淺色，白字看不見，所以這三個變數也改成 HighlightText（12-22 #116 審查）
     .tabs__tab--selected {
+      --text\/body: HighlightText;
+      --text\/title: HighlightText;
+      --text\/body-light: HighlightText;
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
