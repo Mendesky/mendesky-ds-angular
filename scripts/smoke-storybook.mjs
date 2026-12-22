@@ -8,6 +8,15 @@
 //   - 有第 2 版欄位的元件都要找得到說明頁，不然等於沒檢查。
 // 「可以／不要這樣做」連到的範例，本體文件網站會嵌在半欄寬的框裡（最窄約 240px）：
 // 這些範例再用 240px 寬的視窗打開一次，出現橫向捲軸就算失敗（範例外框寫死寬度，在本體網站會被切掉）。
+// 上下方向：本體網站的框照範例回報的高度調整（scripts/story-height.mjs）。每支範例都嵌進框裡量：
+//   - 「可以／不要這樣做」的範例各用 240px、413px 寬嵌進 140px 高的框；
+//   - 其他範例（元件頁「用法」分頁的主範例、指南文章用 StoryEmbed 嵌的範例都在其中）用 688px 寬嵌進 120px 高的框
+//     （指南裡 StoryEmbed 最小的 height；用法分頁 260px 比它高，用最小的才不會讓框高蓋掉少算的高度）。
+// 等範例畫完（Storybook 自己的渲染階段到了 completed）後，要在時限內收到高度；框照回報調整（跟本體一樣不低於框原本的高度）後，範例裡不能有上下捲動，
+// 再等一輪框的高度不能再變（收斂）。
+// 「可以／不要這樣做」的範例另外要求：固定定位的元素在框裡、高度不超過本體框的上限 1000px。
+// 其他範例不查這兩項：框高由嵌入的人照浮層打開時的高度設，冒煙測試不知道那個高度；
+// 範例網站也有不嵌入的長範例（例如圖示總覽），超過 1000px 時框裡會有捲軸，內容不會被切掉。
 //
 // 用法：npm run build-storybook && node scripts/smoke-storybook.mjs [storybook-static 目錄]
 // 自己起一個只綁 127.0.0.1、port 由系統分配的靜態伺服器，跑完就關。
@@ -190,6 +199,132 @@ const VIEWPORT = { width: 1280, height: 720 };
 /** 本體文件網站「可以／不要這樣做」裡嵌入範例的最窄寬度 */
 const EMBED_WIDTH = 240;
 
+/** 本體文件網站嵌入「可以／不要這樣做」範例的寬度：最窄（窄視窗、半欄）與最寬（寬視窗、半欄） */
+const EMBED_HEIGHT_WIDTHS = [240, 413];
+/** 本體文件網站「可以／不要這樣做」那個框原本的高度 */
+const EMBED_FRAME_HEIGHT = 140;
+/**
+ * 其他範例：本體文件網站內文的寬度（寬視窗）與框原本的高度。高度用本體指南裡 StoryEmbed 最小的 height（120px）：
+ * 框原本的高度是最小值，比內容高時少算的高度會被蓋掉；「用法」分頁的 260px 比它高，用最小的才查得到
+ */
+const OTHER_WIDTH = 688;
+const OTHER_FRAME_HEIGHT = 120;
+/**
+ * Storybook 畫完一支範例後的渲染階段（storybook/preview-api 的 StoryRender：rendering → … → completed → afterEach → finished）。
+ * Angular 範例會先在 #storybook-root 掛一個空殼元素，等 bootstrap 跑完才畫內容，所以不能只看根節點底下有沒有元素
+ */
+const RENDERED_PHASES = ['completed', 'afterEach', 'finished'];
+/** 本體文件網站的框最高多少（跟本體 scripts/story-frame-height.mjs 的 MAX_FRAME_HEIGHT 相同）；超過時框裡會有捲軸 */
+const MAX_FRAME_HEIGHT = 1000;
+/** 同時量幾組（每組開一個分頁） */
+const HEIGHT_CONCURRENCY = 4;
+/** 等範例回報高度的時限 */
+const HEIGHT_TIMEOUT = 5000;
+/** 跟 scripts/story-height.mjs 的訊息類型相同 */
+const HEIGHT_MESSAGE = 'mendesky-ds:story-height';
+/**
+ * 照回報調高框最多幾輪。框太矮時範例裡有捲軸，捲軸佔掉寬度、內容多折行；框調高後捲軸消失，
+ * 高度會再少幾 px，要多調一輪才停。調了這麼多輪還在變，就算不收斂。
+ */
+const HEIGHT_ROUNDS = 5;
+
+/**
+ * 把範例嵌進框裡，模擬本體文件網站：框寬 width、高 frameHeight，收到回報就把框調成回報的高度，
+ * 但不低於 frameHeight（本體的框原本的高度是最小值）。
+ * dodont：是「可以／不要這樣做」的範例，另外檢查固定定位的元素在框裡、高度不超過上限。
+ * 回傳這一組的問題（字串陣列，空的就是通過）。
+ */
+async function embedHeightProblems(browser, base, id, { width, frameHeight, dodont, timeout }) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const harness = `${base}/__embed-harness.html`;
+  try {
+    // 外面的頁面跟範例網站同一個 origin（本體文件網站上線時也是），只收「從這個框送來」的訊息
+    await page.route(harness, (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body:
+          `<!doctype html><html><body style="margin:0"><iframe id="f" style="border:0;display:block" width="${width}" height="${frameHeight}"></iframe>` +
+          `<script>window.__h = []; addEventListener('message', (e) => { const f = document.getElementById('f');` +
+          ` if (e.source === f.contentWindow && e.data && e.data.type === ${JSON.stringify(HEIGHT_MESSAGE)}) window.__h.push(e.data.height); });</script></body></html>`,
+      }),
+    );
+    await page.goto(harness);
+    await page.evaluate((src) => (document.getElementById('f').src = src), `${base}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
+    const frame = await (await page.$('#f')).contentFrame();
+    // 先等框裡的範例畫完：回報程式比範例早啟動，第一則量的是還沒畫的空根節點；只等第一則就量，
+    // 範例晚畫出來時量到的是空內容，被切也看不出來。畫完的依據是 Storybook 自己的渲染階段，不看 DOM 長相
+    let phase;
+    try {
+      phase = await (
+        await frame.waitForFunction(
+          (done) => {
+            const p = window.__STORYBOOK_PREVIEW__?.currentRender?.phase;
+            return done.includes(p) || p === 'errored' ? p : false;
+          },
+          RENDERED_PHASES,
+          { timeout },
+        )
+      ).jsonValue();
+    } catch {
+      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內範例沒有畫完，高度沒有量`];
+    }
+    if (phase === 'errored') return [`嵌在 ${width}px 寬的框裡，範例畫的時候出錯，高度沒有量`];
+    try {
+      await page.waitForFunction(() => window.__h.length > 0, null, { timeout });
+    } catch {
+      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內沒有收到範例回報的高度（範例網站沒有啟動 scripts/story-height.mjs？）`];
+    }
+    // 字型與晚一點才畫出的內容：等回報穩定一下再取最後一筆
+    await page.waitForTimeout(300);
+    const settle = async () => {
+      await frame.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.waitForTimeout(200);
+    };
+    // 照最後一則回報調整框，直到框的高度不再變。回報比框原本矮時框不動：
+    // 例如旋轉中的圖示，量到的高度會隨角度差幾 px，但都比框原本矮，框不會跟著抖
+    const frameFor = (h) => Math.max(frameHeight, h);
+    const trail = [];
+    let applied;
+    for (let round = 0; round < HEIGHT_ROUNDS; round++) {
+      applied = await page.evaluate(() => window.__h.at(-1));
+      await page.evaluate((h) => (document.getElementById('f').height = String(h)), frameFor(applied));
+      trail.push(applied);
+      await settle();
+      if (frameFor(await page.evaluate(() => window.__h.at(-1))) === frameFor(applied)) break;
+    }
+    const adjusted = `框照回報的 ${applied}px 調成 ${frameFor(applied)}px 後`;
+    const problems = [];
+    const inside = await frame.evaluate(() => {
+      const { scrollHeight, clientHeight } = document.documentElement;
+      const out = [];
+      for (const el of document.querySelectorAll('body *')) {
+        if (getComputedStyle(el).position !== 'fixed') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (r.top < -1 || r.bottom > innerHeight + 1) out.push(`${el.tagName.toLowerCase()}（上 ${Math.round(r.top)}、下 ${Math.round(r.bottom)}）`);
+      }
+      return { scrollHeight, clientHeight, fixedOut: out };
+    });
+    if (inside.scrollHeight > inside.clientHeight) {
+      problems.push(`嵌在 ${width}px 寬的框裡，${adjusted}仍有上下捲動（內容高 ${inside.scrollHeight}px）：回報的高度量少了`);
+    }
+    if (dodont && inside.fixedOut.length) {
+      problems.push(`嵌在 ${width}px 寬的框裡，${adjusted}，固定定位的元素超出框：${inside.fixedOut.join('、')}`);
+    }
+    const last = await page.evaluate(() => window.__h.at(-1));
+    if (frameFor(last) !== frameFor(applied)) {
+      problems.push(
+        `嵌在 ${width}px 寬的框裡，照回報調了 ${HEIGHT_ROUNDS} 次高度還在變（${[...trail, last].join(' → ')}px）：高度沒有收斂（內容的高度跟著框的高度變）`,
+      );
+    } else if (dodont && applied > MAX_FRAME_HEIGHT) {
+      problems.push(`嵌在 ${width}px 寬的框裡，內容高 ${applied}px，超過本體文件網站框的上限 ${MAX_FRAME_HEIGHT}px：框裡會出現上下捲軸`);
+    }
+    return problems;
+  } finally {
+    await page.close();
+  }
+}
+
 /** 範例在目前視窗寬度下有沒有橫向捲軸 */
 async function horizontalOverflow(page) {
   // 等兩個畫面更新，讓改過的視窗寬度排版完
@@ -201,13 +336,14 @@ async function horizontalOverflow(page) {
 }
 
 /**
- * 逐頁檢查；回傳 { visited, failures, narrowChecked }（narrowChecked：用窄視窗量過幾個範例）。
+ * 逐頁檢查；回傳 { visited, failures, narrowChecked, heightChecked }
+ * （narrowChecked：用窄視窗量過幾個範例；heightChecked：嵌進框裡量過高度的組數＝「可以／不要這樣做」的範例數 × 2 ＋ 其他範例數）。
  * refIds：Angular 有的元件 id；有給就檢查說明頁沒有留下這些 #元件id。給空陣列算失敗（拿不到 id 不等於沒有殘留）。
  * specs：元件規格（exportDocs 的 components[].doc）；有給就逐頁對照說明頁 data-ds-id 的規格檢查第 2 版欄位
  *        （沒有第 2 版欄位的元件也查：不能畫出第 2 版的標題與項目）。
  *        給空陣列、沒有任何元件有第 2 版欄位、說明頁的 data-ds-id 對不到規格，都算失敗（檢查沒有執行不等於通過）。
  */
-export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {}) {
+export async function smokeStorybook(dir, { timeout = 15000, refIds, specs, heightTimeout = HEIGHT_TIMEOUT } = {}) {
   const root = path.resolve(dir);
   const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8'));
   const entries = Object.values(index.entries);
@@ -227,6 +363,9 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {
     (specs ?? []).flatMap((s) => [...(s.dos ?? []), ...(s.donts ?? [])].map((e) => exampleStoryId(s, e)).filter(Boolean)),
   );
   const narrowChecked = new Set(); // 真的用窄視窗量過的範例
+  let heightChecked = 0; // 真的嵌進框裡量過高度的組數
+  const heightJobs = []; // 要嵌進框裡量高度的組：{ id, width, frameHeight, dodont }
+  const errorsById = new Map(); // 每一頁的問題，量完高度再一起整理成 failures
   const testids = V2_SECTIONS.map(([, testid]) => testid);
   const seen = new Set(); // 找得到說明頁的元件 id（data-ds-id）
 
@@ -296,7 +435,35 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {
       }
       page.off('pageerror', onError);
       page.off('console', onConsole);
+      if (rendered && !docs) {
+        if (embedded.has(entry.id)) {
+          for (const width of EMBED_HEIGHT_WIDTHS) heightJobs.push({ id: entry.id, width, frameHeight: EMBED_FRAME_HEIGHT, dodont: true });
+        } else {
+          heightJobs.push({ id: entry.id, width: OTHER_WIDTH, frameHeight: OTHER_FRAME_HEIGHT, dodont: false });
+        }
+      }
       visited++;
+      errorsById.set(entry.id, errors);
+    }
+    // 嵌進框裡量高度：每組開自己的分頁，同時量幾組；結果照組的順序放回，訊息順序不受誰先量完影響
+    const results = new Array(heightJobs.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < heightJobs.length) {
+        const i = next++;
+        const job = heightJobs[i];
+        try {
+          results[i] = await embedHeightProblems(browser, base, job.id, { ...job, timeout: heightTimeout });
+          heightChecked++;
+        } catch (e) {
+          results[i] = [`嵌在 ${job.width}px 寬的框裡量高度時出錯：${e.message}`];
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: HEIGHT_CONCURRENCY }, worker));
+    heightJobs.forEach((job, i) => errorsById.get(job.id).push(...results[i]));
+    for (const entry of entries) {
+      const errors = errorsById.get(entry.id) ?? [];
       if (errors.length) failures.push(`${entry.id}：${[...new Set(errors)].join('；')}`);
     }
   } finally {
@@ -306,7 +473,16 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs } = {
   for (const spec of v2Specs) {
     if (!seen.has(spec.id)) failures.push(`${spec.id}：規格有第 2 版欄位，但範例網站找不到 data-ds-id="${spec.id}" 的說明頁，第 2 版欄位沒有檢查到`);
   }
-  return { visited, failures, narrowChecked: narrowChecked.size };
+  // 範例網站的每支範例都要量到：「可以／不要這樣做」的每個寬度各一組，其他範例一組；少量了不能當成通過
+  // （照 index.json 算，不照畫出來的範例算：畫不出來的範例也算少量）
+  const embeddedCount = [...storyIds].filter((id) => embedded.has(id)).length;
+  const expectHeights = embeddedCount * EMBED_HEIGHT_WIDTHS.length + (storyIds.size - embeddedCount);
+  if (heightChecked !== expectHeights) {
+    failures.push(
+      `範例的高度應該量 ${expectHeights} 組（「可以／不要這樣做」的 ${embeddedCount} 支 × ${EMBED_HEIGHT_WIDTHS.length} 種寬度，其他 ${storyIds.size - embeddedCount} 支各 1 組），實際只量了 ${heightChecked} 組`,
+    );
+  }
+  return { visited, failures, narrowChecked: narrowChecked.size, heightChecked };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -314,13 +490,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = process.argv[2] ?? path.join(repo, 'storybook-static');
   const specs = (await exportDocs(repo)).components.map((c) => c.doc);
   const refIds = specs.map((s) => s.id);
-  const { visited, failures, narrowChecked } = await smokeStorybook(dir, { refIds, specs });
+  const { visited, failures, narrowChecked, heightChecked } = await smokeStorybook(dir, { refIds, specs });
   if (failures.length) {
     console.error(`冒煙測試失敗（${failures.length} 項，共 ${visited} 頁）：`);
     for (const f of failures) console.error(`  - ${f}`);
     // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
     process.exitCode = 1;
   } else {
-    console.log(`冒煙測試通過：${visited} 頁都畫出內容、沒有錯誤；${specs.filter(hasV2).length} 個元件的第 2 版欄位都跟規格一致；${narrowChecked} 個嵌入的範例在 ${EMBED_WIDTH}px 寬沒有橫向捲軸`);
+    console.log(`冒煙測試通過：${visited} 頁都畫出內容、沒有錯誤；${specs.filter(hasV2).length} 個元件的第 2 版欄位都跟規格一致；${narrowChecked} 個嵌入的範例在 ${EMBED_WIDTH}px 寬沒有橫向捲軸；${heightChecked} 組範例嵌進框裡（「可以／不要這樣做」${EMBED_HEIGHT_WIDTHS.join('、')}px 寬，其他 ${OTHER_WIDTH}px 寬），照回報調高後上下沒被切`);
   }
 }

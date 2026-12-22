@@ -3,6 +3,15 @@
 <body>
 <div id="storybook-root"></div><div id="storybook-docs"></div>
 <script>
+  // 模擬 Storybook 的渲染階段（__STORYBOOK_PREVIEW__.currentRender.phase）：範例畫進 #storybook-root 後變成 completed
+  window.__STORYBOOK_PREVIEW__ = { currentRender: { phase: 'preparing' } };
+  new MutationObserver((_, obs) => {
+    if (!document.getElementById('storybook-root').firstChild) return;
+    window.__STORYBOOK_PREVIEW__.currentRender.phase = 'completed';
+    obs.disconnect();
+  }).observe(document.getElementById('storybook-root'), { childList: true });
+</script>
+<script>
   // 模擬範例網站只有範例、一個說明頁都沒有（index.json 沒有 docs 項目）：範例照常畫出
   const params = new URLSearchParams(location.search);
   setTimeout(() => {
@@ -10,5 +19,14 @@
     el.textContent = '畫出 ' + params.get('id');
     document.getElementById('storybook-root').appendChild(el);
   }, 50);
+</script>
+<script>
+  // 模擬範例網站回報高度的契約（scripts/story-height.mjs）：被嵌入的單一範例，畫出內容後送出高度
+  (() => {
+    const p = new URLSearchParams(location.search);
+    if (parent === window || p.get('viewMode') !== 'story') return;
+    const send = () => parent.postMessage({ type: 'mendesky-ds:story-height', id: p.get('id'), height: document.documentElement.scrollHeight }, '*');
+    new MutationObserver(send).observe(document.body, { childList: true, subtree: true });
+  })();
 </script>
 </body></html>

@@ -14,10 +14,11 @@ test('每頁都畫出內容、沒有錯誤 → 通過', async () => {
   assert.deepEqual(result.failures, []);
 });
 
-test('有一頁丟錯 → 失敗並指出哪一頁', async () => {
+test('有一頁丟錯 → 失敗並指出哪一頁；畫不出來的範例也沒量到高度，少量的組數一起列出', async () => {
   const result = await smokeStorybook(path.join(fixtures, 'bad'), { timeout: 3000 });
-  assert.equal(result.failures.length, 1);
-  assert.match(result.failures[0], /demo--bad/);
+  assert.equal(result.failures.length, 2, result.failures.join('\n'));
+  assert.match(result.failures[0], /^demo--bad：/);
+  assert.match(result.failures[1], /高度應該量 2 組.*實際只量了 1 組/);
 });
 
 test('一頁都沒有 → 失敗', async () => {
@@ -70,6 +71,66 @@ test('「可以／不要這樣做」嵌入的範例在窄視窗出現橫向捲�
   assert.match(result.failures[0], /^demo--full-width：.*240px.*橫向捲軸/);
   // 規格引用的範例（full-width）要真的量過
   assert.equal(result.narrowChecked, 1);
+});
+
+// 上下方向：「可以／不要這樣做」的範例各用 240、413px 寬嵌進 140px 高的框，其他範例用 688px 寬嵌進 120px 高的框，照回報調高後檢查
+const heightSpec = {
+  id: 'demo',
+  dos: ['fits', 'settles', 'silent', 'short', 'late', 'tall'].map((story) => ({ text: '示範項目', story })),
+  donts: ['grows', 'fixed-out'].map((story) => ({ text: '示範項目', story })),
+};
+const forStory = (failures, story) => failures.filter((f) => f.startsWith(`demo--${story}：`));
+
+test('嵌入的範例上下被切的各種情況 → 各自失敗並指出範例與寬度；回報正確的範例通過', async () => {
+  const { failures, heightChecked } = await smokeStorybook(path.join(fixtures, 'height'), { specs: [heightSpec], heightTimeout: 1500 });
+  // 「可以／不要這樣做」8 支 × 2 種寬度，加上沒被嵌入的 7 支各 1 組，都量過
+  assert.equal(heightChecked, 8 * 2 + 7);
+  assert.deepEqual(forStory(failures, 'fits'), []);
+  assert.deepEqual(forStory(failures, 'plain'), []);
+  // 沒被「可以／不要這樣做」嵌入的範例：固定定位的元素在框外、超過 1000px 都不查
+  assert.deepEqual(forStory(failures, 'loose'), []);
+  // 回報一直小幅跳動、但都比框原本矮：框不動，不算不收斂
+  assert.deepEqual(forStory(failures, 'spin'), []);
+  // 第一次回報偏高、調高後改正的範例：多調一輪就收斂，不算失敗
+  assert.deepEqual(forStory(failures, 'settles'), []);
+  const expects = {
+    silent: /240px 寬的框裡，1\.5 秒內沒有收到範例回報的高度.*413px 寬的框裡，1\.5 秒內沒有收到/,
+    short: /240px 寬的框裡，框照回報的 \d+px 調成 \d+px 後仍有上下捲動.*413px/,
+    grows: /240px 寬的框裡，照回報調了 5 次高度還在變（(\d+ → ){5}\d+px）：高度沒有收斂.*413px/,
+    'fixed-out': /240px 寬的框裡，框照回報的 \d+px 調成 \d+px 後，固定定位的元素超出框：div（上 500、下 520）.*413px/,
+    // 範例晚畫出來：要等 Storybook 的渲染階段到 completed 才量，不能拿第一則或空殼判定沒被切
+    late: /240px 寬的框裡，框照回報的 32px 調成 140px 後仍有上下捲動.*413px 寬的框裡，框照回報的 32px 調成 140px 後仍有上下捲動/,
+    tall: /240px 寬的框裡，內容高 1132px，超過本體文件網站框的上限 1000px.*413px/,
+    // 沒被「可以／不要這樣做」嵌入的範例也要查收斂（元件頁「用法」分頁、指南文章會嵌）
+    vh: /^demo--vh：.*688px 寬的框裡，照回報調了 5 次高度還在變.*高度沒有收斂/,
+    // 嵌進框裡一直沒畫完、或渲染出錯：量不到高度，不能當成通過
+    frameless: /^demo--frameless：嵌在 688px 寬的框裡，1\.5 秒內範例沒有畫完，高度沒有量$/,
+    broken: /^demo--broken：嵌在 688px 寬的框裡，範例畫的時候出錯，高度沒有量$/,
+    // 回報少算、內容比用法分頁的 260 矮：框用指南最小的 120 當最小值才查得到
+    small: /^demo--small：嵌在 688px 寬的框裡，框照回報的 162px 調成 162px 後仍有上下捲動/,
+  };
+  for (const [story, re] of Object.entries(expects)) {
+    const got = forStory(failures, story);
+    assert.equal(got.length, 1, `demo--${story} 應該失敗：\n${failures.join('\n')}`);
+    assert.match(got[0], re);
+  }
+  // 每支範例只會有自己那一種問題，不會誤報別的
+  assert.doesNotMatch(forStory(failures, 'short')[0], /收斂|固定定位|沒有收到/);
+  assert.doesNotMatch(forStory(failures, 'fixed-out')[0], /上下捲動|收斂|沒有收到/);
+});
+
+test('嵌入的範例回報正確、沒有被切 → 不因為上下方向失敗，量過的組數＝範例數 × 2', async () => {
+  const result = await smokeStorybook(path.join(fixtures, 'v2-ok'), { specs: [demoSpec] });
+  assert.equal(result.heightChecked, 2);
+  assert.deepEqual(result.failures, []);
+});
+
+test('嵌入的範例畫不出來、高度沒量到 → 少量的組數也要算失敗，不能當成通過', async () => {
+  const spec = { id: 'demo', dos: [{ text: '示範項目', story: 'bad' }] };
+  const result = await smokeStorybook(path.join(fixtures, 'bad'), { specs: [spec], heightTimeout: 1500 });
+  // 只有沒被嵌入、畫得出來的 demo--default 量到
+  assert.equal(result.heightChecked, 1);
+  assert.ok(result.failures.some((f) => /高度應該量 3 組.*實際只量了 1 組/.test(f)), result.failures.join('\n'));
 });
 
 test('「可以／不要這樣做」引用的範例一個都對不上範例網站 → 失敗，不能當成窄視窗都沒問題', async () => {

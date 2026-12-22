@@ -81,6 +81,7 @@ jobs:
       # webkit：check-option-colors 有一格要在 WebKit 量（Safari 把滑鼠點開選單後程式放的焦點也當成 :focus-visible）
       - run: npx playwright install --with-deps chromium webkit
       - run: node --test scripts/smoke-storybook.browser.mjs
+      - run: node --test scripts/story-height.browser.mjs
       - run: bash scripts/build-storybook-site.sh storybook-static
       - run: node scripts/smoke-storybook.mjs storybook-static
       # 量動作鈕跟訊息的字畫在哪裡：Karma 沒載 Noto Sans TC，只能在範例網站量
