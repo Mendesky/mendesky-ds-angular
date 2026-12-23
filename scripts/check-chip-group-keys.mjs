@@ -79,7 +79,8 @@ export async function checkChipGroupKeys(dir, { breakCss = '', breakJs = '' } = 
 
   for (const [bname, type] of [['Chromium', chromium], ['WebKit', webkit]]) {
     const browser = await type.launch();
-    // WebKit 預設的 Tab 跳過沒設 tabindex 的按鈕（「前一個」「後一個」、新增鈕），按 Option+Tab 才每個都停
+    // Mac 上的 WebKit 預設的 Tab 跳過沒設 tabindex 的按鈕（「前一個」「後一個」、新增鈕），按 Option+Tab 才每個都停。
+    // Linux 的 WebKit（CI）一般 Tab 就每個都停，用 Alt+Tab 量的格子在 CI 照樣通過，兩個作業系統用同一個鍵
     const TAB = type === webkit ? 'Alt+Tab' : 'Tab';
     const SHIFT_TAB = `Shift+${TAB}`;
     try {
