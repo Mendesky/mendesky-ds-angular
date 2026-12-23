@@ -1,11 +1,16 @@
 // 勾選標籤群組（app-check-chip-group，2026-12-22）：在範例網站上用真的 Chromium、WebKit、真的鍵盤量。
 //
 // 為什麼不只靠 Karma：Karma 裡的按鍵是程式送的事件，量不到「Tab 真的只停一次」「Shift+Tab 回到哪裡」，
-// 也量不到 WebKit 的 Tab（Safari 預設 Tab 不停在按鈕上，要按 Option+Tab）。這裡逐項量：
+// 量不到焦點框有沒有畫出來，也量不到 WebKit 的 Tab。
+// WebKit（Safari）預設的 Tab 只停在輸入框與設了 tabindex 的元素，沒設 tabindex 的按鈕跳過；按 Option+Tab 才每個都停。
+// 群組的停點標籤設了 tabindex，所以一般 Tab 也停在它；新增鈕沒設，一般 Tab 跳過。
+// 多數格子在 WebKit 用 Option+Tab 量（每個按鈕都停，跟 Chromium 的 Tab 一樣），一般 Tab 另有一格量。這裡逐項量：
 //   整組只停一次 Tab、Shift+Tab 回到同一個標籤；方向鍵、Home、End 在組內移動、繞回；
+//   用滑鼠點過標籤後按方向鍵，移過去的標籤有焦點框；
 //   移到別的標籤後 Tab 出去再回來，停在剛才那個；Space 勾選；新增自訂項後新標籤用方向鍵到得了；
+//   一般 Tab：停在停點標籤，下一下 Chromium 到新增鈕、WebKit 跳過新增鈕；
 //   方向鍵跳過停用的標籤；全部停用時 Tab 直接跳過這組；群組報讀名稱（欄位標題或 ariaLabel）；
-//   手機寬 390px 標籤換行、不超出畫面。
+//   手機寬 390px 標籤換行、不超出畫面；接新增自訂項時，新增鈕與打開的輸入框也不超出畫面。
 //
 // 「前一個」「後一個」按鈕由腳本插進頁面（範例本身不放多餘的按鈕）。
 // 自己驗自己：--break '<css>' 在量之前加樣式；--break-js '<js>' 在頁面載入後執行一段程式。
@@ -72,7 +77,7 @@ export async function checkChipGroupKeys(dir, { breakCss = '', breakJs = '' } = 
 
   for (const [bname, type] of [['Chromium', chromium], ['WebKit', webkit]]) {
     const browser = await type.launch();
-    // Safari 預設 Tab 不停在按鈕上（所有按鈕都一樣），按 Option+Tab 才停
+    // WebKit 預設的 Tab 跳過沒設 tabindex 的按鈕（「前一個」「後一個」、新增鈕），按 Option+Tab 才每個都停
     const TAB = type === webkit ? 'Alt+Tab' : 'Tab';
     const SHIFT_TAB = `Shift+${TAB}`;
     try {
@@ -97,6 +102,16 @@ export async function checkChipGroupKeys(dir, { breakCss = '', breakJs = '' } = 
           }
           const want = ['chip:跑步', 'chip:烹飪', 'chip:跑步', 'chip:閱讀', 'chip:園藝', 'chip:閱讀', 'chip:園藝', 'chip:閱讀'];
           return JSON.stringify(seq) === JSON.stringify(want) ? '' : `依序到了 ${seq.join(' → ')}`;
+        });
+        await cell(`${bname}・預設・用滑鼠點過標籤後按方向鍵，移過去的標籤有焦點框`, async () => {
+          await p.click('app-check-chip:nth-of-type(2) button.chip');
+          await p.keyboard.press('ArrowRight');
+          const r = await p.evaluate(() => {
+            const a = document.activeElement;
+            return { at: a.closest('app-check-chip')?.querySelector('.chip__text')?.textContent?.trim(), fv: a.matches(':focus-visible'), outline: getComputedStyle(a).outlineStyle };
+          });
+          if (r.at !== '烹飪') return `按 → 後焦點在 ${r.at}，應該是第三個標籤`;
+          return r.fv && r.outline !== 'none' ? '' : `焦點在第三個標籤，但沒有焦點框（:focus-visible ${r.fv}、outline ${r.outline}）`;
         });
         await cell(`${bname}・預設・移到第三個後 Tab 出去，再 Shift+Tab 回來停在第三個`, async () => {
           await p.focus('[data-ccg-before]');
@@ -137,6 +152,16 @@ export async function checkChipGroupKeys(dir, { breakCss = '', breakJs = '' } = 
           await p.keyboard.press(TAB);
           await p.keyboard.press('End');
           return (await focusAt(p)) === 'chip:廣播' ? '' : `按 End 到了 ${await focusAt(p)}，應該是新加的標籤`;
+        });
+        await cell(`${bname}・接新增自訂項・一般 Tab 停在停點標籤，下一下${type === webkit ? '跳過新增鈕' : '到新增鈕'}`, async () => {
+          await p.focus('[data-ccg-before]');
+          await p.keyboard.press('Tab');
+          const first = await focusAt(p);
+          if (!first.startsWith('chip:')) return `從「前一個」按一般 Tab 到了 ${first}，應該是停點標籤`;
+          await p.keyboard.press('Tab');
+          const second = await focusAt(p);
+          if (type === webkit) return second === 'add' || second.startsWith('chip:') ? `再按一般 Tab 到了 ${second}，WebKit 應該離開這組、跳過新增鈕` : '';
+          return second === 'add' ? '' : `再按 Tab 到了 ${second}，應該是新增鈕`;
         });
         await p.context().close();
       }
@@ -192,6 +217,31 @@ export async function checkChipGroupKeys(dir, { breakCss = '', breakJs = '' } = 
         });
         await p.context().close();
       }
+      {
+        const p = await open(browser, 'check-chip-group--with-inline-add', { viewport: { width: NARROW_WIDTH, height: 700 } });
+        await cell(`${bname}・${NARROW_WIDTH}px・接新增自訂項，新增鈕與打開的輸入框不超出畫面`, async () => {
+          const measure = () => p.evaluate(() => {
+            const g = document.querySelector('app-check-chip-group');
+            // 新增鈕外框、打開後的輸入框本身都要量：外框收住了，裡面的輸入框還是可能凸出去被切掉
+            const parts = [g, g.querySelector('app-inline-add'), g.querySelector('app-inline-add input')].filter(Boolean);
+            return { right: Math.max(...parts.map((el) => el.getBoundingClientRect().right)), over: document.documentElement.scrollWidth - innerWidth };
+          });
+          // 輸入框的預設寬度照字型算（Safari 用 Noto Sans TC 時比後備字型寬很多），字型沒載入就量不準
+          const loaded = await p.evaluate(async () => {
+            const faces = await document.fonts.load('16px "Noto Sans TC"', '輸入');
+            await document.fonts.ready;
+            return faces.length;
+          });
+          if (!loaded) return 'Noto Sans TC 沒載入，用後備字型量不準，不比對';
+          const closed = await measure();
+          if (closed.right > NARROW_WIDTH || closed.over > 0) return `新增鈕右緣 ${Math.round(closed.right)}px、橫向多出 ${closed.over}px`;
+          await p.click('app-inline-add button');
+          await p.waitForSelector('app-inline-add input', { timeout: 3000 });
+          const open = await measure();
+          return open.right > NARROW_WIDTH || open.over > 0 ? `打開輸入框後右緣（含輸入框本身）${Math.round(open.right)}px、橫向多出 ${open.over}px` : '';
+        });
+        await p.context().close();
+      }
     } finally {
       await browser.close();
     }
@@ -201,7 +251,7 @@ export async function checkChipGroupKeys(dir, { breakCss = '', breakJs = '' } = 
 }
 
 /** 每個瀏覽器量的格數 */
-export const PER_BROWSER = 10;
+export const PER_BROWSER = 13;
 export const EXPECTED_CELLS = PER_BROWSER * 2;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

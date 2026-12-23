@@ -46,6 +46,38 @@ class FormHostComponent {
   b = new FormControl(false);
 }
 
+/** 自己的元件裡放一組標籤：群組不在 app-field 的同一個範本裡 */
+@Component({
+  selector: 'test-own-chips',
+  standalone: true,
+  imports: [CheckChipGroupComponent, CheckChipComponent],
+  template: `
+    <app-check-chip-group>
+      <app-check-chip text="甲"></app-check-chip>
+      <app-check-chip text="乙"></app-check-chip>
+    </app-check-chip-group>
+  `,
+})
+class OwnChipsComponent {}
+
+@Component({
+  standalone: true,
+  imports: [CheckChipGroupComponent, CheckChipComponent],
+  template: `
+    <app-check-chip-group aria-label="直接寫的名稱">
+      <app-check-chip text="甲"></app-check-chip>
+    </app-check-chip-group>
+  `,
+})
+class RawAriaHostComponent {}
+
+@Component({
+  standalone: true,
+  imports: [FieldComponent, OwnChipsComponent],
+  template: `<app-field label="外層欄位"><test-own-chips></test-own-chips></app-field>`,
+})
+class NestedHostComponent {}
+
 /** 對目前焦點所在的元素送一個按鍵；回傳按鍵事件，看有沒有被擋下預設動作 */
 function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
   const target = (document.activeElement as HTMLElement) ?? document.body;
@@ -66,7 +98,7 @@ describe('CheckChipGroupComponent', () => {
     (document.activeElement as HTMLElement | null)?.closest('app-check-chip')?.querySelector('.chip__text')?.textContent?.trim();
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [FieldHostComponent, FormHostComponent] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [FieldHostComponent, FormHostComponent, NestedHostComponent, RawAriaHostComponent] }).compileComponents();
     fixture = TestBed.createComponent(FieldHostComponent);
     host = fixture.componentInstance;
     // 焦點要真的移動，元件必須在文件裡
@@ -100,6 +132,20 @@ describe('CheckChipGroupComponent', () => {
       fixture.detectChanges();
       expect(group().hasAttribute('aria-labelledby')).toBeFalse();
       expect(group().hasAttribute('aria-label')).toBeFalse();
+    });
+
+    it('群組在別的元件裡、那個元件才放在欄位裡時，不拿外層欄位的標題當名稱（跟 app-input 一樣只認同一個範本的欄位）', () => {
+      const nested = TestBed.createComponent(NestedHostComponent);
+      nested.detectChanges();
+      const el: HTMLElement = nested.nativeElement.querySelector('app-check-chip-group');
+      expect(el.hasAttribute('aria-labelledby')).toBeFalse();
+    });
+
+    it('直接寫 aria-label 會被清掉（說明檔寫明要用 ariaLabel）', () => {
+      const raw = TestBed.createComponent(RawAriaHostComponent);
+      raw.detectChanges();
+      const el: HTMLElement = raw.nativeElement.querySelector('app-check-chip-group');
+      expect(el.hasAttribute('aria-label')).toBeFalse();
     });
 
     it('不在欄位裡、也沒設 ariaLabel 時不輸出名稱', () => {
@@ -174,15 +220,55 @@ describe('CheckChipGroupComponent', () => {
       expect(focusedText()).toBe('芒果');
     });
 
-    it('表單把標籤停用時也會換停點', () => {
+    it('表單後來才把標籤停用、再恢復時，停點與按鈕的停用狀態都跟著換', () => {
       const formFixture = TestBed.createComponent(FormHostComponent);
       formFixture.detectChanges();
       const buttons = (): HTMLButtonElement[] =>
         Array.from((formFixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.chip'));
       expect(buttons().map(b => b.getAttribute('tabindex'))).toEqual(['0', '-1']);
+      expect(buttons().map(b => b.disabled)).toEqual([false, false]);
       formFixture.componentInstance.a.disable();
       formFixture.detectChanges();
       expect(buttons().map(b => b.getAttribute('tabindex'))).toEqual(['-1', '0']);
+      expect(buttons().map(b => b.disabled)).toEqual([true, false]);
+      expect(buttons()[0].classList).toContain('chip--disabled');
+      formFixture.componentInstance.a.enable();
+      formFixture.detectChanges();
+      // 停點「乙」還可用，恢復「甲」不搶停點
+      expect(buttons().map(b => b.getAttribute('tabindex'))).toEqual(['-1', '0']);
+      expect(buttons().map(b => b.disabled)).toEqual([false, false]);
+      expect(buttons()[0].classList).not.toContain('chip--disabled');
+    });
+
+    describe('停點移到第 3 個標籤後，別的標籤有變動，停點仍留在第 3 個', () => {
+      beforeEach(() => {
+        chips()[0].focus();
+        press('ArrowRight');
+        press('ArrowRight');
+        (fixture.nativeElement.querySelector('#after') as HTMLElement).focus();
+        expect(tabIndexes()).toEqual(['-1', '-1', '0', '-1']);
+      });
+
+      it('新增一個標籤（新增自訂項）', () => {
+        host.options = [...host.options, '芒果'];
+        fixture.detectChanges();
+        expect(tabIndexes()).toEqual(['-1', '-1', '0', '-1', '-1']);
+      });
+
+      it('移除別的標籤', () => {
+        host.options = host.options.filter(o => o !== '葡萄');
+        fixture.detectChanges();
+        expect(tabIndexes()).toEqual(['-1', '-1', '0']);
+      });
+
+      it('停用、再恢復別的標籤', () => {
+        host.disabled = ['蘋果'];
+        fixture.detectChanges();
+        expect(tabIndexes()).toEqual(['-1', '-1', '0', '-1']);
+        host.disabled = [];
+        fixture.detectChanges();
+        expect(tabIndexes()).toEqual(['-1', '-1', '0', '-1']);
+      });
     });
 
     it('不在群組裡的標籤不受影響', () => {

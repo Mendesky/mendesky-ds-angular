@@ -9,7 +9,7 @@ export const checkChipGroupDoc: ComponentApi = {
       name: 'ariaLabel',
       type: 'string',
       default: "''",
-      desc: '群組名稱，輸出成 aria-label。不設時，放在 app-field 裡就用 aria-labelledby 指向欄位標題；不在欄位裡要設。',
+      desc: '群組名稱，輸出成 aria-label。不設時，放在 app-field 裡就用 aria-labelledby 指向欄位標題；不在欄位裡要設。要寫 ariaLabel，不要直接寫 aria-label 或 aria-labelledby：群組會自己決定這兩個屬性，直接寫的會被清掉。',
     },
   ],
   usage: [

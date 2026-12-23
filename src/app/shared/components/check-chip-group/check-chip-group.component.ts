@@ -39,7 +39,8 @@ export class CheckChipGroupComponent implements AfterContentInit, CheckChipGroup
   /** 直接寫在群組裡的標籤（包在 @for、@if 裡也算；中間隔一層元素就不算） */
   @ContentChildren(CheckChipComponent) private chips?: QueryList<CheckChipComponent>;
 
-  private readonly field = inject(FieldComponent, { optional: true });
+  // 只認同一個範本裡包著它的欄位（跟 app-input 一樣）：放在別的元件裡、那個元件才在欄位裡時，不拿外層欄位的標題
+  private readonly field = inject(FieldComponent, { optional: true, host: true });
   private readonly destroyRef = inject(DestroyRef);
 
   /** 目前的 Tab 停點；Tab 回到這組時停在它 */
@@ -103,8 +104,9 @@ export class CheckChipGroupComponent implements AfterContentInit, CheckChipGroup
     }
     // 擋下捲動；不擋往外傳，外層的鍵盤處理照常收得到
     event.preventDefault();
-    // 停點跟著焦點走：focusin 會把 next 記成停點
-    next.focus();
+    // 停點跟著焦點走：focusin 會把 next 記成停點。
+    // 明說要畫焦點框：Safari 在使用者用滑鼠點過標籤後，用程式移動的焦點不畫焦點框
+    next.focus({ focusVisible: true });
   }
 
   private enabledChips(): CheckChipComponent[] {

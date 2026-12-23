@@ -1,4 +1,4 @@
-import { Component, Input, forwardRef, ChangeDetectionStrategy, ElementRef, InjectionToken, ViewChild, inject } from '@angular/core';
+import { Component, Input, forwardRef, ChangeDetectionStrategy, ChangeDetectorRef, ElementRef, InjectionToken, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
 import { IconComponent } from '../icon/icon.component';
@@ -55,6 +55,7 @@ export class CheckChipComponent implements ControlValueAccessor {
 
   private readonly group = inject(CHECK_CHIP_GROUP, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   @ViewChild('button', { static: true }) private button?: ElementRef<HTMLButtonElement>;
 
   private onChange  = (_: boolean) => {};
@@ -67,6 +68,8 @@ export class CheckChipComponent implements ControlValueAccessor {
 
   private setDisabled(d: boolean): void {
     this.isDisabled = d;
+    // OnPush：表單後來才 disable()／enable() 時不會自動重畫，要標記
+    this.cdr.markForCheck();
     this.group?.chipStateChanged();
   }
 
@@ -75,9 +78,13 @@ export class CheckChipComponent implements ControlValueAccessor {
     this.button?.nativeElement.setAttribute('tabindex', String(index));
   }
 
-  /** 給 app-check-chip-group 用：把焦點移到這個標籤 */
-  focus(): void {
-    this.button?.nativeElement.focus();
+  /**
+   * 給 app-check-chip-group 用：把焦點移到這個標籤。
+   * focusVisible：要不要畫焦點框。方向鍵移動時給 true：Safari 在使用者用滑鼠點過標籤後，
+   * 用程式移動的焦點不畫焦點框，要明說（TypeScript 5.4 的型別還沒有這個選項）。
+   */
+  focus(options?: FocusOptions & { focusVisible?: boolean }): void {
+    this.button?.nativeElement.focus(options);
   }
 
   /** 給 app-check-chip-group 用：事件來源是不是這個標籤 */
