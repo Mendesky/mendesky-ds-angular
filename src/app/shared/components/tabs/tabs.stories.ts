@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
-import { ButtonComponent, TabsComponent } from '../../../../index';
+import { ButtonComponent, IconBtnComponent, IconComponent, TabsComponent } from '../../../../index';
 import type { TabItem } from '../../../../index';
 
 const GROUPS: TabItem[] = [
@@ -86,17 +86,20 @@ export const WithTrailing: Story = {
   }),
 };
 
-// ── 放不下：頁籤列左右捲動，不換行 ──────────────────────────
+// ── 放不下：頁籤列左右捲動，不換行。還有內容的那一側漸淡、浮出箭頭；滑鼠停在頁籤列上，上下滾輪也會左右捲 ──
 export const Overflow: Story = {
   name: '放不下時捲動',
   args: {
     items: Array.from({ length: 10 }, (_, i) => ({ value: i, label: `第 ${i + 1} 組` })),
-    value: 0,
+    value: 6,
     ariaLabel: '資料分組',
   },
   render: (args) => ({
     props: args,
-    template: `<div style="max-width:320px">${interactive()}</div>`,
+    template: `<div style="max-width:600px">${interactive(`
+      <app-button variant="ghost" color="neutral" size="S" leftIcon="Plus" text="新增一組"></app-button>
+    `).replace('max-width:560px', 'max-width:600px')}</div>`,
+    moduleMetadata: { imports: [ButtonComponent] },
   }),
 };
 
@@ -142,20 +145,21 @@ export const PillWithTags: Story = {
   }),
 };
 
-// ── 膠囊放不下：托盤最寬到外層寬度，裡面的頁籤左右捲動；尾端自訂內容留在托盤裡 ──
+// ── 膠囊放不下：托盤最寬到外層寬度，裡面的頁籤左右捲動，兩側漸淡、浮出 24px 箭頭；
+// 尾端動作用 32px 圓形圖示按鈕，比箭頭大一級，分得出「捲動」和「動作」 ──
 export const PillOverflow: Story = {
   name: '膠囊放不下時捲動',
   args: {
     items: Array.from({ length: 10 }, (_, i) => ({ value: i, label: `第 ${i + 1} 組` })),
-    value: 0,
+    value: 4,
     ariaLabel: '資料分組',
     appearance: 'pill',
   },
   render: (args) => ({
     props: args,
-    template: `<div style="${PILL_FRAME};max-width:360px">${interactive(`
-      <app-button variant="ghost" color="neutral" size="S" leftIcon="Plus" ariaLabel="新增一組"></app-button>
+    template: `<div style="${PILL_FRAME};max-width:392px">${interactive(`
+      <app-icon-btn size="16" propClass="Normal" ariaLabel="新增一組" tooltip="新增一組"><app-icon name="Plus" size="16"></app-icon></app-icon-btn>
     `, '[appearance]="appearance"')}</div>`,
-    moduleMetadata: { imports: [ButtonComponent] },
+    moduleMetadata: { imports: [IconBtnComponent, IconComponent] },
   }),
 };
