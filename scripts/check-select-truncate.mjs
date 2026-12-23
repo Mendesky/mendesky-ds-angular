@@ -65,6 +65,34 @@ const panelLabels = (page) => page.evaluate(() => [...document.querySelectorAll(
     x: r.left + r.width / 2, y: r.top + r.height / 2,
   };
 }));
+/**
+ * 用小數量看得到的字超出文字層多少（scrollWidth、clientWidth 是整數，量不到不到 1px 的超出；超出時 CSS 刪節號會再畫一個「…」）。
+ * 在頁面裡執行。裁過的字量那個 aria-hidden 的 span，沒裁的量整段字
+ */
+function fracOverIn(el) {
+  const cs = getComputedStyle(el);
+  const px = (v) => parseFloat(v) || 0;
+  const content = el.getBoundingClientRect().width - px(cs.paddingLeft) - px(cs.paddingRight) - px(cs.borderLeftWidth) - px(cs.borderRightWidth);
+  const cut = el.querySelector(':scope > [aria-hidden="true"]:not(.select-status):not(.panel-status)');
+  let w;
+  if (cut) w = cut.getBoundingClientRect().width;
+  else { const r = document.createRange(); r.selectNodeContents(el); w = r.getBoundingClientRect().width; }
+  return w - content;
+}
+const fracInfo = (page, sel) => page.evaluate(({ s, fn }) => {
+  const over = new Function(`return (${fn})`)();
+  const el = document.querySelector(s);
+  const box = el.querySelector('.select-field__text') ?? el;
+  const c = box.cloneNode(true); c.querySelectorAll('.select-sr').forEach((n) => n.remove());
+  return { shown: c.textContent.replace(/\s+/g, ''), over: over(box) };
+}, { s: sel, fn: fracOverIn.toString() });
+/** 清單裡每個選項的字與小數超出（在頁面裡執行） */
+const fracLabels = new Function(`const over = ${fracOverIn.toString()};
+  return [...document.querySelectorAll('app-select-panel:not(.ds-overlay-leaving) .panel-option__label')].map((el) => {
+    const c = el.cloneNode(true); c.querySelectorAll('.panel-sr').forEach((n) => n.remove());
+    return { shown: c.textContent.replace(/\\s+/g, ''), over: over(el) };
+  });`);
+
 /** 「開頭…結尾」：只有一個「…」，開頭與結尾都取自全名 */
 const middleProblem = (shown, full) => {
   const parts = shown.split('…');
@@ -273,6 +301,29 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
           if (after.over > 1) return `溢出 ${after.over}px`;
           return after.shown.length < before.shown.length ? '' : `沒有重裁（前「${before.shown}」後「${after.shown}」）`;
         });
+        await cell(`${bname}・裁中間・英文短名稱放得下：清單裡原樣，不被裁（2026-12-23 第一輪審查 A）`, async () => {
+          await openByMouse(p, 'latin');
+          const ls = await panelLabels(p);
+          await closePanel(p);
+          const short = ls.find((l) => l.spoken === 'Short');
+          if (!short) return `找不到「Short」（${JSON.stringify(ls.map((l) => l.shown))}）`;
+          return short.shown === 'Short' ? '' : `「Short」顯示成「${short.shown}」`;
+        });
+        await cell(`${bname}・裁中間・框寬帶小數：裁好的字不超出（不會再畫第二個「…」），選取框與清單都是（2026-12-23 第一輪審查 A）`, async () => {
+          for (const w of ['200.3px', '213.5px', '227.7px', '239.6px']) {
+            await p.evaluate((x) => { document.querySelector('[data-st-box="middle"]').style.width = x; }, w);
+            await frames(p, 4);
+            await p.waitForTimeout(150);
+            const t = await fracInfo(p, trig('middle'));
+            if (middleProblem(t.shown, NAMES[1])) return `${w} 選取框：${middleProblem(t.shown, NAMES[1])}`;
+            if (t.over > 0.01) return `${w} 選取框超出 ${t.over.toFixed(2)}px（「${t.shown}」）`;
+            await openByMouse(p, 'middle');
+            const ls = await p.evaluate(fracLabels);
+            await closePanel(p);
+            for (const i of LONG_IDX) if (ls[i].over > 0.01) return `${w} 第 ${i + 1} 項超出 ${ls[i].over.toFixed(2)}px（「${ls[i].shown}」）`;
+          }
+          return '';
+        });
         await p.context().close();
       }
 
@@ -286,6 +337,8 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
         await p.waitForTimeout(400);
         const early = { middle: (await textInfo(p, trig('middle'))).shown, latin: (await textInfo(p, trig('latin'))).shown };
         if (held.length === 0) { await p.context().close(); return '沒有擋到網路字型（量不到字型晚到）'; }
+        // 載入前就跟字型一開始就在時一樣：備用字型量起來一樣寬，這一格量不到「重裁」，算失敗（2026-12-23 第一輪審查 nit）
+        if (early.middle === want.middle && early.latin === want.latin) { await p.context().close(); return `載入前就是「${early.latin}」，跟預期一樣，量不到字型晚到後重裁`; }
         for (const r of held) await r.continue();
         await p.unroute('https://fonts.gstatic.com/**');
         await p.evaluate(() => document.fonts.ready);
@@ -349,7 +402,7 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
         const phone = { ...devices['iPhone 13'] };
         delete phone.defaultBrowserType;
         const p = await open(browser, STORY, phone);
-        await cell(`${bname}・觸控・選項換行顯示全名（變高、不溢出），點了不顯示提示`, async () => {
+        await cell(`${bname}・觸控・選項換行顯示全名（變高、不溢出）`, async () => {
           await p.tap(trig('end'));
           await p.waitForSelector('app-select-panel:not(.ds-overlay-leaving) .panel-option__label');
           await frames(p, 3);
@@ -358,8 +411,7 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
           if (!(ls[1].height > 32)) return `長選項高 ${ls[1].height}px`;
           for (const i of LONG_IDX) if (ls[i].over > 1 || ls[i].shown !== NAMES[i]) return `第 ${i + 1} 項沒有顯示全名（${ls[i].shown}，溢出 ${ls[i].over}）`;
           if (shots) await p.screenshot({ path: path.join(shots, `${bname}-touch-panel.png`) });
-          const t = await tips(p);
-          return t.length === 0 ? '' : `看得到提示 ${JSON.stringify(t.map((x) => x.text))}`;
+          return '';
         });
         // 關清單：清單換行後變高，會蓋住下面的選取框，點旁邊可能點到選項
         await p.keyboard.press('Escape');
@@ -375,6 +427,21 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
           const ls = await panelLabels(p);
           for (const i of LONG_IDX) if (ls[i].shown !== NAMES[i]) return `第 ${i + 1} 項是「${ls[i].shown}」`;
           return '';
+        });
+        await p.keyboard.press('Escape');
+        await frames(p, 3);
+        await p.waitForTimeout(200);
+        // 真的叫出提示：滑鼠移到被切掉的選取框上（觸控裝置接觸控板、滑鼠時會有），提示建立了但被樣式藏起來。
+        // 沒叫出提示（一個都沒建立）就量不到「藏起來」，這一格算失敗（2026-12-23 第一輪審查 nit）
+        await cell(`${bname}・觸控・選取框被切掉、滑鼠移過去：提示建立了但看不到`, async () => {
+          const box = await p.locator(trig('end')).boundingBox();
+          await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          await p.waitForTimeout(SHOW_WAIT);
+          const created = await p.evaluate(() => document.querySelectorAll('app-tooltip-portal').length);
+          const t = await tips(p);
+          await p.mouse.move(1, 1);
+          if (created === 0) return '沒有叫出提示（量不到藏起來）';
+          return t.length === 0 ? '' : `看得到提示 ${JSON.stringify(t.map((x) => x.text))}`;
         });
         await p.context().close();
       }
@@ -407,7 +474,7 @@ export async function checkSelectTruncate(dir, { breakCss = '', breakJs = '', sh
 }
 
 /** 每個瀏覽器量的格數 */
-export const PER_BROWSER = 17;
+export const PER_BROWSER = 20;
 export const EXPECTED_CELLS = PER_BROWSER * 2;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

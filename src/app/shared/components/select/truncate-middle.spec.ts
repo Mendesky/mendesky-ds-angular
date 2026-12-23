@@ -1,4 +1,4 @@
-import { truncateMiddle, TRUNCATE_MIDDLE_HEAD_SHARE } from './truncate-middle';
+import { fontOf, measureWidth, nextAvailWidth, truncateMiddle, TRUNCATE_MIDDLE_HEAD_SHARE } from './truncate-middle';
 
 // 量字的字型：Karma 的 Chrome 沒載 Noto Sans TC，會換成系統字型。這裡不比固定的像素，
 // 一律用同一個 canvas、同一個字型量「裁完的字放不放得下」，換字型照樣成立
@@ -73,5 +73,48 @@ describe('truncateMiddle：裁中間', () => {
 
   it('窄到連一個字加「…」都放不下：留第一個字＋「…」（不回傳空字）', () => {
     expect(truncateMiddle(LONG, FONT, 1)).toBe('示…');
+  });
+
+  // 第一輪審查 C（2026-12-23）：祖先設了會繼承的 font-variant-numeric 時，getComputedStyle(el).font 是空字串
+  it('fontOf：font 簡寫是空字串時，用各個字型屬性組出量字用的字型', () => {
+    const box = document.createElement('div');
+    box.style.cssText = 'font-size: 20px; font-weight: 700; font-family: serif; font-variant-numeric: tabular-nums';
+    const el = document.createElement('span');
+    box.appendChild(el);
+    document.body.appendChild(box);
+    try {
+      expect(getComputedStyle(el).font).withContext('這個情境下 font 簡寫確實是空的').toBe('');
+      const f = fontOf(el);
+      expect(f).toContain('20px');
+      expect(f).toContain('700');
+      expect(f).toContain('serif');
+    } finally {
+      box.remove();
+    }
+  });
+
+  it('字型設不上去（空字串、寫錯）：原樣回傳交給 CSS 刪節號，不沿用上一次的字型量', () => {
+    truncateMiddle('x', '40px serif', 1);
+    // 可用寬度小到用記號字型（1px）量也放不下：沒檢查「設成功沒有」時會照記號字型去裁
+    for (const max of [60, 5]) {
+      expect(truncateMiddle(LONG, '', max)).withContext(`空字串，寬 ${max}`).toBe(LONG);
+      expect(truncateMiddle(LONG, 'not a font', max)).withContext(`寫錯，寬 ${max}`).toBe(LONG);
+    }
+  });
+
+  describe('畫好再量還超出：下一輪的可用寬度（2026-12-23 故障注入 F12a）', () => {
+    it('從現在畫的字的寬度扣，不是從上一輪的可用寬度扣：下一輪一定少一個字以上', () => {
+      const drawn = truncateMiddle(LONG, FONT, 190);
+      const w = measureWidth(drawn, FONT)!;
+      expect(w).toBeLessThan(190);
+      const next = nextAvailWidth(190, drawn, FONT, 2);
+      expect(next).toBeCloseTo(w - 2.5, 5);
+      const again = truncateMiddle(LONG, FONT, next);
+      expect(again.length).withContext(`「${drawn}」→「${again}」`).toBeLessThan(drawn.length);
+    });
+
+    it('字型設不上去：退回從上一輪的可用寬度扣', () => {
+      expect(nextAvailWidth(190, '任何字', '', 2)).toBe(187.5);
+    });
   });
 });

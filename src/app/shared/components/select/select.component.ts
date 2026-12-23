@@ -13,7 +13,7 @@ import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
-import { truncateMiddle } from './truncate-middle';
+import { OVERFLOW_EPSILON, contentWidth, fontOf, nextAvailWidth, truncateMiddle, visibleOverflow } from './truncate-middle';
 import { FontLoadWatch, watchFontLoads } from './font-loads';
 import { afterNextFrame } from './after-next-frame';
 
@@ -43,6 +43,9 @@ function optionsEqual(a: SelectOption[], b: SelectOption[]): boolean {
   return true;
 }
 
+/** 量選取框可用寬度時加在選取框上的 class：有狀態標記時文字那一格暫時撐滿 */
+const TRIGGER_MEASURING_CLASS = 'select-field--measuring';
+
 @Component({
   selector: 'app-select',
   standalone: true,
@@ -65,10 +68,10 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
 
   private readonly _options = signal<SelectOption[]>([], { equal: optionsEqual });
   @Input() set options(val: SelectOption[]) {
-    const before = this.displayLabel();
+    const before = this._fitKey();
     this._options.set(val ?? []);
-    // 選中項目的名稱跟著換了：裁好的字作廢，畫好後重裁
-    if (this.displayLabel() !== before) this._invalidateFit();
+    // 選中項目的名稱、或它的狀態標記有沒有（標記佔掉文字的位置）跟著換了：裁好的字作廢，畫好後重裁
+    if (this._fitKey() !== before) this._invalidateFit();
   }
   @Input() placeholder = '請選擇';
   @Input() errorMessage = '';
@@ -102,9 +105,13 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
   /** 裁中間時選取框裡畫的字；null＝沒被裁（放得下、沒開裁中間、沒有值） */
   fittedLabel = signal<string | null>(null);
 
-  /** 選取框的全名提示文字：清單打開時不給（清單裡的選項自己有提示）、沒有值不給、可輸入模式不給 */
+  /**
+   * 選取框的全名提示文字：清單打開時不給（清單裡的選項自己有提示）、沒有值不給、可輸入模式不給。
+   * 停用時不給：停用的原因由使用端包在外層的提示說明，兩個一起出現會疊在一起；
+   * 跟這個提示加進來之前一樣（停用的下拉本來就沒有全名提示）。名稱裁中間時開頭與結尾都看得到，報讀軟體照樣念全名（2026-12-23 第二批審查 I）
+   */
   triggerTipText = computed(() =>
-    (!this.searchable && !this.isOpen() && this.hasValue()) ? this.displayLabel() : ''
+    (!this.searchable && !this.isOpen() && !this.isDisabled() && this.hasValue()) ? this.displayLabel() : ''
   );
 
 
@@ -195,10 +202,15 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
    * 使用端的元件測試在 detectChanges 後立刻斷言就會讀到空白（ds-angular v0.21.33）。
    */
   private _setValue(val: any): void {
-    const before = this.displayLabel();
+    const before = this._fitKey();
     this.value.set(val);
     this.panelRef?.setInput('selectedValue', val);
-    if (this.displayLabel() !== before) this._invalidateFit();
+    if (this._fitKey() !== before) this._invalidateFit();
+  }
+
+  /** 選取框裁中間的結果跟著什麼變：選中項目的名稱，與有沒有狀態標記（2026-12-23 第一輪審查 B：只看名稱時，標記出現後不重裁） */
+  private _fitKey(): string {
+    return `${this.showStatus() ? 1 : 0}\u0000${this.displayLabel()}`;
   }
 
   ngAfterViewInit(): void {
@@ -258,28 +270,31 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
   }
 
   /**
-   * 裁選取框裡的字：先放回全名、量出可用寬度，用 canvas 裁好放進去；
+   * 裁選取框裡的字：量出可用寬度，用 canvas 裁好放進去；
    * 畫好後再量一次，還放不下就扣掉超出的寬度重裁，最多 3 輪（畫面上逐字補字型時，canvas 量的可能比畫面窄）
    */
   refitTrigger(): void {
     if (!this._viewReady) return;
     const on = this._truncate === 'middle' && this.hasValue();
-    if (this.fittedLabel() !== null) {
-      this.fittedLabel.set(null);
-      this.cdr.detectChanges();
-    }
     const el = this._triggerTextEl();
+    // 關掉裁中間、清掉值、換選項時，排重裁的當下（_invalidateFit）就清掉了裁好的字，這裡不用再清。
+    // 量可用寬度時文字那一格暫時撐滿，跟現在畫的字無關，不用先放回全名（2026-12-23）
     if (!on || !el) return;
     const label = this.displayLabel();
-    const font = getComputedStyle(el).font;
-    let avail = el.clientWidth;
+    const font = fontOf(el);
+    // 可用寬度量小數；有狀態標記時文字那一格依字寬縮放，量的時候暫時撐滿（見清單的 refit；2026-12-23 第一輪審查 A）
+    const div = this.triggerDivRef.nativeElement;
+    div.classList.add(TRIGGER_MEASURING_CLASS);
+    let avail = contentWidth(el);
+    div.classList.remove(TRIGGER_MEASURING_CLASS);
     for (let round = 0; round < 4; round++) {
       const s = truncateMiddle(label, font, avail);
       this.fittedLabel.set(s === label ? null : s);
       this.cdr.detectChanges();
-      const over = el.scrollWidth - el.clientWidth;
-      if (over <= 1) break;
-      avail -= over + 1;
+      // 用小數量有沒有超出：超出不到 1px 時 CSS 刪節號也會再畫一個「…」
+      const over = visibleOverflow(el);
+      if (over <= OVERFLOW_EPSILON) break;
+      avail = nextAvailWidth(avail, s, font, over);
     }
     this._fontWatch?.recheck();
   }

@@ -53,6 +53,20 @@ describe('watchFontLoads：字型載入完就重量', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('等完一輪之後又開始載入（第二輪）：recheck 照樣再等一次、再呼叫一次（第二批審查 J3）', async () => {
+    const f = fakeFonts('loaded');
+    const spy = jasmine.createSpy('onLoaded');
+    const w = watchFontLoads(spy, zone, f.fonts);
+    f.setLoading();
+    w.recheck();
+    await f.finish();
+    expect(spy).toHaveBeenCalledTimes(1);
+    f.setLoading();
+    w.recheck();
+    await f.finish();
+    expect(spy).withContext('第二輪').toHaveBeenCalledTimes(2);
+  });
+
   it('沒有字型在載入時 recheck 不呼叫', async () => {
     const f = fakeFonts('loaded');
     const spy = jasmine.createSpy('onLoaded');

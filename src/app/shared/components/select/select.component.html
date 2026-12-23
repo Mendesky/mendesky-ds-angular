@@ -17,7 +17,7 @@
   <div class="select-box">
 
     <!-- 不可輸入模式（預設）：div trigger，focus 不觸發虛擬鍵盤。
-         選好的字被切掉時：滑過、用鍵盤移到顯示全名（滑鼠點進來的焦點不算）；清單打開時不顯示（選項自己有提示） -->
+         選好的字被切掉時：滑過選取框整格（含箭頭與留白）、用鍵盤移到顯示全名（滑鼠點進來的焦點不算）；清單打開時不顯示（選項自己有提示） -->
     @if (!searchable) {
       <div
         #triggerDiv
@@ -32,6 +32,8 @@
         [appTooltip]="triggerTipText()"
         [appTooltipOnlyWhenTruncated]="true"
         [appTooltipIsTruncated]="isTriggerCut"
+        [appTooltipHoverTarget]="triggerWrap"
+        [appTooltipExclusive]="true"
         [appTooltipWrap]="true"
         appTooltipFocusTrigger="keyboard"
         (focus)="onTriggerFocus()"
@@ -40,17 +42,19 @@
         @if (showStatus()) {
           <span class="select-field__text">
             @if (fittedLabel(); as cut) {
-              <span aria-hidden="true">{{ cut }}</span><span class="select-sr">{{ displayLabel() }}</span>
+              <span class="select-sr">{{ displayLabel() }}</span><span aria-hidden="true">{{ cut }}</span>
             } @else {
               {{ displayLabel() }}
             }
           </span>
-          <span class="select-status" aria-hidden="true" [appTooltip]="selectedStatus()?.label ?? ''">
+          <!-- 跟全名提示互斥：滑到驚嘆號時只留標記的提示，畫面上同時最多一個 -->
+          <span class="select-status" aria-hidden="true" [appTooltip]="selectedStatus()?.label ?? ''" [appTooltipExclusive]="true">
             <app-icon name="Alert-Info" size="16"></app-icon>
           </span>
         } @else if (fittedLabel() !== null) {
-          <!-- 裁中間：看得到的裁過的字報讀軟體不念，另放一份看不見的全名給它念 -->
-          <span aria-hidden="true">{{ fittedLabel() }}</span><span class="select-sr">{{ displayLabel() }}</span>
+          <!-- 裁中間：看得到的裁過的字報讀軟體不念，另放一份看不見的全名給它念。
+               看不見的全名放前面：放後面時它排在字的結尾，把可捲動的寬度撐出 1px，量起來像超出（2026-12-23） -->
+          <span class="select-sr">{{ displayLabel() }}</span><span aria-hidden="true">{{ fittedLabel() }}</span>
         } @else {
           {{ hasValue() ? displayLabel() : placeholder }}
         }

@@ -107,6 +107,11 @@
   color: var(--input\/prompt, #939393);
 }
 
+/* 裁中間量可用寬度時（select-panel.component.ts 的 refit）：文字層暫時撐滿，量完馬上拿掉，中間不畫 */
+:host(.select-panel--measuring) .panel-option__label {
+  flex-grow: 1;
+}
+
 /* ── 選項的文字層：刪節號畫在這層（按鈕是 flex，字直接放在按鈕裡時只會被切斷、不畫「…」） ── */
 .panel-option__label {
   min-width: 0;

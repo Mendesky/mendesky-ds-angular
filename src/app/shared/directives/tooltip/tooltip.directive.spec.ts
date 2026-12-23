@@ -829,6 +829,26 @@ describe('TooltipDirective — 停用原因用的選項（2026-12-16 審查）',
     }
   }));
 
+  it('appTooltipEscapeStops：提示框建立了但看不到（捲出畫面被藏起來、觸控樣式藏起來）：Esc 不攔，照常往外傳（2026-12-23 第二批審查 G）', fakeAsync(() => {
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    document.addEventListener('keydown', onDoc);
+    try {
+      keyboard();
+      el('h1').focus();
+      tick(300);
+      expect(portals().length).toBe(1);
+      portals()[0].style.display = 'none';
+      el('h1').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(outer).withContext('看不到的提示框不吃掉 Esc').toBe(1);
+      el('h1').blur();
+      tick();
+    } finally {
+      document.removeEventListener('keydown', onDoc);
+    }
+  }));
+
   it('鍵盤焦點還在時，滑鼠經過再移開：不關（WCAG 1.4.13 持續）；失焦才關', fakeAsync(() => {
     keyboard();
     el('h1').focus();

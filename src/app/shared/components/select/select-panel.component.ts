@@ -9,7 +9,7 @@ import { SelectOption } from './select.component';
 import { IconComponent } from '../icon/icon.component';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import { lastInputModality } from '../action-menu/menu-context';
-import { truncateMiddle } from './truncate-middle';
+import { OVERFLOW_EPSILON, contentWidth, fontOf, nextAvailWidth, truncateMiddle, visibleOverflow } from './truncate-middle';
 import { FontLoadWatch, watchFontLoads } from './font-loads';
 import { afterNextFrame } from './after-next-frame';
 
@@ -21,6 +21,8 @@ export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
 
 /** 裁好之後再量幾輪：畫面上逐字補字型時，canvas 量的可能比畫面窄（見 truncate-middle.ts） */
 const GUARD_ROUNDS = 3;
+/** 量可用寬度時加在面板上的 class：文字層暫時撐滿（平常依字寬縮放，放得下時量到的是字寬、不是可用寬度） */
+export const PANEL_MEASURING_CLASS = 'select-panel--measuring';
 
 @Component({
   selector: 'app-select-panel',
@@ -72,6 +74,7 @@ export class SelectPanelComponent implements OnChanges, AfterViewInit, OnDestroy
 
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly zone = inject(NgZone);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private _fontWatch: FontLoadWatch | null = null;
   /** 排著的重裁（下一幀或備援計時器）；null＝沒排 */
   private _cancelRefit: (() => void) | null = null;
@@ -131,7 +134,8 @@ export class SelectPanelComponent implements OnChanges, AfterViewInit, OnDestroy
   }
 
   /**
-   * 裁中間：每個選項先放回全名、量出可用寬度（有狀態標記的少一個圖示），用 canvas 裁好放進去；
+   * 裁中間：量出每個選項的可用寬度（有狀態標記的少一個圖示），用 canvas 裁好放進去。
+   * 量的時候文字層暫時撐滿，量到的跟現在畫的字無關，不用先放回全名（2026-12-23）；
    * 畫好後再量一次，還放不下的扣掉超出的寬度重裁，最多 GUARD_ROUNDS 輪。
    * 觸控裝置不裁：選項換行顯示全名
    */
@@ -142,9 +146,13 @@ export class SelectPanelComponent implements OnChanges, AfterViewInit, OnDestroy
       this._apply(this.options.map(() => null));
       return;
     }
-    this._apply(this.options.map(() => null));
-    const avail = els.map((el) => el.clientWidth);
-    const font = getComputedStyle(els[0]).font;
+    // 可用寬度：文字層平常依字寬縮放（狀態標記才能緊接在字後面），放得下時量到的是字寬。
+    // 量的時候暫時撐滿，量小數寬度（clientWidth 是整數，放得下的字差不到 1px 會被當成放不下；2026-12-23 第一輪審查 A）
+    const hostEl = this.host.nativeElement;
+    hostEl.classList.add(PANEL_MEASURING_CLASS);
+    const avail = els.map((el) => contentWidth(el));
+    hostEl.classList.remove(PANEL_MEASURING_CLASS);
+    const font = fontOf(els[0]);
     const labels = this.options.map((o) => o.label);
     const fit = (i: number) => {
       const s = truncateMiddle(labels[i], font, avail[i]);
@@ -152,12 +160,13 @@ export class SelectPanelComponent implements OnChanges, AfterViewInit, OnDestroy
     };
     let next = labels.map((_, i) => fit(i));
     this._apply(next);
+    // 畫好再量：用小數量看得到的字有沒有超出文字層。超出不到 1px 時 CSS 刪節號也會再畫一個「…」、吃掉結尾
     for (let round = 0; round < GUARD_ROUNDS; round++) {
-      const over = els.map((el) => el.scrollWidth - el.clientWidth);
-      if (!over.some((d) => d > 1)) break;
+      const over = els.map((el) => visibleOverflow(el));
+      if (!over.some((d) => d > OVERFLOW_EPSILON)) break;
       next = next.map((s, i) => {
-        if (over[i] <= 1) return s;
-        avail[i] -= over[i] + 1;
+        if (over[i] <= OVERFLOW_EPSILON) return s;
+        avail[i] = nextAvailWidth(avail[i], s ?? labels[i], font, over[i]);
         return fit(i);
       });
       this._apply(next);
