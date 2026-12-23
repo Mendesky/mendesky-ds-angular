@@ -46,13 +46,14 @@ export const inlineAddDoc: ComponentApi = {
     {
       label: 'chip 群組新增自訂項',
       code: `<app-field label="從哪裡得知這項活動">
-  <div class="chip-wrap">
+  <!-- app-check-chip-group：標籤整組只停一次 Tab，組內用方向鍵移動；群組名稱自動用欄位標題 -->
+  <app-check-chip-group>
     @for (opt of options(); track opt) {
       <app-check-chip [text]="opt" [(ngModel)]="checked[opt]"></app-check-chip>
     }
     <!-- 內層輸入框不會念外層欄位標題，用 ariaLabel 設成欄位標題 -->
     <app-inline-add ariaLabel="從哪裡得知這項活動" (add)="addCustom($event)"></app-inline-add>
-  </div>
+  </app-check-chip-group>
 </app-field>
 
 // 父層：去重 + 加入清單 + 勾選（展示櫃原則，資料留在父層）

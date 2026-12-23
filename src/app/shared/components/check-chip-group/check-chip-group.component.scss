@@ -1,0 +1,7 @@
+/* 排版容器：標籤依序排開，放不下就換行。群組本身不畫外框、不加底色 */
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

@@ -1,10 +1,17 @@
 :host {
   display: inline-flex;
   align-items: center;
+  /* 不超出所在的容器。Safari 依字型算輸入框的預設寬度，Noto Sans TC 在手機寬約 370px，會撐出畫面 */
+  max-width: 100%;
 }
 
-/* inline 輸入框：在 chip-wrap 中保持合理寬度，不撐滿整列 */
+/* inline 輸入框：跟標籤排在同一組（app-check-chip-group）裡時保持合理寬度，不撐滿整列 */
 .inline-add__input {
   display: inline-block;
   min-width: 160px;
+}
+
+/* 原生輸入框的最小寬度是它的預設寬度，不放開就縮不下來，外框收住了輸入框還是凸出去被切掉 */
+.inline-add__input ::ng-deep input {
+  min-width: 0;
 }
