@@ -222,6 +222,56 @@ const HEIGHT_CONCURRENCY = 4;
 const HEIGHT_TIMEOUT = 5000;
 /** 跟 scripts/story-height.mjs 的訊息類型相同 */
 const HEIGHT_MESSAGE = 'mendesky-ds:story-height';
+
+/** Google Fonts：範例網站在頁首（.storybook/preview-head.html）載入的字型樣式表與字型檔 */
+export const FONT_URL = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+
+/**
+ * 字型請求的快取：同一個網址整次執行只真的向外要一次，之後的分頁都從記憶體回同一份。
+ *
+ * 為什麼：頁首的字型樣式表會擋住後面的程式，Storybook 要等它載完才開始畫。量高度時每組開一個新的瀏覽器環境，
+ * 沒有快取，一次執行要向 Google 要約 420 次，等待時間也算在範例的時限裡；其中一次慢了，就有一支範例「沒有畫完」
+ * （2026-12-23 mendesky-ds-angular#119 的 CI 連紅兩次，每次一支、範例不同，重跑就過）。
+ * 逐頁打開那一輪先用同一份快取把字型要到（那一輪的時限較長），量高度時就不再碰外部網路；字型照樣是真的，量到的高度不變。
+ *
+ * 要不到（斷網、逾時、回 4xx/5xx）時，這次的請求失敗，頁面照後備字型畫，不留在快取裡，下一個請求再試一次。
+ * fetchFont(route)：真的去要的那一步，回 { status, headers, body }；測試用它模擬慢或卡住的外部網路。
+ */
+export function fontCache(fetchFont = fetchFontOnce) {
+  const cache = new Map();
+  return async (route) => {
+    const url = route.request().url();
+    if (!cache.has(url)) {
+      const pending = fetchFont(route).then((res) => {
+        if (res.status >= 400) throw new Error(`字型請求回 ${res.status}`);
+        return res;
+      });
+      cache.set(url, pending);
+      pending.catch(() => cache.delete(url));
+    }
+    let res;
+    try {
+      res = await cache.get(url);
+    } catch {
+      await route.abort().catch(() => {});
+      return;
+    }
+    // 分頁可能已經關了（例如量完高度），回不回得去都不影響結果
+    await route.fulfill(res).catch(() => {});
+  };
+}
+
+async function fetchFontOnce(route) {
+  const res = await route.fetch({ timeout: 30000 });
+  return { status: res.status(), headers: res.headers(), body: await res.body() };
+}
+
+/** 逾時時列出還沒回應的請求（最多 5 個），下次再紅可以直接看到卡在哪裡 */
+function pendingNote(pending, skip) {
+  const urls = [...pending].map((r) => r.url()).filter((u) => u !== skip);
+  if (!urls.length) return '沒有還沒回應的請求';
+  return `還沒回應的請求：${urls.slice(0, 5).join('、')}${urls.length > 5 ? ` 等 ${urls.length} 個` : ''}`;
+}
 /**
  * 照回報調高框最多幾輪。框太矮時範例裡有捲軸，捲軸佔掉寬度、內容多折行；框調高後捲軸消失，
  * 高度會再少幾 px，要多調一輪才停。調了這麼多輪還在變，就算不收斂。
@@ -234,10 +284,16 @@ const HEIGHT_ROUNDS = 5;
  * dodont：是「可以／不要這樣做」的範例，另外檢查固定定位的元素在框裡、高度不超過上限。
  * 回傳這一組的問題（字串陣列，空的就是通過）。
  */
-async function embedHeightProblems(browser, base, id, { width, frameHeight, dodont, timeout }) {
+async function embedHeightProblems(browser, base, id, { width, frameHeight, dodont, timeout, fonts }) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const harness = `${base}/__embed-harness.html`;
+  // 還沒回應的請求（含框裡的），逾時時列出來
+  const pending = new Set();
+  page.on('request', (r) => pending.add(r));
+  page.on('requestfinished', (r) => pending.delete(r));
+  page.on('requestfailed', (r) => pending.delete(r));
   try {
+    await page.route(FONT_URL, fonts);
     // 外面的頁面跟範例網站同一個 origin（本體文件網站上線時也是），只收「從這個框送來」的訊息
     await page.route(harness, (route) =>
       route.fulfill({
@@ -266,13 +322,13 @@ async function embedHeightProblems(browser, base, id, { width, frameHeight, dodo
         )
       ).jsonValue();
     } catch {
-      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內範例沒有畫完，高度沒有量`];
+      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內範例沒有畫完，高度沒有量（${pendingNote(pending, harness)}）`];
     }
     if (phase === 'errored') return [`嵌在 ${width}px 寬的框裡，範例畫的時候出錯，高度沒有量`];
     try {
       await page.waitForFunction(() => window.__h.length > 0, null, { timeout });
     } catch {
-      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內沒有收到範例回報的高度（範例網站沒有啟動 scripts/story-height.mjs？）`];
+      return [`嵌在 ${width}px 寬的框裡，${timeout / 1000} 秒內沒有收到範例回報的高度（範例網站沒有啟動 scripts/story-height.mjs？${pendingNote(pending, harness)}）`];
     }
     // 字型與晚一點才畫出的內容：等回報穩定一下再取最後一筆
     await page.waitForTimeout(300);
@@ -342,8 +398,9 @@ async function horizontalOverflow(page) {
  * specs：元件規格（exportDocs 的 components[].doc）；有給就逐頁對照說明頁 data-ds-id 的規格檢查第 2 版欄位
  *        （沒有第 2 版欄位的元件也查：不能畫出第 2 版的標題與項目）。
  *        給空陣列、沒有任何元件有第 2 版欄位、說明頁的 data-ds-id 對不到規格，都算失敗（檢查沒有執行不等於通過）。
+ * fetchFont：向 Google Fonts 要字型的那一步（見 fontCache）；不給就真的去要。測試用它模擬慢或卡住的外部網路。
  */
-export async function smokeStorybook(dir, { timeout = 15000, refIds, specs, heightTimeout = HEIGHT_TIMEOUT } = {}) {
+export async function smokeStorybook(dir, { timeout = 15000, refIds, specs, heightTimeout = HEIGHT_TIMEOUT, fetchFont } = {}) {
   const root = path.resolve(dir);
   const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8'));
   const entries = Object.values(index.entries);
@@ -374,8 +431,11 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs, heig
   const browser = await chromium.launch();
   const failures = [];
   let visited = 0;
+  const fonts = fontCache(fetchFont);
   try {
     const page = await browser.newPage({ viewport: VIEWPORT });
+    // 逐頁打開這一輪先把字型要到快取裡，量高度時就不再向外要（見 fontCache）
+    await page.route(FONT_URL, fonts);
     for (const entry of entries) {
       const errors = [];
       const onError = (e) => errors.push(e.message);
@@ -453,7 +513,7 @@ export async function smokeStorybook(dir, { timeout = 15000, refIds, specs, heig
         const i = next++;
         const job = heightJobs[i];
         try {
-          results[i] = await embedHeightProblems(browser, base, job.id, { ...job, timeout: heightTimeout });
+          results[i] = await embedHeightProblems(browser, base, job.id, { ...job, timeout: heightTimeout, fonts });
           heightChecked++;
         } catch (e) {
           results[i] = [`嵌在 ${job.width}px 寬的框裡量高度時出錯：${e.message}`];
