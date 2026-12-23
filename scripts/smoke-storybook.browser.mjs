@@ -104,7 +104,7 @@ test('嵌入的範例上下被切的各種情況 → 各自失敗並指出範例
     // 沒被「可以／不要這樣做」嵌入的範例也要查收斂（元件頁「用法」分頁、指南文章會嵌）
     vh: /^demo--vh：.*688px 寬的框裡，照回報調了 5 次高度還在變.*高度沒有收斂/,
     // 嵌進框裡一直沒畫完、或渲染出錯：量不到高度，不能當成通過
-    frameless: /^demo--frameless：嵌在 688px 寬的框裡，1\.5 秒內範例沒有畫完，高度沒有量$/,
+    frameless: /^demo--frameless：嵌在 688px 寬的框裡，1\.5 秒內範例沒有畫完，高度沒有量（沒有還沒回應的請求）$/,
     broken: /^demo--broken：嵌在 688px 寬的框裡，範例畫的時候出錯，高度沒有量$/,
     // 回報少算、內容比用法分頁的 260 矮：框用指南最小的 120 當最小值才查得到
     small: /^demo--small：嵌在 688px 寬的框裡，框照回報的 162px 調成 162px 後仍有上下捲動/,
@@ -234,4 +234,44 @@ test('規格裡沒有任何元件有第 2 版欄位 → 失敗，不能當成通
   assert.equal(result.visited, 0);
   assert.equal(result.failures.length, 1);
   assert.match(result.failures[0], /沒有任何元件有第 2 版欄位/);
+});
+
+// ── 外部字型（Google Fonts） ──────────
+// fixture 的頁首跟範例網站一樣先載字型樣式表，樣式表擋住後面的程式；fetchFont 模擬外部網路，不真的連 Google
+// fixture 嵌進框裡時要看到 --fixture-font 才畫（見 fixture 的 iframe.html）
+const FIXTURE_CSS = { status: 200, headers: { 'content-type': 'text/css; charset=utf-8' }, body: ':root { --fixture-font: 1; }' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('字型樣式表要比量高度的時限還久才回 → 逐頁那一輪先要到，量高度時不再等；整次執行只向外要一次', async () => {
+  const urls = [];
+  const fetchFont = async (route) => {
+    urls.push(route.request().url());
+    await sleep(2500);
+    return FIXTURE_CSS;
+  };
+  // 量高度的時限 1.5 秒、字型 2.5 秒才回：每組都向外要的話，3 組都會「沒有畫完」
+  const result = await smokeStorybook(path.join(fixtures, 'fonts'), { heightTimeout: 1500, fetchFont });
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.heightChecked, 3);
+  assert.deepEqual(urls, ['https://fonts.googleapis.com/css2?family=Fixture']);
+});
+
+test('字型要不到（回 503）→ 不留在快取裡，下一頁再向外要一次；要到之後其他頁與量高度都用快取', async () => {
+  // 要不到的那一頁照舊算失敗（主控台的載入錯誤），這支只改「同一份字型要幾次」
+  let calls = 0;
+  const fetchFont = async () => {
+    calls++;
+    return calls === 1 ? { ...FIXTURE_CSS, status: 503 } : FIXTURE_CSS;
+  };
+  const result = await smokeStorybook(path.join(fixtures, 'fonts'), { fetchFont });
+  assert.deepEqual(result.failures, ['demo--a：Failed to load resource: net::ERR_FAILED']);
+  assert.equal(calls, 2);
+  assert.equal(result.heightChecked, 3);
+});
+
+test('範例被一直不回的外部請求擋住、沒有畫完 → 失敗訊息列出還沒回應的網址', async () => {
+  const fetchFont = (route) => (route.request().url().includes('Stall') ? new Promise(() => {}) : Promise.resolve(FIXTURE_CSS));
+  const result = await smokeStorybook(path.join(fixtures, 'fonts-stall'), { heightTimeout: 1500, fetchFont });
+  assert.equal(result.failures.length, 1, result.failures.join('\n'));
+  assert.match(result.failures[0], /^demo--stall：.*沒有畫完，高度沒有量（還沒回應的請求：https:\/\/fonts\.googleapis\.com\/css2\?family=Stall）$/);
 });
