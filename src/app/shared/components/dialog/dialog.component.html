@@ -33,11 +33,13 @@
 
       <!-- Action Buttons -->
       <div class="dialog-actions">
-        <!-- Cancel Button -->
+        <!-- Cancel Button：讀取中停用但焦點停得到（disabledReason 走 aria-disabled），滑過、鍵盤移到顯示原因 -->
         <app-button *ngIf="shown().showCancel"
                     variant="elevated"
                     [text]="shown().cancelText"
                     [fullWidth]="true"
+                    [disabled]="shown().loading"
+                    [disabledReason]="shown().loading ? cancelLockedReason : ''"
                     style="flex: 1;"
                     (btnClick)="onCancel()">
         </app-button>

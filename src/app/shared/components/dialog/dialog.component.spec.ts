@@ -486,7 +486,7 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('讀取中：確認鈕換成轉圈、不能按，點了不送出；取消鈕照常可按，Esc 照常送出 cancel', async () => {
+  it('讀取中：確認鈕換成轉圈、不能按，點了不送出；取消鈕、Esc 也都不送出 cancel', async () => {
     await open({ loading: true });
     const [cancel, confirm] = buttons();
     expect(confirm.getAttribute('aria-disabled')).toBe('true');
@@ -496,10 +496,12 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
       .withContext('看得到的字收起來').toBe(0);
     confirm.click();
     expect(host.log).toEqual([]);
-    expect(cancel.disabled).toBeFalse();
+    // 讀取中全部鎖住（UX-23）：取消鈕 aria-disabled、焦點停得到；細節見 dialog-saving-lock.spec.ts
+    expect(cancel.disabled).withContext('不是原生停用').toBeFalse();
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
     cancel.click();
     esc();
-    expect(host.log).toEqual(['cancel', 'cancel']);
+    expect(host.log).toEqual([]);
   });
 
   it('Esc 送出 cancel；疊了兩層時只有最上層回應', async () => {

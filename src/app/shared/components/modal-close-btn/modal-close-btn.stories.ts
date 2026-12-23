@@ -4,7 +4,7 @@ import { IconComponent, ModalCloseBtnComponent } from '../../../../index';
 // 範例文字：
 // - 預設 ariaLabel「關閉」（多數 modal）
 // - 情境特定 ariaLabel「關閉費用設定」（同見本元件 spec）
-// - [disabled]="busy()"（處理中不可關）
+// - disabled：原生停用（送出中要鎖不用它，設外殼的 busy，見 Modal Shell 的「送出中（busy）」範例）
 // - 放在 header 的範例：「封存項目」modal 的標題列
 const meta: Meta<ModalCloseBtnComponent> = {
   title: '浮層元件/Modal Close Button',
@@ -19,7 +19,7 @@ const meta: Meta<ModalCloseBtnComponent> = {
     },
     disabled: {
       control: 'boolean',
-      description: '停用（如 saving 中不可關）',
+      description: '停用（原生 disabled）。送出中要鎖不用設這個：設外殼 app-modal-shell 的 busy，X 自動跟著鎖、焦點留著（從外層轉放進來的 X 接不上，要自己擋）',
       table: { defaultValue: { summary: 'false' } },
     },
     closeClick: { action: 'closeClick' },
@@ -38,9 +38,9 @@ export const Default: Story = {
   },
 };
 
-// ── 停用（處理中不可關）───────────────────────────────
+// ── 停用（原生 disabled；送出中改用外殼的 busy）──────────
 export const Disabled: Story = {
-  name: '停用（處理中）',
+  name: '停用',
   args: {
     ariaLabel: '關閉',
     disabled: true,
