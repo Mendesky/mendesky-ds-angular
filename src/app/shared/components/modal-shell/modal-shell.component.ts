@@ -88,7 +88,8 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   private readonly busyState = signal(false);
   /**
    * 送出中全部鎖住（對齊 modal.dismissal 的 savingLocked）。true 時按 Esc 不送 escapePress、
-   * 點 backdrop 不送 backdropClick（不管 canDismiss）；卡片裡的 app-modal-close-btn 也跟著鎖。
+   * 點 backdrop 不送 backdropClick（不管 canDismiss）；卡片裡的 app-modal-close-btn 也跟著鎖
+   * （用 ng-content 或 ngTemplateOutlet 從外層轉放進來的 X 接不上，要自己擋）。
    * 使用端放進卡片的「取消」按鈕仍要自己擋。預設 false。
    * 卡片不加 aria-busy：卡片裡的報讀區域（送出鈕的 loadingLabel）有 aria-busy 的祖先時，Firefox＋NVDA 不念。
    * 使用端要保證 busy 一定會設回 false（請求成功、失敗都要；請求可能懸著時要有逾時），否則使用者只能重新整理。

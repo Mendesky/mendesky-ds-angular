@@ -40,7 +40,7 @@ describe('ModalCloseBtnComponent', () => {
     expect(btn?.getAttribute('aria-label')).toBe('關閉費用設定');
   });
 
-  it('disabled 時 button 停用（saving 中不可關）', () => {
+  it('disabled 時 button 是原生停用', () => {
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
     const btn = fixture.nativeElement.querySelector('button') as HTMLButtonElement;

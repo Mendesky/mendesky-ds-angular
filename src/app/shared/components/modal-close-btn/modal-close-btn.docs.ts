@@ -44,7 +44,7 @@ export const modalCloseBtnDoc: ComponentApi = {
     },
     {
       type: 'info',
-      content: '放在 app-modal-shell 裡時，外殼的 busy 為 true 會自動鎖住：aria-disabled="true"，點擊、Enter、Space 都不送 (closeClick)，焦點在 X 上時留著，外觀跟原生停用一樣（只有圖示變淡，焦點框維持原色）。不在外殼裡就不受影響。',
+      content: '放在 app-modal-shell 裡時，外殼的 busy 為 true 會自動鎖住：aria-disabled="true"，點擊、Enter、Space 都不送 (closeClick)，焦點在 X 上時留著，外觀跟原生停用一樣（只有圖示變淡，焦點框維持原色）。不在外殼裡就不受影響；從外層轉放進來的 X 接不上，見下一則。',
     },
     {
       type: 'warning',

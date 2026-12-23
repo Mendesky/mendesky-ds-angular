@@ -88,7 +88,7 @@ const meta: Meta<ModalShellComponent> = {
     },
     busy: {
       control: 'boolean',
-      description: '送出中全部鎖住：Esc、點背景都不送事件，卡片裡的 X 跟著鎖；使用端要保證一定會設回 false',
+      description: '送出中全部鎖住：Esc、點背景都不送事件，卡片裡的 X 跟著鎖（從外層轉放進來的 X 接不上，要自己擋）；使用端要保證一定會設回 false',
       table: { defaultValue: { summary: 'false' } },
     },
     overflowVisible: {

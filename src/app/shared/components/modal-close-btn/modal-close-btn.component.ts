@@ -18,7 +18,7 @@ import { ModalShellComponent } from '../modal-shell/modal-shell.component';
 export class ModalCloseBtnComponent {
   /** 無障礙標籤；情境特定可覆寫（如「關閉費用設定」），預設「關閉」 */
   @Input() ariaLabel = '關閉';
-  /** 停用（原生停用）。放在 app-modal-shell 裡、送出中要鎖的話，改設外殼的 busy，X 會自動跟著鎖 */
+  /** 停用（原生停用）。放在 app-modal-shell 裡、送出中要鎖的話，改設外殼的 busy，X 會自動跟著鎖；用 ng-content 或 ngTemplateOutlet 從外層轉放進來的 X 接不上，要自己擋 */
   @Input() disabled = false;
   /** 點擊關閉鈕時觸發；parent 決定 dirty 時直接關還是彈二次確認 */
   @Output() closeClick = new EventEmitter<void>();

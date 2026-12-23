@@ -19,7 +19,7 @@ const meta: Meta<ModalCloseBtnComponent> = {
     },
     disabled: {
       control: 'boolean',
-      description: '停用（原生 disabled）。送出中要鎖不用設這個：設外殼 app-modal-shell 的 busy，X 自動跟著鎖、焦點留著',
+      description: '停用（原生 disabled）。送出中要鎖不用設這個：設外殼 app-modal-shell 的 busy，X 自動跟著鎖、焦點留著（從外層轉放進來的 X 接不上，要自己擋）',
       table: { defaultValue: { summary: 'false' } },
     },
     closeClick: { action: 'closeClick' },
