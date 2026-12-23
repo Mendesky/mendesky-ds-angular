@@ -63,6 +63,9 @@ export class DialogComponent implements OnChanges, OnDestroy {
    */
   @Input() loadingLabel = '';
 
+  /** 讀取中取消鈕停用的原因：滑過、鍵盤移到時顯示，報讀軟體從 aria-describedby 念出 */
+  protected readonly cancelLockedReason = '處理中，完成後才能關閉';
+
   @Output() cancel = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<void>();
 
@@ -112,11 +115,26 @@ export class DialogComponent implements OnChanges, OnDestroy {
     if (event.isComposing || event.keyCode === 229) return;
     if (!this.isOpen) return;
     if (!this.modalStack.isTopmost(this.dialogId)) return;
+    // 讀取中全部鎖住（UX-23，modal.dismissal 的 savingLocked）：請求已經送出，關掉也擋不住它。
+    // 吞掉這次 Esc、不送出 cancel；沒有狀態要變，不回到 zone
+    if (this.loading) {
+      this.escHeldSinceLocked = true;
+      event.preventDefault();
+      return;
+    }
+    // 鎖住期間按下、解鎖時還按著的 Esc：連發不送出 cancel（跟 X、取消鈕的 Enter、空白一樣）。放開再按一次才算
+    if (event.repeat && this.escHeldSinceLocked) {
+      event.preventDefault();
+      return;
+    }
+    this.escHeldSinceLocked = false;
     this.zone.run(() => {
       event.preventDefault();
       this.onCancel();
     });
   };
+  /** 鎖住期間按過 Esc、之後還沒有新的一次按下（不是連發）；用來擋解鎖時還按著的連發 */
+  private escHeldSinceLocked = false;
   private listening = false;
 
   private listenKeydown(): void {

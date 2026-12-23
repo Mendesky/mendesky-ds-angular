@@ -17,7 +17,19 @@
   color: var(--text\/body, #686868);
   transition: background 150ms;
 
-  &:hover:not(:disabled) { background: var(--color\/white\/20, #f1f3f5); }
+  &:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--color\/white\/20, #f1f3f5); }
   &:focus-visible { outline: 2px solid var(--button\/action, #3a9ccd); outline-offset: 2px; }
   &:disabled { cursor: not-allowed; opacity: 0.5; }
+  /* 外殼送出中（busy）用 aria-disabled 鎖住。焦點會留在 X 上，所以只讓圖示變淡（跟原生停用一樣淡）：
+     整顆半透明會讓焦點框（outline）也淡一半（同 app-button 停用但可點，焦點框維持原色） */
+  &[aria-disabled="true"] { cursor: not-allowed; }
+  &[aria-disabled="true"] app-icon { opacity: 0.5; }
+}
+
+/* 強制色彩：原生停用會換成系統停用字色 GrayText；aria-disabled 瀏覽器不認得，自己換（同 app-button） */
+@media (forced-colors: active) {
+  .modal-close-btn[aria-disabled="true"],
+  .modal-close-btn[aria-disabled="true"]:hover {
+    color: GrayText !important;
+  }
 }
