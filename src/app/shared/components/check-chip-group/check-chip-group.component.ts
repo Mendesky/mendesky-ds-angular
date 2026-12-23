@@ -104,7 +104,9 @@ export class CheckChipGroupComponent implements AfterContentInit, CheckChipGroup
     }
     // 擋下捲動；不擋往外傳，外層的鍵盤處理照常收得到
     event.preventDefault();
-    // 停點跟著焦點走：focusin 會把 next 記成停點。
+    // 先把停點設到 next，不等 focusin：視窗沒焦點時 focus() 不發焦點事件（例如 CI 的瀏覽器），停點會留在原處。
+    this.active = next;
+    this.syncTabStops();
     // 明說要畫焦點框：Safari 在使用者用滑鼠點過標籤後，用程式移動的焦點不畫焦點框
     next.focus({ focusVisible: true });
   }

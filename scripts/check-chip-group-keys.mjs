@@ -2,13 +2,15 @@
 //
 // 為什麼不只靠 Karma：Karma 裡的按鍵是程式送的事件，量不到「Tab 真的只停一次」「Shift+Tab 回到哪裡」，
 // 量不到焦點框有沒有畫出來，也量不到 WebKit 的 Tab。
-// WebKit（Safari）預設的 Tab 只停在輸入框與設了 tabindex 的元素，沒設 tabindex 的按鈕跳過；按 Option+Tab 才每個都停。
+// Mac 上的 WebKit（Safari）預設的 Tab 只停在輸入框與設了 tabindex 的元素，沒設 tabindex 的按鈕跳過；按 Option+Tab 才每個都停。
 // 群組的停點標籤設了 tabindex，所以一般 Tab 也停在它；新增鈕沒設，一般 Tab 跳過。
+// 跳過按鈕是 macOS 的鍵盤設定，Linux 的 WebKit（CI）一般 Tab 每個按鈕都停，跟 Chromium 一樣（2026-12-23 CI 實測）。
 // 多數格子在 WebKit 用 Option+Tab 量（每個按鈕都停，跟 Chromium 的 Tab 一樣），一般 Tab 另有一格量。這裡逐項量：
 //   整組只停一次 Tab、Shift+Tab 回到同一個標籤；方向鍵、Home、End 在組內移動、繞回；
 //   用滑鼠點過標籤後按方向鍵，移過去的標籤有焦點框；
 //   移到別的標籤後 Tab 出去再回來，停在剛才那個；Space 勾選；新增自訂項後新標籤用方向鍵到得了；
-//   一般 Tab：停在停點標籤，下一下 Chromium 到新增鈕、WebKit 跳過新增鈕；
+//   一般 Tab：停點標籤 tabindex 0、其他 -1、新增鈕沒有 tabindex；一般 Tab 停在停點標籤，
+//     下一下 Mac 的 WebKit 跳過新增鈕，Chromium 與 Linux 的 WebKit 到新增鈕；
 //   方向鍵跳過停用的標籤；全部停用時 Tab 直接跳過這組；群組報讀名稱（欄位標題或 ariaLabel）；
 //   手機寬 390px 標籤換行、不超出畫面；接新增自訂項時，新增鈕與打開的輸入框也不超出畫面。
 //
@@ -153,14 +155,26 @@ export async function checkChipGroupKeys(dir, { breakCss = '', breakJs = '' } = 
           await p.keyboard.press('End');
           return (await focusAt(p)) === 'chip:廣播' ? '' : `按 End 到了 ${await focusAt(p)}，應該是新加的標籤`;
         });
-        await cell(`${bname}・接新增自訂項・一般 Tab 停在停點標籤，下一下${type === webkit ? '跳過新增鈕' : '到新增鈕'}`, async () => {
+        // 一般 Tab 跳不跳過按鈕看作業系統（見檔頭），只有 Mac 的 WebKit 跳過
+        const skipsButtons = type === webkit && process.platform === 'darwin';
+        await cell(`${bname}・接新增自訂項・停點標籤有 tabindex、新增鈕沒有；一般 Tab 停在停點標籤，下一下${skipsButtons ? '跳過新增鈕' : '到新增鈕'}`, async () => {
+          // 先直接量屬性：Linux 的 WebKit 一般 Tab 每個按鈕都停，只按 Tab 抓不到「停點標籤沒有 tabindex」
+          const attrs = await p.evaluate(() => ({
+            chips: [...document.querySelectorAll('app-check-chip button')].map((b) => b.getAttribute('tabindex')),
+            add: document.querySelector('app-inline-add button')?.getAttribute('tabindex') ?? null,
+          }));
+          const zeros = attrs.chips.filter((t) => t === '0').length;
+          if (zeros !== 1 || attrs.chips.some((t) => t !== '0' && t !== '-1')) {
+            return `標籤的 tabindex 是 ${attrs.chips.map(String).join('、')}，應該只有停點一個 0、其他 -1`;
+          }
+          if (attrs.add !== null) return `新增鈕的 tabindex 是 ${attrs.add}，應該沒有（一般 Tab 才照瀏覽器的設定處理）`;
           await p.focus('[data-ccg-before]');
           await p.keyboard.press('Tab');
           const first = await focusAt(p);
           if (!first.startsWith('chip:')) return `從「前一個」按一般 Tab 到了 ${first}，應該是停點標籤`;
           await p.keyboard.press('Tab');
           const second = await focusAt(p);
-          if (type === webkit) return second === 'add' || second.startsWith('chip:') ? `再按一般 Tab 到了 ${second}，WebKit 應該離開這組、跳過新增鈕` : '';
+          if (skipsButtons) return second === 'add' || second.startsWith('chip:') ? `再按一般 Tab 到了 ${second}，Mac 的 WebKit 應該離開這組、跳過新增鈕` : '';
           return second === 'add' ? '' : `再按 Tab 到了 ${second}，應該是新增鈕`;
         });
         await p.context().close();

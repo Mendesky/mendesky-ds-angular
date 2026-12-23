@@ -177,6 +177,22 @@ describe('CheckChipGroupComponent', () => {
       expect(tabIndexes()).toEqual(['-1', '-1', '0', '-1']);
     });
 
+    it('瀏覽器沒發 focusin 時，按方向鍵停點照樣移（視窗沒焦點時 focus() 不發焦點事件，例如 CI）', () => {
+      // 在 window 的捕捉階段攔下 focusin，群組收不到，等於視窗沒焦點時的情況
+      const swallow = (e: Event) => e.stopImmediatePropagation();
+      chips()[0].focus();
+      window.addEventListener('focusin', swallow, true);
+      try {
+        press('ArrowRight');
+        expect(document.activeElement).withContext('焦點有移過去').toBe(chips()[1]);
+        expect(tabIndexes()).toEqual(['-1', '0', '-1', '-1']);
+        press('End');
+        expect(tabIndexes()).toEqual(['-1', '-1', '-1', '0']);
+      } finally {
+        window.removeEventListener('focusin', swallow, true);
+      }
+    });
+
     it('焦點移到新增鈕時，停點留在剛才那個標籤', () => {
       chips()[2].focus();
       (group().querySelector('app-inline-add button') as HTMLButtonElement).focus();
