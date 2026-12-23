@@ -5,6 +5,7 @@ import {
 import { IconComponent } from '../icon/icon.component';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
+import { LabelComponent, type LabelColor } from '../label/label.component';
 
 /** 一個頁籤 */
 export interface TabItem {
@@ -16,7 +17,20 @@ export interface TabItem {
   disabled?: boolean;
   /** 名稱後面的狀態標記（選填） */
   status?: StatusMark | null;
+  /** 名稱後面的小標籤（選填），依序顯示成 XXS 的 app-label；文字算進頁籤名稱，報讀軟體一起念 */
+  tags?: TabTag[];
 }
+
+/** 頁籤名稱後面的一個小標籤 */
+export interface TabTag {
+  /** 標籤文字 */
+  text: string;
+  /** 標籤顏色，同 app-label 的 color */
+  color: LabelColor;
+}
+
+/** 頁籤外觀：底線（預設）或膠囊 */
+export type TabsAppearance = 'underline' | 'pill';
 
 let nextId = 0;
 
@@ -32,7 +46,7 @@ let nextId = 0;
 @Component({
   selector: 'app-tabs',
   standalone: true,
-  imports: [IconComponent, TooltipDirective],
+  imports: [IconComponent, TooltipDirective, LabelComponent],
   templateUrl: './tabs.component.html',
   styleUrls: ['./tabs.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +65,11 @@ export class TabsComponent implements OnChanges, AfterViewChecked {
   @Input({ required: true }) ariaLabel = '';
   /** 內容外框的 id（選填）；給了的話每個頁籤用 aria-controls 指向它 */
   @Input() panelId = '';
+  /**
+   * 外觀：underline（預設）是底線樣式；pill 是膠囊，頁籤放在半透明白底的圓角托盤裡，選中的頁籤深灰底白字。
+   * 兩種外觀的鍵盤、報讀、捲動行為一樣
+   */
+  @Input() appearance: TabsAppearance = 'underline';
 
   /** 選中另一個頁籤時觸發（點擊、方向鍵、Home、End）；點已選中的頁籤不觸發 */
   @Output() valueChange = new EventEmitter<string | number>();
@@ -121,11 +140,15 @@ export class TabsComponent implements OnChanges, AfterViewChecked {
     const i = this.items.findIndex(t => t.value === this.value);
     const tab = i < 0 ? undefined : this.tabBtns?.get(i)?.nativeElement;
     if (!list || !tab) return;
-    const box = list.getBoundingClientRect();
+    // 頁籤列自己的左右內距（膠囊外觀 8px）也要留出來，不然頁籤貼著托盤邊框
+    const cs = getComputedStyle(list);
+    const rect = list.getBoundingClientRect();
+    const left = rect.left + (parseFloat(cs.paddingLeft) || 0);
+    const right = rect.right - (parseFloat(cs.paddingRight) || 0);
     const r = tab.getBoundingClientRect();
     let delta = 0;
-    if (r.right > box.right) delta = r.right - box.right;
-    if (r.left - delta < box.left) delta = r.left - box.left;
+    if (r.right > right) delta = r.right - right;
+    if (r.left - delta < left) delta = r.left - left;
     if (delta !== 0) list.scrollLeft += delta;
   }
 
