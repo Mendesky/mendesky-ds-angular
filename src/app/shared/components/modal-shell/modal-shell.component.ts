@@ -88,8 +88,10 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   private readonly busyState = signal(false);
   /**
    * 送出中全部鎖住（對齊 modal.dismissal 的 savingLocked）。true 時按 Esc 不送 escapePress、
-   * 點 backdrop 不送 backdropClick（不管 canDismiss），卡片加 aria-busy="true"；
-   * 卡片裡的 app-modal-close-btn 也跟著鎖。使用端放進卡片的「取消」按鈕仍要自己擋。預設 false。
+   * 點 backdrop 不送 backdropClick（不管 canDismiss）；卡片裡的 app-modal-close-btn 也跟著鎖。
+   * 使用端放進卡片的「取消」按鈕仍要自己擋。預設 false。
+   * 卡片不加 aria-busy：卡片裡的報讀區域（送出鈕的 loadingLabel）有 aria-busy 的祖先時，Firefox＋NVDA 不念。
+   * 使用端要保證 busy 一定會設回 false（請求成功、失敗都要；請求可能懸著時要有逾時），否則使用者只能重新整理。
    */
   @Input() set busy(value: boolean) { this.busyState.set(!!value); }
   get busy(): boolean { return this.busyState(); }
@@ -159,14 +161,23 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
     if (!this.modalStack.isTopmost(this.modalId)) return;
     // 送出中（busy）全部鎖住：吞掉這次 Esc、不送 escapePress；沒有狀態要變，不回到 zone
     if (this.busyState()) {
+      this.escHeldSinceLocked = true;
       event.preventDefault();
       return;
     }
+    // 鎖住期間按下、解鎖時還按著的 Esc：連發不送 escapePress（跟 X 的 Enter、空白一樣）。放開再按一次才算
+    if (event.repeat && this.escHeldSinceLocked) {
+      event.preventDefault();
+      return;
+    }
+    this.escHeldSinceLocked = false;
     this.zone.run(() => {
       event.preventDefault();
       this.escapePress.emit();
     });
   };
+  /** 鎖住期間按過 Esc、之後還沒有新的一次按下（不是連發）；用來擋解鎖時還按著的連發 */
+  private escHeldSinceLocked = false;
   private listening = false;
 
   /**

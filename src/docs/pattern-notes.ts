@@ -10,7 +10,7 @@ import type { PatternNotes } from './component-doc';
 export const angularPatternNotes: PatternNotes = {
   'modal.dismissal': [
     '編輯型 modal 鎖 backdrop 的寫法：<app-modal-shell [canDismiss]="!isDirty()">。canDismiss 擋的是 backdrop；ESC 不受此 gate。',
-    'savingLocked 的寫法：<app-modal-shell [busy]="saving()">，Esc、backdrop、卡片裡的 <app-modal-close-btn> 一起鎖，卡片加 aria-busy。app-dialog 不用另外設，[loading] 為 true 時取消鈕、Esc 就鎖住。',
+    'savingLocked 的寫法：<app-modal-shell [busy]="saving()">，Esc、backdrop、卡片裡的 <app-modal-close-btn> 一起鎖（X 用 ng-content 或 ngTemplateOutlet 轉進來的接不上，要自己擋）。app-dialog 不用另外設，[loading] 為 true 時取消鈕、Esc 就鎖住。saving()／loading 一定要設回 false（finally；請求可能懸著時加逾時），否則使用者關不掉視窗。卡片不加 aria-busy：卡片裡的 loadingLabel 有 aria-busy 的祖先時 Firefox＋NVDA 不念。',
     'nested modal 防 tooltip 穿透的修法：modal 堆疊服務在 Angular 是 ModalStackService。浮層用 PortalPositioningService 開啟並設 closeOnModalOpen: true，開啟時記下當下深度；有新的 modal 呼叫 ModalStackService.register 時，服務在 register 回傳前就關掉深度比它淺的浮層。不要自己用 effect 監聽 stackSize 來關：effect 比 app-dialog 第一次畫出來還晚，對話框會記住即將被移除的浮層元素，關掉後焦點落到 body。',
   ],
   'action.precondition-acknowledge': [
@@ -59,7 +59,7 @@ export const angularPatternNotes: PatternNotes = {
   ],
   'mutation.feedback': [
     'pessimisticWizard：wizardSubmitting 用 signal，綁 [isSubmitting]="wizardSubmitting()" 驅動按鈕 loading；按鈕本身是 <app-button [loading]="...">（自動阻擋重複 click）。',
-    'savingLockedSurface：wizard 外殼寫 <app-modal-shell [busy]="wizardSubmitting()">（X、ESC、backdrop、aria-busy 一起處理）；用 ng-content 投影進 wizard 的「取消」按鈕外殼管不到，也要 guard，handler 第一行寫 if (this.wizardSubmitting()) return;',
+    'savingLockedSurface：wizard 外殼寫 <app-modal-shell [busy]="wizardSubmitting()">（X、ESC、backdrop 一起處理）；用 ng-content 投影進 wizard 的「取消」按鈕、X 外殼都管不到，也要 guard，handler 第一行寫 if (this.wizardSubmitting()) return;',
     'toast 服務在 Angular 是 ToastService：逐欄存檔 toast 用 ToastService.show() 一欄一顆、依序堆疊；ToastService.update() 的用途是同一件事的「進行中→完成」原地轉場。',
     'toast 的 duration 由 toast.service.ts 裡的模組函式 resolveDuration() 決定（不是 ToastService 的方法），show() 與 update() 共用。',
     '逐欄存檔 toast 的封裝（例如使用端的 SaveToastService）由使用端實作，不在 DS 套件內。',

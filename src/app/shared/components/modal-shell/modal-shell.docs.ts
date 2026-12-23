@@ -51,7 +51,7 @@ export const modalShellDoc: ComponentApi = {
       name: 'busy',
       type: 'boolean',
       default: 'false',
-      desc: '送出中全部鎖住（對齊 modal.dismissal 的 savingLocked）。true 時按 Esc 不送 (escapePress)、點遮罩不送 (backdropClick)（canDismiss 是 true 也一樣），卡片加 aria-busy="true"；放在卡片裡的 app-modal-close-btn 自動跟著鎖（aria-disabled，焦點在 X 上時留著）。自己放進卡片的「取消」按鈕、當 X 用的其他按鈕不會自動鎖，要自己擋。設回 false 立刻恢復。用法 [busy]="saving()"',
+      desc: '送出中全部鎖住（對齊 modal.dismissal 的 savingLocked）。true 時按 Esc 不送 (escapePress)、點遮罩不送 (backdropClick)（canDismiss 是 true 也一樣）；放在卡片裡的 app-modal-close-btn 自動跟著鎖（aria-disabled，焦點在 X 上時留著；X 用 ng-content 或 ngTemplateOutlet 轉進來的接不上，見 app-modal-close-btn 的說明）。自己放進卡片的「取消」按鈕、當 X 用的其他按鈕不會自動鎖，要自己擋。設回 false 立刻恢復；busy 期間按下、結束時還按著的 Esc 連發不送，放開再按一次才送。使用端要保證 busy 一定會設回 false：請求成功、失敗都要（寫在 finally）；請求可能懸著不回時要有逾時。鎖住期間 Esc、取消、X、點背景都關不掉，沒設回的話使用者只能重新整理頁面。卡片不加 aria-busy（卡片裡的報讀區域有 aria-busy 的祖先時 Firefox＋NVDA 不念）。用法 [busy]="saving()"',
     },
     {
       name: 'frostedGlass',

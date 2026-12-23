@@ -5,14 +5,16 @@ import { DialogComponent } from './dialog.component';
 /**
  * 讀取中全部鎖住（2026-12-21，UX-23；本體互動原則 modal.dismissal 的 savingLocked）：
  * 確認送出後請求已經在路上，按取消、按 Esc 都擋不住它，關掉只會讓畫面跟結果對不上。
- * 所以讀取中取消鈕停用（焦點停得到、滑過或鍵盤移到顯示原因）、Esc 不送出 cancel、卡片加 aria-busy。
+ * 所以讀取中取消鈕停用（焦點停得到、滑過或鍵盤移到顯示原因）、Esc 不送出 cancel。
+ * 卡片不加 aria-busy：報讀區域（確認鈕的 loadingLabel，role="status"）有 aria-busy 的祖先時，
+ * Firefox 把它標成 container-busy，NVDA 看到就不念（第一輪審查第 2 件）。
  */
 @Component({
   standalone: true,
   imports: [DialogComponent],
   host: { '(document:keydown)': 'onDocKey($event)' },
   template: `
-    <app-dialog class="d1" [isOpen]="open" header="確認" content="內容" [showCancel]="showCancel" [loading]="loading"
+    <app-dialog class="d1" [isOpen]="open" header="確認" content="內容" [showCancel]="showCancel" [loading]="loading" [loadingLabel]="loadingLabel"
                 (cancel)="log.push('cancel')" (confirm)="log.push('confirm')"></app-dialog>
     <app-dialog class="d2" [isOpen]="open2" header="第二層" content="內容" [loading]="loading2"
                 (cancel)="log2.push('cancel')"></app-dialog>
@@ -24,6 +26,7 @@ class SavingLockHostComponent {
   showCancel = true;
   loading = false;
   loading2 = false;
+  loadingLabel = '';
   log: string[] = [];
   log2: string[] = [];
   docKeys: string[] = [];
@@ -96,15 +99,38 @@ describe('DialogComponent — 讀取中全部鎖住', () => {
     expect(host.log).toEqual([]);
   });
 
-  it('讀取中卡片有 aria-busy="true"；不在讀取中沒有這個屬性', async () => {
-    await open();
-    expect(card().hasAttribute('aria-busy')).withContext('打開、沒在讀取').toBeFalse();
-    host.loading = true;
-    await settle();
-    expect(card().getAttribute('aria-busy')).toBe('true');
+  it('讀取中念得出 loadingLabel：報讀區域有字，而且沒有任何祖先帶 aria-busy', async () => {
+    await open({ loading: true, loadingLabel: '正在刪除' });
+    const status = Array.from(card().querySelectorAll('[role="status"]')).find((n) => n.textContent?.trim() === '正在刪除');
+    expect(status).withContext('確認鈕的報讀區域有字').toBeTruthy();
+    expect(status!.closest('[aria-busy="true"]')).withContext('祖先沒有 aria-busy（Firefox＋NVDA 才念得出來）').toBeNull();
+    expect(card().hasAttribute('aria-busy')).withContext('卡片不加 aria-busy').toBeFalse();
+  });
+
+  it('讀取中按住 Esc、讀取結束時還按著：連發的 Esc 不送出 cancel；放開再按一次才送出', async () => {
+    await open({ loading: true });
+    esc();
     host.loading = false;
     await settle();
-    expect(card().hasAttribute('aria-busy')).withContext('讀取結束').toBeFalse();
+    const repeat = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, repeat: true });
+    document.dispatchEvent(repeat);
+    await settle();
+    expect(host.log).withContext('連發').toEqual([]);
+    expect(repeat.defaultPrevented).withContext('連發被吞掉').toBeTrue();
+    esc();
+    await settle();
+    expect(host.log).withContext('重新按一次').toEqual(['cancel']);
+    // 新按的這一次再按住：連發照常送出（記號在新按下時就清掉）
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, repeat: true }));
+    await settle();
+    expect(host.log).withContext('新按下後的連發').toEqual(['cancel', 'cancel']);
+  });
+
+  it('沒鎖過時按住 Esc 的連發：照舊送出 cancel（只擋鎖住期間開始按的）', async () => {
+    await open();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, repeat: true }));
+    await settle();
+    expect(host.log).toEqual(['cancel']);
   });
 
   it('讀取結束：取消鈕、Esc 立刻恢復，各送出一次 cancel', async () => {
@@ -160,9 +186,15 @@ describe('DialogComponent — 讀取中全部鎖住', () => {
   });
 
   it('讀取中焦點在取消鈕、原因開著時按 Esc：只收原因，對話框還在、不送出 cancel', async () => {
+    // 模擬前面的測試最後用滑鼠：不管執行順序，起點都一樣
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
     await open({ loading: true });
+    // 提示框在 focus 事件當下看「最後一次操作是不是鍵盤」（全域值，前面的測試可能留下滑鼠）。
+    // 打開時焦點已經在取消鈕上，直接 focus() 不會再發 focus 事件：先移開、按一下鍵盤，再移回來
+    cancelBtn().blur();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
     cancelBtn().focus();
+    expect(document.activeElement).withContext('焦點回到取消鈕').toBe(cancelBtn());
     const portal = () => document.querySelector('app-tooltip-portal');
     // 提示框延遲出現；輪詢到出現為止（最多 2 秒），不靠固定等待時間
     for (let i = 0; i < 40 && !portal()?.textContent?.trim(); i++) {
@@ -188,9 +220,11 @@ describe('DialogComponent — 讀取中全部鎖住', () => {
     expect(host.log).withContext('下層').toEqual([]);
   });
 
-  it('讀取中被關掉（使用端在讀取中把 isOpen 設回 false）：淡出期間取消鈕維持停用、Esc 不送出', async () => {
+  it('讀取中被關掉（使用端把 isOpen、loading 同時設回 false）：淡出期間停在關閉當下，取消鈕維持停用、Esc 不送出', async () => {
     await open({ loading: true });
+    // 同一刻把 loading 也設回 false：淡出期間畫面要停在關閉當下的讀取中，不能跟著變回可按
     host.open = false;
+    host.loading = false;
     // 不用 settle：它等 whenStable，會一路等到 0.25 秒的淡出結束
     fixture.detectChanges();
     appRef.tick();

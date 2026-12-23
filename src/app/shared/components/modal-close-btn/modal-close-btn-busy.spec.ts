@@ -81,6 +81,21 @@ describe('ModalCloseBtnComponent — 外殼忙碌時自動鎖', () => {
     expect(host.closes).toBe(0);
   });
 
+  it('外殼忙碌：點 X 的 click 不往外傳（頁面的 click 監聽收不到）；不忙碌時照常往外傳', () => {
+    let reached = 0;
+    const onDocClick = (e: Event) => { if (x().contains(e.target as Node)) reached++; };
+    document.addEventListener('click', onDocClick);
+    try {
+      x().click();
+      expect(reached).withContext('不忙碌：往外傳').toBe(1);
+      set({ busy: true });
+      x().click();
+      expect(reached).withContext('忙碌：不往外傳').toBe(1);
+    } finally {
+      document.removeEventListener('click', onDocClick);
+    }
+  });
+
   it('外殼忙碌：報讀名稱不變', () => {
     set({ busy: true });
     expect(x().getAttribute('aria-label')).toBe('關閉');
@@ -123,7 +138,9 @@ describe('ModalCloseBtnComponent — 外殼忙碌時自動鎖', () => {
     set({ busy: true });
     x().focus();
     key('keydown', ' ');
-    other().focus(); // X 收到 blur，收不到空白的 keyup
+    other().focus(); // 焦點移走，X 收不到空白的 keyup
+    // 瀏覽器視窗沒有焦點時 focus() 不發 blur（CI 常見），自己補送一次；真的 blur 也發了的話，清兩次結果一樣
+    x().dispatchEvent(new FocusEvent('blur'));
     set({ busy: false });
     x().focus();
     key('keydown', ' ');

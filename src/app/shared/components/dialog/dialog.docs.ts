@@ -52,7 +52,7 @@ export const dialogDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '讀取中（API 飛行中）整個對話框鎖住（對齊 modal.dismissal 的 savingLocked）：確認鈕只剩轉圈，點擊、Enter、Space 都不送 (confirm)；取消鈕停用，點擊、Enter、Space 都不送 (cancel)，滑過或用鍵盤移到時顯示「處理中，完成後才能關閉」；按 Esc 也不送 (cancel)；卡片加 aria-busy="true"。兩顆按鈕都不是原生 disabled（改用 aria-disabled），焦點在哪顆上就留在哪顆上；確認鈕的名稱還是 confirmText。讀取結束後取消鈕、Esc 立刻恢復。要讓報讀軟體念出在等什麼，設 loadingLabel',
+      desc: '讀取中（API 飛行中）整個對話框鎖住（對齊 modal.dismissal 的 savingLocked）：確認鈕只剩轉圈，點擊、Enter、Space 都不送 (confirm)；取消鈕停用，點擊、Enter、Space 都不送 (cancel)，滑過或用鍵盤移到時顯示「處理中，完成後才能關閉」；按 Esc 也不送 (cancel)。兩顆按鈕都不是原生 disabled（改用 aria-disabled），焦點在哪顆上就留在哪顆上；確認鈕的名稱還是 confirmText。讀取結束後取消鈕、Esc 立刻恢復；讀取中按下、結束時還按著的 Esc 連發不送，放開再按一次才送。使用端要保證 loading 一定會設回 false：請求成功、失敗都要（寫在 finally）；請求可能懸著不回時要有逾時。鎖住期間 Esc、取消都關不掉，沒設回的話使用者只能重新整理頁面。卡片不加 aria-busy（報讀區域有 aria-busy 的祖先時 Firefox＋NVDA 不念）。要讓報讀軟體念出在等什麼，設 loadingLabel',
     },
     {
       name: 'loadingLabel',
