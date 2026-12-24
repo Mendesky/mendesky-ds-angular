@@ -1,6 +1,6 @@
 <div class="tabs" [class.tabs--pill]="appearance === 'pill'">
   <!-- 可視區：頁籤列左右捲動，兩顆箭頭疊在它上面、不跟著捲。箭頭只給滑鼠用：不在 Tab 順序、報讀不念 -->
-  <div class="tabs__viewport">
+  <div class="tabs__viewport" #viewport>
     <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel" (focusin)="onFocusIn($event)">
       @for (tab of items; track tab.value; let i = $index) {
         <button

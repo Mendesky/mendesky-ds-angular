@@ -1,3 +1,4 @@
+@use '../../../../styles/touch';
 // 頁籤：底線樣式。灰色底線與選中的深藍線一樣粗（2px），都用 inset box-shadow 畫，頁籤列左右捲動時不會被裁掉。
 :host {
   display: block;
@@ -72,7 +73,8 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 80ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 80ms;
+  // 時長用動效分級的 Micro（150ms）；曲線用 token：出現用 enter、消失用 exit。visibility 等淡出播完才切
+  transition: opacity 150ms var(--ease-exit), visibility 0s 150ms;
 
   &--left {
     left: var(--_arrow-inset);
@@ -86,13 +88,13 @@
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    transition: opacity 120ms cubic-bezier(0, 0, 0.2, 1), visibility 0s;
+    transition: opacity 150ms var(--ease-enter), visibility 0s;
   }
 
   &.is-ghost {
     visibility: visible;
     pointer-events: auto;
-    transition: opacity 80ms cubic-bezier(0.4, 0, 1, 1);
+    transition: opacity 150ms var(--ease-exit);
   }
 
   // 高對比模式會拿掉落影，白色圓鈕看不出範圍，改畫一圈系統色的框
@@ -297,8 +299,8 @@
 }
 
 // 觸控裝置（沒有滑鼠：手機、平板，iPad 接觸控板也算）不出箭頭，只留漸淡提示後面還有。
-// 判斷條件跟 tooltip 一樣看有沒有滑鼠，不看視窗寬度。放在最後，蓋過上面兩種外觀的 --_fade
-@media (hover: none) and (pointer: coarse) {
+// 條件引用 styles/_touch.scss，跟滑過提示同一個。放在最後，蓋過上面兩種外觀的 --_fade
+@include touch.touch-only {
   .tabs,
   .tabs--pill {
     --_fade: 32px;
