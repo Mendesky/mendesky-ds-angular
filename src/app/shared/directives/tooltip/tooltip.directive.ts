@@ -96,6 +96,33 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   @Input() appTooltipShowWhenTextAppears = false;
 
+  /**
+   * 「有沒有被裁」由使用端判斷（opt-in，配 appTooltipOnlyWhenTruncated）。有給就在顯示當下問它，不量 host 有沒有溢出；null 照原本量 host。
+   * 給自己裁字的使用端用：下拉的「裁中間」把字裁好才放進畫面，host 不會溢出，量 host 會判成沒被裁。
+   * 有給時 host 能不能用 Tab 停到由使用端管，這裡不掛 tabindex（例：停用的下拉不能因為字被切掉就變成停得到）
+   */
+  @Input() appTooltipIsTruncated: (() => boolean) | null = null;
+
+  /**
+   * 滑過哪個元素算「滑過」（opt-in）。沒給就是 host。給了之後滑進、滑出只看這個元素，提示照樣對著 host 定位、焦點照樣看 host。
+   * 給下拉用：全名提示對著文字，但滑過選項整列、選取框整格（含箭頭與留白）都算（2026-12-23 第一輪審查 D）。
+   * 之後換成別的元素也跟著換；滑過顯示中換掉、滑鼠又不在新的元素上，提示關掉（2026-12-23 第二輪複審 nit 1）
+   */
+  @Input() appTooltipHoverTarget: HTMLElement | null = null;
+
+  /** 換掉滑過的元素：拿掉舊的滑進、滑出監聽，掛到新的上（ngOnInit 設好；zone 外執行） */
+  private _bindHover: ((target: HTMLElement) => void) | null = null;
+  private _unbindHover: (() => void) | null = null;
+
+  /**
+   * 提示框現在開著、而且看得到沒有（排著要開、還沒開的不算；觸控裝置上被樣式藏起來的也不算）。
+   * 給要自己接 Esc 的使用端用：看得到時第一次 Esc 只關提示框。看不到時照常處理 Esc，不然按了沒反應（2026-12-23 第一輪審查 G）
+   */
+  get isShown(): boolean {
+    if (!this._portalRef) return false;
+    return getComputedStyle(this._portalRef.location.nativeElement as HTMLElement).display !== 'none';
+  }
+
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly appRef = inject(ApplicationRef);
   private readonly envInjector = inject(EnvironmentInjector);
@@ -132,18 +159,30 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * host 的事件自己掛、掛在 Angular 的 zone 外，不用 @HostListener。
    * @HostListener 每次觸發都把 host 到根的 view 標成要重算並跑一次變更偵測，連字是空的（沒有提示）也一樣；
    * app-button、app-menu-item 一律掛著這個 directive，沒設停用原因的按鈕滑過也會多跑。
-   * 這裡先在 zone 外看「有沒有事要做」（有字、開著或排著要開），沒事就結束，有事才回到 zone 處理
+   * 這裡先在 zone 外看「有沒有事要做」（每種事件各自的條件，見下面的 needed），沒事就結束，有事才回到 zone 處理
    */
   ngOnInit(): void {
     const host = this.el.nativeElement as HTMLElement;
-    const listen = <E extends Event>(type: string, handler: (e: E) => void): void => {
+    // needed：在 zone 外先問「這次有沒有事要做」，沒事就不回到 zone（不跑整頁變更偵測）
+    // 回傳拿掉監聽的函式；元件銷毀時一律拿掉（滑過的監聽換元素時也拿掉）
+    const listen = <E extends Event>(type: string, handler: (e: E) => void, needed: () => boolean, target: HTMLElement = host): (() => void) => {
       const wrapped = (e: Event) => {
-        if (!this.text && !this._portalRef && this._showTimeoutId === null) return;
+        if (!needed()) return;
         this.zone.run(() => handler(e as E));
       };
-      host.addEventListener(type, wrapped);
-      this.destroyRef.onDestroy(() => host.removeEventListener(type, wrapped));
+      target.addEventListener(type, wrapped);
+      return () => target.removeEventListener(type, wrapped);
     };
+    const offs: Array<() => void> = [];
+    this.destroyRef.onDestroy(() => {
+      offs.forEach((off) => off());
+      this._unbindHover?.();
+    });
+    // 開著或排著要開：滑出、失焦、按鍵才有事做
+    const active = () => this._portalRef !== null || this._showTimeoutId !== null;
+    // 滑進、拿到焦點：有字，而且（只在截斷時顯示的）真的被截斷，才會排顯示。截斷在 zone 外量：
+    // 下拉的選項、選取框一律掛著有字的提示，沒被切掉的滑進滑出也回到 zone 的話，每一下都跑整頁變更偵測（2026-12-23 第一輪審查 H）
+    const wouldShow = () => active() || (!!this.text && (!this.appTooltipOnlyWhenTruncated || this._isTruncated()));
     this.zone.runOutsideAngular(() => {
       // 焦點怎麼來的、失焦清掉「焦點讓它出現」：每次都做，不看有沒有字（不回到 zone，不跑變更偵測）。掛在下面那組之前，onFocus 讀得到這次的值
       const focusIn = () => { this._focusFromKeyboard = lastInputModality() === 'keyboard'; };
@@ -154,12 +193,21 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
         host.removeEventListener('focus', focusIn);
         host.removeEventListener('blur', focusOut);
       });
-      listen('mouseenter', () => this.onShow());
-      listen('focus', () => this.onFocus());
-      listen('mouseleave', () => this._onMouseLeave());
-      listen('blur', () => this._onBlur());
-      listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e));
-      listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e));
+      this._bindHover = (target) => {
+        this._unbindHover?.();
+        const hoverOffs = [
+          listen('mouseenter', () => this.onShow(), wouldShow, target),
+          listen('mouseleave', () => this._onMouseLeave(), active, target),
+        ];
+        this._unbindHover = () => hoverOffs.forEach((off) => off());
+      };
+      this._bindHover(this.appTooltipHoverTarget ?? host);
+      offs.push(
+        listen('focus', () => this.onFocus(), wouldShow),
+        listen('blur', () => this._onBlur(), active),
+        listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e), () => this.appTooltipShowOnTap && !!this.text),
+        listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e), () => this.appTooltipEscapeStops && this._portalRef !== null),
+      );
     });
   }
 
@@ -169,6 +217,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * 第一次給值不算（畫面剛畫出來，游標剛好在上面不跳）
    */
   ngOnChanges(changes: SimpleChanges): void {
+    const hover = changes['appTooltipHoverTarget'];
+    if (hover && !hover.firstChange && this._bindHover) {
+      const target = this.appTooltipHoverTarget ?? (this.el.nativeElement as HTMLElement);
+      this.zone.runOutsideAngular(() => this._bindHover!(target));
+      // 滑過顯示中（不是焦點讓它出現）、滑鼠又不在新的元素上：舊元素的滑出已經收不到，先關掉
+      if ((this._portalRef || this._showTimeoutId !== null) && !this._focusActive && !target.matches(':hover')) this._hide();
+    }
     if (!changes['text']) return;
     if (!this._portalRef) {
       // 排著要開時字變成空的：取消，焦點的監聽一起收
@@ -187,7 +242,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   }
 
   ngAfterViewInit(): void {
-    if (!this.appTooltipOnlyWhenTruncated) return;
+    if (!this.appTooltipOnlyWhenTruncated || this.appTooltipIsTruncated) return;
     const host = this.el.nativeElement as HTMLElement;
     if (host.hasAttribute('tabindex')) return;
     this._ownsTabindex = true;
@@ -227,7 +282,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
       this.onFocus();
       return;
     }
-    if (lastPointerType() === 'mouse' && host.matches(':hover')) this._scheduleShow();
+    if (lastPointerType() === 'mouse' && (this.appTooltipHoverTarget ?? host).matches(':hover')) this._scheduleShow();
   }
 
   /**
@@ -281,14 +336,18 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     this._hide();
   }
 
-  /** appTooltipEscapeStops：開著時按 Esc 只關提示框，這次按鍵不往外傳 */
+  /**
+   * appTooltipEscapeStops：看得到時按 Esc 只關提示框，這次按鍵不往外傳。
+   * 建立了但看不到（捲出畫面被定位服務藏起來、觸控裝置的樣式藏起來）不攔：使用者不知道有提示框，Esc 是要給外層的（2026-12-23）
+   */
   private _onKeydown(event: KeyboardEvent): void {
-    if (!this.appTooltipEscapeStops || event.key !== 'Escape' || !this._portalRef) return;
+    if (!this.appTooltipEscapeStops || event.key !== 'Escape' || !this.isShown) return;
     event.stopPropagation();
     this._hide();
   }
 
   private _isTruncated(): boolean {
+    if (this.appTooltipIsTruncated) return this.appTooltipIsTruncated();
     const host = this.el.nativeElement as HTMLElement;
     return host.scrollWidth > host.clientWidth + 1; // +1 吸收 subpixel 誤差
   }

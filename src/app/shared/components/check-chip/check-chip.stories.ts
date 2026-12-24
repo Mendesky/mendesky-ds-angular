@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { FormsModule } from '@angular/forms';
-import { CheckChipComponent, CheckChipSize, CheckChipTheme } from '../../../../index';
+import { CheckChipComponent, CheckChipGroupComponent, CheckChipSize, CheckChipTheme } from '../../../../index';
 
 const meta: Meta<CheckChipComponent> = {
   title: '互動元件/Check Chip',
@@ -127,18 +127,18 @@ export const Checked: Story = {
 export const Interactive: Story = {
   name: '互動示範 — 擅長領域',
   render: () => ({
-    imports: [FormsModule, CheckChipComponent],
+    imports: [FormsModule, CheckChipComponent, CheckChipGroupComponent],
     template: `
       <div style="padding:16px; max-width:480px;">
         <p style="font-size:13px;font-weight:600;margin-bottom:12px;">擅長領域（可複選）</p>
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <app-check-chip-group ariaLabel="擅長領域">
           <app-check-chip text="網頁設計" size="s" [(ngModel)]="web"></app-check-chip>
           <app-check-chip text="平面設計" size="s" [(ngModel)]="graphic"></app-check-chip>
           <app-check-chip text="攝影" size="s" [(ngModel)]="photo"></app-check-chip>
           <app-check-chip text="影音剪輯與後製" size="s" [(ngModel)]="video"></app-check-chip>
           <app-check-chip text="UI/UX" size="s" [(ngModel)]="uiux"></app-check-chip>
           <app-check-chip text="文案撰寫" size="s" [(ngModel)]="copy"></app-check-chip>
-        </div>
+        </app-check-chip-group>
         <p style="font-size:12px;color:#686868;margin-top:12px;">
           已勾選：{{ selectedLabels() }}
         </p>

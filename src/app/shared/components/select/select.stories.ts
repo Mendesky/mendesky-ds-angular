@@ -160,3 +160,72 @@ export const WithStatus: Story = {
     moduleMetadata: { imports: [SelectComponent, FormsModule, CommonModule] },
   }),
 };
+
+// 長名稱（2026-12-22）：名稱只差在結尾的一組、檔名、英文名稱。scripts/check-select-truncate.mjs 在這頁量
+const LONG_NAME_OPTIONS: SelectOption[] = [
+  { value: 'short', label: '短名稱' },
+  { value: 'north', label: '示範國際貿易股份有限公司台北第一分公司' },
+  { value: 'central', label: '示範國際貿易股份有限公司台中第二分公司' },
+  { value: 'south', label: '示範國際貿易股份有限公司高雄第三分公司', status: { label: '需處理' } },
+  { value: 'file', label: '年度報告_第三版_定稿_2026-12-01.pdf' },
+  { value: 'other', label: '另一個短的' },
+];
+
+const LONG_LATIN_OPTIONS: SelectOption[] = [
+  { value: 'a', label: 'Sample Trading Company Limited Northern Branch Office' },
+  { value: 'b', label: 'Sample Trading Company Limited Southern Branch Office' },
+  { value: 'c', label: 'Short' },
+];
+
+export const LongNames: Story = {
+  name: '長名稱：被切掉時顯示全名、裁中間',
+  render: () => ({
+    template: `
+      <div style="padding:16px; display:grid; gap:20px; justify-items:start;">
+        <button type="button" data-st-before>前一個</button>
+        <div data-st-box="end" style="width:240px;">
+          <p style="font-size:13px;color:#686868;margin:0 0 6px;">裁後面（預設）</p>
+          <app-select data-st="end" [options]="options" placeholder="請選擇" [(ngModel)]="endValue"></app-select>
+        </div>
+        <div data-st-box="middle" style="width:240px;">
+          <p style="font-size:13px;color:#686868;margin:0 0 6px;">裁中間（truncate="middle"）</p>
+          <app-select data-st="middle" [options]="options" truncate="middle" placeholder="請選擇" [(ngModel)]="middleValue"></app-select>
+        </div>
+        <div data-st-box="latin" style="width:240px;">
+          <p style="font-size:13px;color:#686868;margin:0 0 6px;">裁中間，英文名稱</p>
+          <app-select data-st="latin" [options]="latinOptions" truncate="middle" placeholder="請選擇" [(ngModel)]="latinValue"></app-select>
+        </div>
+        <button type="button" data-st-after>後一個</button>
+      </div>
+    `,
+    props: {
+      options: LONG_NAME_OPTIONS,
+      latinOptions: LONG_LATIN_OPTIONS,
+      endValue: 'north',
+      middleValue: 'north',
+      latinValue: 'a',
+    },
+    moduleMetadata: { imports: [SelectComponent, FormsModule, CommonModule] },
+  }),
+};
+
+/** 1000 個長名稱都要裁中間：量打開清單時裁字要多久（scripts/check-select-truncate.mjs） */
+export const LongNamesMany: Story = {
+  name: '長名稱：1000 個選項裁中間',
+  render: () => ({
+    template: `
+      <div style="padding:16px; width:240px;">
+        <app-select data-st="many" [options]="options" truncate="middle" placeholder="請選擇" [(ngModel)]="picked"></app-select>
+      </div>
+    `,
+    props: {
+      options: Array.from({ length: 1000 }, (_, i) => ({
+        value: i,
+        label: `示範國際貿易股份有限公司第 ${i + 1} 號分處辦公室`,
+      })) as SelectOption[],
+      // 不叫 value：Storybook 會把同名的值直接設到 app-select 身上，蓋掉它內部的值
+      picked: null,
+    },
+    moduleMetadata: { imports: [SelectComponent, FormsModule, CommonModule] },
+  }),
+};

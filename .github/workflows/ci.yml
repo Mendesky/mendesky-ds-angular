@@ -9,7 +9,8 @@ name: CI
 #               說明頁另查 #元件id 換名與規格第 2 版欄位的標題、順序、項數、每項文字、無障礙分類、範例連結；
 #               dos／donts 引用的 story 用 240px 寬再開一次，不能有橫向捲軸；
 #               process-toast 動作鈕的字跟訊息字對齊（量畫出來的字，S、M 兩種尺寸）；
-#               按鈕滑過、按下、鍵盤焦點、強制色彩時的顏色與對比、快速鍵提示的報讀名稱
+#               按鈕滑過、按下、鍵盤焦點、強制色彩時的顏色與對比、快速鍵提示的報讀名稱；
+#               下拉長名稱的刪節號、全名提示、裁中間、觸控換行
 on:
   push:
   pull_request:
@@ -100,3 +101,7 @@ jobs:
       - run: node scripts/check-option-colors.mjs storybook-static
       # 停用而且有原因（disabledReason）：Tab 停得到、滑過與鍵盤顯示原因、不往外傳、強制色彩、選單換邊、觸控點一下；Chromium＋WebKit＋iPad
       - run: node scripts/check-disabled-reason.mjs storybook-static
+      # 下拉長名稱：選項畫「…」、被切掉時滑過與方向鍵顯示全名、Esc 只關提示、裁中間（中文、英文、框變窄、字型晚到、框在畫面外）、觸控換行、1000 個選項：Chromium＋WebKit＋手機
+      - run: node scripts/check-select-truncate.mjs storybook-static
+      # 勾選標籤群組：整組只停一次 Tab、方向鍵與 Home／End、停用的跳過、Tab 出去再回來停在原處、報讀名稱、390px 換行；Chromium＋WebKit 用真的鍵盤量
+      - run: node scripts/check-chip-group-keys.mjs storybook-static

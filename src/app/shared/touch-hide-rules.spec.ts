@@ -4,7 +4,9 @@ import { TooltipPortalComponent } from './directives/tooltip/tooltip-portal.comp
 import { NumberListComponent } from './components/number-list/number-list.component';
 import { ActionMenuComponent } from './components/action-menu/action-menu.component';
 import { MenuItemComponent } from './components/menu-item/menu-item.component';
-import { Component } from '@angular/core';
+import { ApplicationRef, Component } from '@angular/core';
+import { SelectComponent } from './components/select/select.component';
+import { TOUCH_QUERY } from './components/select/select-panel.component';
 
 // 提示框只在觸控裝置（沒有滑鼠）隱藏，不看視窗寬度（2026-11-04 使用者拍板）。
 // 原本用寬度小於 1024px 判斷：電腦視窗拉窄就看不到提示，iPad 橫放（寬度超過 1024）反而沒藏。
@@ -105,6 +107,30 @@ describe('觸控裝置的隱藏與換行規則', () => {
     const hiding = mediaTextsOf((r) => r.selectorText === `.am-details[${attr}]` && r.style.display === 'none');
     expect(hiding).toEqual([TOUCH]);
     fixture.destroy();
+  });
+
+  it('下拉選項只在觸控裝置換行（跟提示框藏起來的條件一樣，看不到全名提示的裝置就換行）；程式判斷用同一段條件', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(SelectComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.componentRef.setInput('options', [{ value: 'a', label: '名稱' }]);
+    fixture.detectChanges();
+    fixture.componentInstance.open();
+    TestBed.inject(ApplicationRef).tick();
+    const label = document.body.querySelector('app-select-panel .panel-option__label')!;
+    const option = document.body.querySelector('app-select-panel .panel-option')!;
+    const attr = encapsulationAttr(label, '_ngcontent');
+
+    const labelWrap = mediaTextsOf((r) => r.selectorText === `.panel-option__label[${attr}]` && r.style.whiteSpace === 'normal');
+    expect(labelWrap).toEqual([TOUCH]);
+    const optionGrow = mediaTextsOf((r) => r.selectorText === `.panel-option[${attr}]` && r.style.height === 'auto');
+    expect(optionGrow).toEqual([TOUCH]);
+    expect(TOUCH_QUERY).toBe(TOUCH);
+    expect(option).not.toBeNull();
+    fixture.componentInstance.close();
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.body.querySelectorAll('app-select-panel').forEach((n) => n.remove());
   });
 
   it('Number List 在窄畫面和觸控裝置都換行，不截斷', async () => {

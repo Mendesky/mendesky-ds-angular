@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const selectDoc: ComponentApi = {
   id: 'select',
   selector: 'app-select',
-  summary: 'options: SelectOption[]（{ value, label, disabled?, status?: { label } }）· placeholder size: S|M|L · [clearable] errorMessage errorPosition: top|bottom · CVA 控制 value/isDisabled',
+  summary: 'options: SelectOption[]（{ value, label, disabled?, status?: { label } }）· placeholder size: S|M|L · [clearable] errorMessage errorPosition: top|bottom · truncate: end|middle · CVA 控制 value/isDisabled',
   props: [
     {
       name: 'options',
@@ -53,6 +53,12 @@ export const selectDoc: ComponentApi = {
       default: 'false',
       desc: '停用；停用時不能開啟下拉',
     },
+    {
+      name: 'truncate',
+      type: "'end' | 'middle'",
+      default: "'end'",
+      desc: '長名稱放不下時怎麼裁，選項與選取框都適用。end：裁後面，畫「…」。middle：保留開頭與結尾，中間換成一個「…」，給靠結尾分辨的名稱（同一家的不同分處、檔名的版本與副檔名）。兩種都是被切掉時才在滑過、鍵盤移到時顯示全名；觸控裝置的選項一律換行顯示全名，不裁。可輸入模式（searchable）的選取框是輸入框：不裁中間、不畫「…」、沒有全名提示，清單裡的選項照樣適用（2026-12-22）。停用時選取框照樣裁，但不顯示全名提示（停用原因由外層的提示說明；2026-12-23）',
+    },
   ],
   usage: [
     {
@@ -74,6 +80,14 @@ departmentOptions: SelectOption[] = [
   { value: 'engineering', label: '工程部' },
   { value: 'admin',       label: '行政部', disabled: true },
 ];`,
+    },
+    {
+      label: '名稱靠結尾分辨：裁中間',
+      code: `<app-select
+  [options]="fileOptions"
+  truncate="middle"
+  formControlName="sourceFile"
+></app-select>`,
     },
     {
       label: '狀態標記：有東西要處理的選項，status 給 { label }',
@@ -99,5 +113,19 @@ departmentOptions: SelectOption[] = [
       content: '標記的文字只有滑鼠滑過驚嘆號才看得到；下拉清單裡用方向鍵移動時，報讀軟體也念不到選項上的標記。用了標記，選中後的畫面一定要另外寫出原因。',
     },
     'status 只有 label 改變時，選項也會重畫；內容完全相同的新陣列不會重畫。',
+    '長名稱被切掉時（2026-12-22）：選項與選取框都畫「…」。只有真的被切掉時，滑過選項（整列）、方向鍵移到選項、滑過選取框（整格，含箭頭與留白）、用鍵盤移到選取框才顯示全名（提示在上方，上方放不下改下方）；沒被切掉的不顯示。滑鼠點選取框拿到的焦點不顯示，要滑過才出現。清單打開時選取框不顯示提示；滑到狀態標記的驚嘆號時只留標記的提示，畫面上同時最多一個提示。可輸入模式（searchable）的選取框是輸入框，不畫「…」、沒有全名提示（2026-12-23）。停用的選取框不顯示全名提示：停用的原因由使用端包在外層的提示說明，兩個一起出現會疊在一起。裁中間時開頭與結尾都看得到，報讀軟體照樣念全名（2026-12-23）。',
+    '選取框的全名提示開著、清單關著時按 Esc：第一次只關提示，焦點留在選取框上，這一下不往外傳（外層對話框不跟著關）；再按一次照原本（WCAG 1.4.13，同 app-button 的停用原因）。',
+    {
+      type: 'info',
+      content: '觸控裝置（(hover: none) and (pointer: coarse)，跟提示框藏起來的條件同一個）上，清單裡的選項改成換行顯示全名：長選項變高，一次看到的選項變少。選取框高度固定，照樣是一行。電腦視窗拉窄不換行，照樣滑過顯示全名。',
+    },
+    {
+      type: 'info',
+      content: 'truncate="middle" 用 canvas 量字寬來裁，只在開了 middle 時量：清單打開、選項換了、選取框寬度變了、選中的值換了、字型載入完都重裁。量到的跟畫面上差一點時（「…」用別的字型補），畫好後會再量一次修正。報讀軟體念的是全名，不是裁過的字。選項 200 個以上時，打開清單會多花幾十毫秒。',
+    },
+    {
+      type: 'info',
+      content: '開了 truncate="middle" 的下拉，畫好、改值、換選項之後會排一次重裁：下一幀，加一個 100ms 的計時器當備援（Safari 畫面外的框會停掉下一幀）。使用端的元件測試用 fakeAsync 時，結尾要 flush() 或 tick(100)，不然會出現「timer(s) still in the queue」。沒開 middle 的下拉不排（2026-12-23）。',
+    },
   ],
 };
