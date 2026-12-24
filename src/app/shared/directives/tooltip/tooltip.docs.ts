@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const tooltipDirectiveDoc: ComponentApi = {
   id: 'tooltip-directive',
   selector: '[appTooltip]',
-  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears',
+  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears · [appTooltipIsTruncated] · [appTooltipHoverTarget]',
   props: [
     {
       name: 'appTooltip',
@@ -65,6 +65,18 @@ export const tooltipDirectiveDoc: ComponentApi = {
       desc: "左右（或上下）兩側都放不下時依序改試的方向，例：['bottom', 'top']＝右側 → 左側 → 下方 → 上方，用第一個放得下的，箭頭跟著換。沒給（null）跟原本一樣：留在原本那側、夾回視窗內，可能蓋住 host（2026-12-16，選單的停用原因用）",
     },
     {
+      name: 'appTooltipIsTruncated',
+      type: '(() => boolean) | null',
+      default: 'null',
+      desc: '「有沒有被裁」由使用端判斷，配 appTooltipOnlyWhenTruncated 用。有給就在顯示當下呼叫它，不量 host 有沒有溢出；null 照原本量 host。給自己把字裁好才放進畫面的使用端：例如下拉的裁中間，畫面上已經是「開頭…結尾」，host 不會溢出，量 host 會判成沒被裁。有給時 host 能不能用 Tab 停到由使用端管，這裡不掛 tabindex（2026-12-22）',
+    },
+    {
+      name: 'appTooltipHoverTarget',
+      type: 'HTMLElement | null',
+      default: 'null',
+      desc: '滑過哪個元素算「滑過」。null 就是 host。給了之後滑進、滑出只看這個元素；提示照樣對著 host 定位，焦點照樣看 host。給提示對著一小段字、但整塊都該算滑過的使用端：例如下拉的全名提示對著文字，滑過選項整列、選取框整格（含箭頭與留白）都顯示（2026-12-23）。之後換成別的元素也跟著換；滑過顯示中換掉、滑鼠又不在新的元素上，提示關掉',
+    },
+    {
       name: 'appTooltipShowWhenTextAppears',
       type: 'boolean',
       default: 'false',
@@ -95,6 +107,7 @@ export const tooltipDirectiveDoc: ComponentApi = {
     'app-icon-btn 已內建 appTooltip：透過它的 tooltip 與 tooltipPos 兩個 input 設定；disabled 狀態下 tooltip 仍正常顯示，因為 appTooltip 綁在 app-icon-btn 的 wrapper div 上。',
     '本體說的 tooltip「換行選項」在 Angular 是 appTooltipWrap：長字串（檔名、使用者自填標題）在 host 加上 [appTooltipWrap]="true"（2026-10-13 加回，選用、預設 false）。',
     { type: 'info', content: '觸控裝置（手機、平板，沒有滑鼠的裝置）上 tooltip 不會出現，電腦不論視窗多窄都照常顯示。判斷條件是 (hover: none) and (pointer: coarse)，跟 mendesky-web 判斷觸控裝置的條件一樣。只靠 tooltip 傳達的資訊，在觸控裝置上要另外找地方放。例外：開了 appTooltipShowOnTap 的（停用原因），觸控裝置上點一下就出現。' },
+    '使用端要自己接 Esc 時看 isShown（唯讀，提示框現在開著、而且看得到沒有；排著要開、還沒開的不算，觸控裝置上被藏起來的也不算，這時 Esc 照常處理，2026-12-23）：例如 app-select 的選取框自己先處理 Esc，全名提示開著時第一次 Esc 只呼叫 onHide() 關提示，焦點留著、不往外傳（2026-12-22）。',
     { type: 'warn', content: 'Karma 跑在有滑鼠的桌機 Chrome，tooltip 會正常出現，量得到尺寸。量尺寸的測試要加「寬度大於 0」的檢查：量到 0 代表 tooltip 被藏起來了，「寬度 ≤ N」這類斷言會恆真。' },
   ],
 };

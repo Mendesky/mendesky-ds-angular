@@ -1,25 +1,47 @@
 <div class="panel">
   <div class="panel-scroll">
+    <!-- 選項不進 Tab 順序：焦點一直留在選取框上，用方向鍵移動（選項裡的文字層同樣不進，見下） -->
     <button
       #optionEl
       class="panel-option"
       *ngFor="let opt of options; let i = index"
       type="button"
+      tabindex="-1"
       [class.panel-option--disabled]="opt.disabled"
       [class.panel-option--active]="i === activeIndex"
       [class.panel-option--selected]="isSelected(opt)"
       [disabled]="opt.disabled"
       (mousedown)="$event.preventDefault()"
       (click)="select(opt)">
+      <!-- 字包一層，刪節號畫在這層（按鈕是 flex，字直接放在按鈕裡時只會被切斷、不畫「…」）。
+           被切掉時滑過選項整列（不只文字）、方向鍵移到顯示全名。
+           不加 tabindex：按鈕裡不能有可聚焦的元素。停用的選項收不到 mousedown，點它的字時瀏覽器往上找可聚焦的元素，
+           找到這層就把焦點放進來，提示框因為「有焦點」一直不關（2026-12-23 第二批審查 nit）。
+           給了 appTooltipIsTruncated，提示框也不會自己加 tabindex -->
+      <span
+        #labelEl
+        class="panel-option__label"
+        [appTooltip]="opt.label"
+        [appTooltipOnlyWhenTruncated]="true"
+        [appTooltipIsTruncated]="cutCheck(i)"
+        [appTooltipHoverTarget]="optionEl"
+        [appTooltipWrap]="true"
+        [appTooltipExclusive]="true">
+        @if (fitted[i]; as cut) {
+          <!-- 裁中間：看得到的裁過的字報讀軟體不念，另放一份看不見的全名給它念。
+               看不見的全名放前面：放後面時它排在字的結尾，把可捲動的寬度撐出 1px，量起來像超出（2026-12-23） -->
+          <span class="panel-sr">{{ opt.label }}</span><span aria-hidden="true">{{ cut }}</span>
+        } @else {
+          {{ opt.label }}
+        }
+      </span>
       @if (opt.status) {
-        <span class="panel-option__label">{{ opt.label }}</span>
-        <span class="panel-status" aria-hidden="true" [appTooltip]="opt.status.label">
+        <!-- 跟全名提示互斥：滑到驚嘆號時只留標記的提示，畫面上同時最多一個 -->
+        <span class="panel-status" aria-hidden="true" [appTooltip]="opt.status.label" [appTooltipExclusive]="true">
           <app-icon name="Alert-Info" size="16"></app-icon>
         </span>
         <!-- 看不見，報讀軟體接在名稱後面念 -->
         <span class="panel-sr">，{{ opt.status.label }}</span>
-      } @else {
-        {{ opt.label }}
       }
     </button>
 

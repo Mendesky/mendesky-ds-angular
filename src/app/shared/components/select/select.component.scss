@@ -63,6 +63,11 @@
   gap: 4px;
 }
 
+/* 裁中間量可用寬度時（select.component.ts 的 refitTrigger）：文字那一格暫時撐滿，量完馬上拿掉，中間不畫 */
+.select-field--measuring > .select-field__text {
+  flex-grow: 1;
+}
+
 .select-field__text {
   min-width: 0;
   overflow: hidden;

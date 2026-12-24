@@ -1,4 +1,5 @@
 @use '../../../../styles/popover-motion' as pm;
+@use '../../../../styles/touch';
 
 // 進出場：從觸發點展開、關閉縮回觸發點（styles/_popover-motion.scss）。
 // 面板外框（這個 host）由定位服務設成 position: fixed，會變成區塊，scale 才有作用
@@ -106,12 +107,22 @@
   color: var(--input\/prompt, #939393);
 }
 
-/* ── 狀態標記：文字後面接紅色驚嘆號；選項變成藍底時跟著文字變白 ── */
+/* 裁中間量可用寬度時（select-panel.component.ts 的 refit）：文字層暫時撐滿，量完馬上拿掉，中間不畫 */
+:host(.select-panel--measuring) .panel-option__label {
+  flex-grow: 1;
+}
+
+/* ── 選項的文字層：刪節號畫在這層（按鈕是 flex，字直接放在按鈕裡時只會被切斷、不畫「…」） ── */
 .panel-option__label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  // 拿不到 Tab 焦點，但程式或點擊可能讓它拿到焦點：不畫焦點框（焦點框畫在選取框上）
+  outline: none;
 }
+
+/* ── 狀態標記：文字後面接紅色驚嘆號；選項變成藍底時跟著文字變白 ── */
 
 .panel-status {
   display: inline-flex;
@@ -168,6 +179,24 @@
   .panel-option--selected:hover:not(:disabled),
   .panel-option--selected:active:not(:disabled) {
     outline-color: HighlightText;
+  }
+}
+
+// 觸控裝置：沒有滑鼠可以滑過，提示框藏起來（同一個條件，styles/_touch.scss）。
+// 選項改成換行顯示全名，不靠提示；一個選項變高，清單一次看到的選項變少（2026-12-21 使用者選定）
+@include touch.touch-only {
+  .panel-option {
+    height: auto;
+    min-height: 32px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .panel-option__label {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
   }
 }
 
