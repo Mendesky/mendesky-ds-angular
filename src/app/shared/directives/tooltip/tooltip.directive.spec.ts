@@ -990,3 +990,77 @@ describe('TooltipDirective — appTooltipIsTruncated（使用端自己判斷有�
     expect(portal()).toBeNull();
   }));
 });
+
+@Component({
+  standalone: true,
+  imports: [TooltipDirective],
+  template: `
+    <div class="row-a" #a style="padding: 20px"><span class="host" [appTooltip]="'全名'" [appTooltipHoverTarget]="useB ? b : a">名稱</span></div>
+    <div class="row-b" #b style="padding: 20px">另一列</div>
+  `,
+})
+class HoverTargetHostComponent {
+  useB = false;
+}
+
+/**
+ * appTooltipHoverTarget（2026-12-23 第二輪複審 nit 1）：滑過哪個元素算滑過。
+ * 原本只在初始化讀一次，之後換成別的元素，滑進新的元素不會顯示、滑進舊的照樣顯示
+ */
+describe('TooltipDirective — appTooltipHoverTarget', () => {
+  let fixture: ComponentFixture<HoverTargetHostComponent>;
+  const el = (sel: string) => fixture.nativeElement.querySelector(sel) as HTMLElement;
+  const shown = () => document.querySelector('app-tooltip-portal') !== null;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [HoverTargetHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(HoverTargetHostComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  it('滑進外層（不是 host 本身）就顯示，滑出外層就關', fakeAsync(() => {
+    el('.row-a').dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(shown()).withContext('滑進外層').toBeTrue();
+    el('.row-a').dispatchEvent(new Event('mouseleave'));
+    tick(300);
+    expect(shown()).withContext('滑出外層').toBeFalse();
+  }));
+
+  it('滑進 host 本身不算：只看給的外層', fakeAsync(() => {
+    el('.host').dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(shown()).toBeFalse();
+  }));
+
+  it('之後換成別的元素：滑進新的顯示，滑進舊的不顯示', fakeAsync(() => {
+    fixture.componentInstance.useB = true;
+    fixture.detectChanges();
+    el('.row-a').dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(shown()).withContext('舊的外層').toBeFalse();
+    el('.row-a').dispatchEvent(new Event('mouseleave'));
+    el('.row-b').dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(shown()).withContext('新的外層').toBeTrue();
+    el('.row-b').dispatchEvent(new Event('mouseleave'));
+    tick(300);
+    expect(shown()).withContext('滑出新的外層').toBeFalse();
+  }));
+
+  it('滑過顯示中換掉外層、滑鼠不在新的外層上：提示關掉（不然再也收不到滑出）', fakeAsync(() => {
+    el('.row-a').dispatchEvent(new Event('mouseenter'));
+    tick(300);
+    expect(shown()).toBeTrue();
+    fixture.componentInstance.useB = true;
+    fixture.detectChanges();
+    tick(300);
+    expect(shown()).toBeFalse();
+  }));
+});

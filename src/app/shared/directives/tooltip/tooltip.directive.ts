@@ -105,9 +105,14 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
 
   /**
    * 滑過哪個元素算「滑過」（opt-in）。沒給就是 host。給了之後滑進、滑出只看這個元素，提示照樣對著 host 定位、焦點照樣看 host。
-   * 給下拉用：全名提示對著文字，但滑過選項整列、選取框整格（含箭頭與留白）都算（2026-12-23 第一輪審查 D）
+   * 給下拉用：全名提示對著文字，但滑過選項整列、選取框整格（含箭頭與留白）都算（2026-12-23 第一輪審查 D）。
+   * 之後換成別的元素也跟著換；滑過顯示中換掉、滑鼠又不在新的元素上，提示關掉（2026-12-23 第二輪複審 nit 1）
    */
   @Input() appTooltipHoverTarget: HTMLElement | null = null;
+
+  /** 換掉滑過的元素：拿掉舊的滑進、滑出監聽，掛到新的上（ngOnInit 設好；zone 外執行） */
+  private _bindHover: ((target: HTMLElement) => void) | null = null;
+  private _unbindHover: (() => void) | null = null;
 
   /**
    * 提示框現在開著、而且看得到沒有（排著要開、還沒開的不算；觸控裝置上被樣式藏起來的也不算）。
@@ -159,15 +164,20 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   ngOnInit(): void {
     const host = this.el.nativeElement as HTMLElement;
     // needed：在 zone 外先問「這次有沒有事要做」，沒事就不回到 zone（不跑整頁變更偵測）
-    const listen = <E extends Event>(type: string, handler: (e: E) => void, needed: () => boolean, target: HTMLElement = host): void => {
+    // 回傳拿掉監聽的函式；元件銷毀時一律拿掉（滑過的監聽換元素時也拿掉）
+    const listen = <E extends Event>(type: string, handler: (e: E) => void, needed: () => boolean, target: HTMLElement = host): (() => void) => {
       const wrapped = (e: Event) => {
         if (!needed()) return;
         this.zone.run(() => handler(e as E));
       };
       target.addEventListener(type, wrapped);
-      this.destroyRef.onDestroy(() => target.removeEventListener(type, wrapped));
+      return () => target.removeEventListener(type, wrapped);
     };
-    const hoverTarget = this.appTooltipHoverTarget ?? host;
+    const offs: Array<() => void> = [];
+    this.destroyRef.onDestroy(() => {
+      offs.forEach((off) => off());
+      this._unbindHover?.();
+    });
     // 開著或排著要開：滑出、失焦、按鍵才有事做
     const active = () => this._portalRef !== null || this._showTimeoutId !== null;
     // 滑進、拿到焦點：有字，而且（只在截斷時顯示的）真的被截斷，才會排顯示。截斷在 zone 外量：
@@ -183,12 +193,21 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
         host.removeEventListener('focus', focusIn);
         host.removeEventListener('blur', focusOut);
       });
-      listen('mouseenter', () => this.onShow(), wouldShow, hoverTarget);
-      listen('focus', () => this.onFocus(), wouldShow);
-      listen('mouseleave', () => this._onMouseLeave(), active, hoverTarget);
-      listen('blur', () => this._onBlur(), active);
-      listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e), () => this.appTooltipShowOnTap && !!this.text);
-      listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e), () => this.appTooltipEscapeStops && this._portalRef !== null);
+      this._bindHover = (target) => {
+        this._unbindHover?.();
+        const hoverOffs = [
+          listen('mouseenter', () => this.onShow(), wouldShow, target),
+          listen('mouseleave', () => this._onMouseLeave(), active, target),
+        ];
+        this._unbindHover = () => hoverOffs.forEach((off) => off());
+      };
+      this._bindHover(this.appTooltipHoverTarget ?? host);
+      offs.push(
+        listen('focus', () => this.onFocus(), wouldShow),
+        listen('blur', () => this._onBlur(), active),
+        listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e), () => this.appTooltipShowOnTap && !!this.text),
+        listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e), () => this.appTooltipEscapeStops && this._portalRef !== null),
+      );
     });
   }
 
@@ -198,6 +217,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * 第一次給值不算（畫面剛畫出來，游標剛好在上面不跳）
    */
   ngOnChanges(changes: SimpleChanges): void {
+    const hover = changes['appTooltipHoverTarget'];
+    if (hover && !hover.firstChange && this._bindHover) {
+      const target = this.appTooltipHoverTarget ?? (this.el.nativeElement as HTMLElement);
+      this.zone.runOutsideAngular(() => this._bindHover!(target));
+      // 滑過顯示中（不是焦點讓它出現）、滑鼠又不在新的元素上：舊元素的滑出已經收不到，先關掉
+      if ((this._portalRef || this._showTimeoutId !== null) && !this._focusActive && !target.matches(':hover')) this._hide();
+    }
     if (!changes['text']) return;
     if (!this._portalRef) {
       // 排著要開時字變成空的：取消，焦點的監聽一起收

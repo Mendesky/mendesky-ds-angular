@@ -74,7 +74,7 @@ export const tooltipDirectiveDoc: ComponentApi = {
       name: 'appTooltipHoverTarget',
       type: 'HTMLElement | null',
       default: 'null',
-      desc: '滑過哪個元素算「滑過」。null 就是 host。給了之後滑進、滑出只看這個元素；提示照樣對著 host 定位，焦點照樣看 host。給提示對著一小段字、但整塊都該算滑過的使用端：例如下拉的全名提示對著文字，滑過選項整列、選取框整格（含箭頭與留白）都顯示（2026-12-23）',
+      desc: '滑過哪個元素算「滑過」。null 就是 host。給了之後滑進、滑出只看這個元素；提示照樣對著 host 定位，焦點照樣看 host。給提示對著一小段字、但整塊都該算滑過的使用端：例如下拉的全名提示對著文字，滑過選項整列、選取框整格（含箭頭與留白）都顯示（2026-12-23）。之後換成別的元素也跟著換；滑過顯示中換掉、滑鼠又不在新的元素上，提示關掉',
     },
     {
       name: 'appTooltipShowWhenTextAppears',
