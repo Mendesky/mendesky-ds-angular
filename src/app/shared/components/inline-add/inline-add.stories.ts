@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { FormsModule } from '@angular/forms';
-import { CheckChipComponent, FieldComponent, InlineAddComponent } from '../../../../index';
+import { CheckChipComponent, CheckChipGroupComponent, FieldComponent, InlineAddComponent } from '../../../../index';
 
 const meta: Meta<InlineAddComponent> = {
   title: '互動元件/Inline Add',
@@ -87,16 +87,16 @@ export const InChipGroup: Story = {
       template: `
         <div style="max-width:560px;">
           <app-field label="從哪裡得知這項活動" hint="可複選" [required]="true">
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;" role="group">
+            <app-check-chip-group>
               @for (reason of reasons; track reason) {
                 <app-check-chip [text]="reason" theme="default" size="s" [(ngModel)]="checked[reason]"></app-check-chip>
               }
               <app-inline-add ariaLabel="從哪裡得知這項活動" placeholder="輸入其他管道後按 Enter" (add)="addCustom($event)"></app-inline-add>
-            </div>
+            </app-check-chip-group>
           </app-field>
         </div>
       `,
-      moduleMetadata: { imports: [InlineAddComponent, CheckChipComponent, FieldComponent, FormsModule] },
+      moduleMetadata: { imports: [InlineAddComponent, CheckChipComponent, CheckChipGroupComponent, FieldComponent, FormsModule] },
     };
   },
 };

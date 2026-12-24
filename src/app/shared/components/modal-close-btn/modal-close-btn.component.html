@@ -2,7 +2,11 @@
   type="button"
   class="modal-close-btn"
   [disabled]="disabled"
+  [attr.aria-disabled]="busyLocked ? 'true' : null"
   [attr.aria-label]="ariaLabel"
-  (click)="closeClick.emit()">
+  (click)="onClick($event)"
+  (keydown)="onKeydown($event)"
+  (keyup)="onKeyup($event)"
+  (blur)="onBlur()">
   <app-icon name="No-X-Cancel" size="16"></app-icon>
 </button>

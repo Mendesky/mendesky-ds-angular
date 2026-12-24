@@ -118,3 +118,102 @@
     transition: none;
   }
 }
+
+// ── 膠囊（appearance="pill"，2026-12-22 DS-10）──────────────────────────────
+// 托盤沿用按鈕組 round 型：半透明白底、白框、全圓角、陰影；沒有底線。寬度跟著內容，不撐滿整列。
+// 托盤本身不留內距，8px 內距放在頁籤列裡（使用者 12-22 選修法 A）：頁籤列為了左右捲動設了 overflow-x: auto，
+// 瀏覽器會把上下也算成 auto 一起裁，滑過的陰影（往下 10px）要在頁籤列裡面有空間。最尾 2px 仍會被切，實測看不出。
+// 底座高度：頁籤 28px＋上下內距 16px＋框 2px＝46px（字級 14px 時）
+.tabs--pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 4px;
+  border: 1px solid var(--border\/white, #ffffff);
+  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 12px 20px -6px rgba(0, 0, 0, 0.25);
+
+  // 頁籤列左右捲動時會裁切內容；不給圓角的話，捲到一半的頁籤以直角被切，蓋到托盤的圓角（12-22 #116 審查）。
+  // 99px 會被限制在高度的一半，剛好等於托盤框內側的圓角
+  .tabs__list {
+    align-items: center;
+    padding: 8px;
+    border-radius: 99px;
+  }
+
+  .tabs__end {
+    padding-right: 8px;
+  }
+
+  .tabs__tab {
+    min-height: 28px;
+    padding: 2px 12px;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: 99px;
+    // 選中時字重不變，只靠底色表示選中：換字重會讓頁籤寬度跳動
+    font-weight: 500;
+    box-shadow: none;
+    transition: background-color 150ms cubic-bezier(0, 0, 0.2, 1), color 150ms cubic-bezier(0, 0, 0.2, 1),
+      border-color 150ms cubic-bezier(0, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0, 0, 0.2, 1);
+
+    // 滑過：跟按鈕組 round 型同一組值，字深一階。只靠底色的話，白底頁面上看不出來
+    &:hover:not(.tabs__tab--disabled):not(.tabs__tab--selected) {
+      color: var(--text\/secondary, #535353);
+      background: rgba(255, 255, 255, 0.3);
+      border-color: var(--border\/white, #ffffff);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+  }
+
+  // 選中：深灰底白字（使用者 12-21 選第 1 款，跟按鈕組選中的中性色同一個；白字 5.57:1）。
+  // 頁籤裡用 --text/* 的字（透明底標籤）跟著變白：LightWhite 灰字在深灰上只有 1.81:1；有底色的標籤在標籤那邊還原，不受影響。
+  // 狀態標記改白：紅色在深灰上只有 1.20:1。藍色焦點框在深灰上不到 3:1（1.81），改白框、往內 4px
+  .tabs__tab--selected {
+    --text\/body: var(--option\/text-on-fill, #ffffff);
+    --text\/title: var(--option\/text-on-fill, #ffffff);
+    --text\/body-light: var(--option\/text-on-fill, #ffffff);
+    background: var(--button\/neutral-darker-hover, #686868);
+    color: var(--option\/text-on-fill, #ffffff);
+    font-weight: 500;
+    box-shadow: none;
+
+    .tabs__status {
+      color: currentColor;
+    }
+
+    &:focus-visible {
+      outline-color: var(--border\/white, #ffffff);
+      outline-offset: -4px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+
+    // forced-color-adjust: none 會傳給裡面的小標籤，透明底標籤的字還是上面設的白色；
+    // 有些高對比主題的 Highlight 是淺色，白字看不見，所以這三個變數也改成 HighlightText（12-22 #116 審查）
+    .tabs__tab--selected {
+      --text\/body: HighlightText;
+      --text\/title: HighlightText;
+      --text\/body-light: HighlightText;
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+      border-bottom: 1px solid transparent;
+
+      &:focus-visible {
+        outline-color: HighlightText;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tabs__tab {
+      transition: none;
+    }
+  }
+}

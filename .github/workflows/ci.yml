@@ -103,3 +103,5 @@ jobs:
       - run: node scripts/check-disabled-reason.mjs storybook-static
       # 下拉長名稱：選項畫「…」、被切掉時滑過與方向鍵顯示全名、Esc 只關提示、裁中間（中文、英文、框變窄、字型晚到、框在畫面外）、觸控換行、1000 個選項：Chromium＋WebKit＋手機
       - run: node scripts/check-select-truncate.mjs storybook-static
+      # 勾選標籤群組：整組只停一次 Tab、方向鍵與 Home／End、停用的跳過、Tab 出去再回來停在原處、報讀名稱、390px 換行；Chromium＋WebKit 用真的鍵盤量
+      - run: node scripts/check-chip-group-keys.mjs storybook-static

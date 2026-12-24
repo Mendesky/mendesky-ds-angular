@@ -1,4 +1,4 @@
-<div class="tabs">
+<div class="tabs" [class.tabs--pill]="appearance === 'pill'">
   <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel">
     @for (tab of items; track tab.value; let i = $index) {
       <button
@@ -17,6 +17,11 @@
         (keydown)="onKeydown($event, i)"
       >
         <span class="tabs__label">{{ tab.label }}</span>
+        @for (tag of tab.tags ?? []; track $index) {
+          <!-- 看不見的逗號：報讀時名稱和標籤、標籤和標籤之間停頓，不連成一個詞（跟狀態標記同一個做法） -->
+          <span class="tabs__sr">，</span>
+          <app-label [text]="tag.text" [color]="tag.color" size="XXS"></app-label>
+        }
         @if (tab.status) {
           <!-- 圖示不念；文字放在下面看不見的 span，報讀軟體接在名稱後面念 -->
           <span class="tabs__status" aria-hidden="true" [appTooltip]="tab.status.label">

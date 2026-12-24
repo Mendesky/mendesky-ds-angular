@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- 跟範例網站一樣：頁首的字型樣式表擋住後面的程式，載完才開始畫（.storybook/preview-head.html） -->
+<link href="https://fonts.googleapis.com/css2?family=Fixture" rel="stylesheet">
+<script>
+  // 只有嵌進框裡、id 含 stall 的範例：多擋一份樣式表（測試讓它一直不回），模擬量高度時卡在外部請求
+  if (parent !== window && new URLSearchParams(location.search).get('id').includes('stall')) {
+    document.write('<link href="https://fonts.googleapis.com/css2?family=Stall" rel="stylesheet">');
+  }
+</script>
+</head>
+<body>
+<div id="storybook-root"></div><div id="storybook-docs"></div>
+<script>
+  // 模擬 Storybook 的渲染階段（__STORYBOOK_PREVIEW__.currentRender.phase）：範例畫進 #storybook-root 後變成 completed
+  window.__STORYBOOK_PREVIEW__ = { currentRender: { phase: 'preparing' } };
+  new MutationObserver((_, obs) => {
+    if (!document.getElementById('storybook-root').firstChild) return;
+    window.__STORYBOOK_PREVIEW__.currentRender.phase = 'completed';
+    obs.disconnect();
+  }).observe(document.getElementById('storybook-root'), { childList: true });
+</script>
+<script>
+  // 模擬 Storybook iframe 的契約：依網址的 id 畫出內容；id 含 "bad" 時丟錯
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  const mode = params.get('viewMode');
+  // 嵌進框裡（量高度）時，樣式表要是測試給的那一份（有 --fixture-font）才畫：證明量高度的分頁用的是快取，沒有自己向外要
+  const fromCache = getComputedStyle(document.documentElement).getPropertyValue('--fixture-font').trim() === '1';
+  if (parent === window || fromCache) setTimeout(() => {
+    if (id.includes('bad')) throw new Error('故意丟出的錯誤：' + id);
+    const target = document.getElementById(mode === 'docs' ? 'storybook-docs' : 'storybook-root');
+    const el = document.createElement('div');
+    el.className = 'sbdocs';
+    el.textContent = '畫出 ' + id;
+    target.appendChild(el);
+  }, 50);
+</script>
+<script>
+  // 模擬範例網站回報高度的契約（scripts/story-height.mjs）：被嵌入的單一範例，畫出內容後送出高度
+  (() => {
+    const p = new URLSearchParams(location.search);
+    if (parent === window || p.get('viewMode') !== 'story') return;
+    const send = () => parent.postMessage({ type: 'mendesky-ds:story-height', id: p.get('id'), height: document.documentElement.scrollHeight }, '*');
+    new MutationObserver(send).observe(document.body, { childList: true, subtree: true });
+  })();
+</script>
+</body></html>
