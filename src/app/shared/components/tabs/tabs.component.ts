@@ -72,9 +72,10 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   /** 按箭頭的平滑捲動還沒到的目標；連按時從這裡接著算。使用者自己捲就清掉，下次從目前位置算 */
   private pageTarget: number | null = null;
   /**
-   * 按箭頭發出、可能還在跑的平滑捲動的終點。跟 pageTarget 分開：使用者滾輪不清掉它，
-   * 因為 Chromium、WebKit 的滾輪不會中止程式發的平滑捲動，動畫照樣跑到終點。
-   * 到終點附近、捲動停下（scrollend）、或保險的計時器到了才清掉
+   * 按箭頭發出、可能還在跑的平滑捲動的終點。跟 pageTarget 分開：左右滾輪、手指不清掉它，
+   * 因為瀏覽器自己捲時不一定會中止程式發的平滑捲動，動畫可能照樣跑到終點。
+   * 上下滾輪由元件自己寫捲動位置，三種瀏覽器都會因此中止動畫，所以那條路徑會清掉。
+   * 其餘到終點附近、捲動停下（scrollend）、或保險的計時器到了才清掉
    */
   private smoothTo: number | null = null;
   private smoothTimer: ReturnType<typeof setTimeout> | undefined;
@@ -129,8 +130,9 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
       const onScrollEnd = () => this.settleSmooth();
       // 頁籤列本身拿到焦點（Firefox 會讓捲動區可以 Tab 到）時用方向鍵捲：算使用者捲的，之後大小改變不拉回選中的頁籤。
       // 只看頁籤列本身：頁籤上的方向鍵是換頁籤，換完會捲到新頁籤
+      // Tab、Shift+Tab 是移出頁籤列，不是捲動，不算
       const onListKeydown = (e: KeyboardEvent) => {
-        if (e.target === list) this.markUserScroll();
+        if (e.target === list && e.key !== 'Tab') this.markUserScroll();
       };
       const onWheel = (e: WheelEvent) => this.onWheel(e);
       // 手指、筆在頁籤列上按下（接著可能拖著捲），或滑鼠中鍵按下（自動捲動）：之後的捲動是使用者捲的
@@ -310,7 +312,7 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     if (smoothing) {
       // 平滑捲動還在跑：改成平滑捲到新的終點（終點沒變也重發一次）。瞬間捲動停不住它：
       // Chromium 的動畫在另一條執行緒，寫入後還會多跑一段；Firefox 寫同一個位置不會中止；
-      // 使用者滾輪過的話，Firefox 的動畫已經停了，重發才會真的捲到這裡。三種瀏覽器都會停在新的終點
+      // 使用者捲過的話，動畫可能已經停了，重發才會真的捲到這裡。三種瀏覽器都會停在新的終點
       this.pageTarget = to;
       this.smoothScroll(list, to);
     } else {
@@ -395,7 +397,8 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   private smoothScroll(list: HTMLElement, to: number): void {
     this.smoothTo = to;
     clearTimeout(this.smoothTimer);
-    this.smoothTimer = setTimeout(() => this.settleSmooth(), 1500);
+    // 計時器放在變更偵測外：到點時只切箭頭的 class，不必讓整個 app 跑一次變更偵測
+    this.smoothTimer = this.zone.runOutsideAngular(() => setTimeout(() => this.settleSmooth(), 1500));
     list.scrollTo({ left: to, behavior: 'smooth' });
   }
 
@@ -438,6 +441,9 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     if ((dy > 0 && list.scrollLeft >= max - 1) || (dy < 0 && list.scrollLeft <= 1)) return;
     e.preventDefault();
     this.markUserScroll();
+    // 元件自己寫捲動位置：三種瀏覽器都會因此中止按箭頭的平滑捲動，終點跟著清掉，
+    // 不然下次按箭頭算出同一個終點時，會當成「已經在往那裡捲」而不捲
+    this.endSmooth();
     list.scrollLeft += dy;
     this.updateArrows();
   }

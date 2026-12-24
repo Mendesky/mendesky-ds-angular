@@ -478,6 +478,28 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       expect(clear(tabs()[idx], 40)).withContext(`第 ${idx} 顆，scrollLeft ${list().scrollLeft}`).toBeTrue();
     });
 
+    it('T2-16e 平滑捲動中上下滾輪（元件自己寫捲動位置，動畫被中止），再按同一個箭頭：照樣捲', async () => {
+      await render({ items: many(20), value: 0 });
+      // 模擬不送捲動停下事件的瀏覽器（Safari 26.2 以前）：Chromium 的捲動停下事件會順手結束平滑捲動，看不出差別
+      const block = (e: Event) => e.stopPropagation();
+      window.addEventListener('scrollend', block, true);
+      try {
+        const start = list().scrollLeft;
+        btn(arrowR()).click();
+        await waitStart(start);
+        const go = spyOn(list(), 'scrollTo').and.callThrough();
+        wheel({ deltaY: 4 });
+        // 等一幀：同一幀裡先寫捲動位置再發平滑捲動，Chromium 會把後者丟掉（人不會在同一幀裡滾輪又按）
+        await frame();
+        btn(arrowR()).click();
+        expect(go).withContext('第二下有發出捲動').toHaveBeenCalled();
+        await new Promise(r => setTimeout(r, 900));
+        expect(list().scrollLeft).withContext('停在第二下算出的終點').toBeCloseTo((go.calls.mostRecent().args[0] as ScrollToOptions).left!, 0);
+      } finally {
+        window.removeEventListener('scrollend', block, true);
+      }
+    });
+
     it('T2-20 已經在往盡頭捲時又按同一個方向：不再發一次捲動', async () => {
       await render({ items: many(20), value: 19 });
       const go = spyOn(list(), 'scrollTo').and.callThrough();
@@ -581,6 +603,18 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       btn(arrowR()).click();
       await new Promise(r => setTimeout(r, 1700));
       expect(await revealIsInstant()).toBe('instant');
+    });
+
+    it('T2-25 平滑捲動的保險計時器不跑變更偵測', async () => {
+      await render({ items: many(20), value: 10 });
+      const l = list();
+      // 動畫一直不到、也沒有停下事件：只剩計時器會結束它
+      spyOn(l, 'scrollTo').and.callFake((() => undefined) as typeof l.scrollTo);
+      btn(arrowR()).click();
+      await frames(2);
+      const tick = spyOn(TestBed.inject(ApplicationRef), 'tick').and.callThrough();
+      await new Promise(r => setTimeout(r, 1700));
+      expect(tick).not.toHaveBeenCalled();
     });
 
     it('T2-22 捲動停下時離終點超過 3px（使用者自己捲走了）：不拉回去', async () => {
@@ -1049,6 +1083,10 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
 
     it('T4-13 頁籤列本身拿到焦點時按方向鍵（Firefox 用鍵盤捲）：算使用者捲過', async () => {
       expect(await pulledBackAfter(() => list().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowLeft' })))).toBeFalse();
+    });
+
+    it('T4-15 頁籤列本身拿到焦點時按 Tab（移出頁籤列）：不算使用者捲過', async () => {
+      expect(await pulledBackAfter(() => list().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Tab', shiftKey: true })))).toBeTrue();
     });
 
     it('T4-14 頁籤上的按鍵（換頁籤）不算使用者捲頁籤列', async () => {
