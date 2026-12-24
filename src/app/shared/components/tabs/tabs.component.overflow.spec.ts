@@ -10,7 +10,7 @@ import { TabItem, TabsAppearance, TabsComponent } from './tabs.component';
  *   連按時從上一次的目標接著算。箭頭消失時滑鼠還在上面，保留點擊範圍，點了不做事。
  * - 選中的頁籤改變、用鍵盤把焦點移到頁籤時，捲到避開兩側箭頭；離盡頭不到一個漸淡寬就捲到底，
  *   但捲到底之後那顆仍要整顆在箭頭外。頁籤比扣掉兩側漸淡還寬時，以左邊對齊。
- * - 滾輪：停在頁籤列上、上下為主的滾動改成左右捲；捲到那個方向的盡頭、左右為主、按住 Ctrl 時不攔。行、頁換算成像素。
+ * - 滾輪：停在頁籤列或箭頭上、上下為主的滾動改成左右捲；捲到那個方向的盡頭、左右為主、按住 Ctrl 時不攔。行、頁換算成像素。
  * - 大小改變（外框、頁籤、字型）時重新判斷箭頭；使用者沒自己捲過時，選中的頁籤再捲進來一次。
  * - 箭頭不在 Tab 順序（內層按鈕 tabindex -1），箭頭 aria-hidden。
  * 全部量真的 DOM。
@@ -375,21 +375,46 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       expect(cut.getBoundingClientRect().left - list().getBoundingClientRect().left).withContext('被切的那顆停在左箭頭旁').toBeCloseTo(40, 0);
     });
 
-    it('T2-16 按箭頭的平滑捲動還在跑時，頁面換掉選中的頁籤、新的那顆當下在箭頭外：動畫停下，那顆留在箭頭外', async () => {
-      // 新選中的在中間、當下整顆露出：捲進畫面算出來不用移動。沒中止動畫的話，動畫跑完會把它帶到左箭頭底下
+    /** 按右箭頭前，算出平滑捲動的終點：被切的那顆左邊對齊左箭頭（同 T2-1） */
+    const rightTarget = () => {
+      const b = list().getBoundingClientRect();
+      const cut = tabs().find(x => x.getBoundingClientRect().right > b.right - 40 + 0.5)!;
+      return Math.floor(cut.getBoundingClientRect().left - b.left + list().scrollLeft - 40);
+    };
+    /** 平滑捲動中，挑一顆「當下整顆在箭頭外、動畫停下時會在左箭頭底下」的頁籤（離左箭頭最近的那顆） */
+    const nearLeftArrow = (end: number, skip: number) => {
+      const b = list().getBoundingClientRect();
+      return tabs().findIndex((x, i) => {
+        const x0 = x.getBoundingClientRect().left - b.left + list().scrollLeft;
+        return i !== skip && clear(x, 40) && x0 < end + 40 - 0.5;
+      });
+    };
+    const waitStart = async (start: number) => {
+      for (let i = 0; i < 30 && list().scrollLeft === start; i++) await frame();
+      expect(list().scrollLeft).withContext('前提：平滑捲動開始了').toBeGreaterThan(start);
+    };
+
+    it('T2-16 按箭頭的平滑捲動還在跑時，頁面換掉選中的頁籤、新的那顆當下在箭頭外、到終點會跑進左箭頭：捲到它剛好在左箭頭外，不停在半路', async () => {
       await render({ items: many(20), value: 10 });
+      const end = rightTarget();
       btn(arrowR()).click();
       const start = list().scrollLeft;
+      const b = list().getBoundingClientRect();
       for (let i = 0; i < 30 && list().scrollLeft === start; i++) await frame();
       expect(list().scrollLeft).withContext('前提：平滑捲動開始了').toBeGreaterThan(start);
       // 當下整顆在箭頭外、而且不是原本選中的頁籤裡，挑最右邊那顆：動畫往右捲，它離左箭頭最遠
       const idx = tabs().map((x, i) => (clear(x, 40) && i !== 10 ? i : -1)).filter(i => i >= 0).pop()!;
       expect(idx).withContext('前提：有一顆整顆在箭頭外').toBeDefined();
       const t = tabs()[idx];
+      const x0 = t.getBoundingClientRect().left - b.left + list().scrollLeft;
+      expect(x0 - end).withContext('前提：到動畫終點時它在左箭頭裡').toBeLessThan(40);
       host.value = idx;
       fixture.detectChanges();
       await new Promise(r => setTimeout(r, 700));
+      await settle();
       expect(clear(t, 40)).withContext(`scrollLeft ${list().scrollLeft}`).toBeTrue();
+      // 用動畫的終點判斷：捲到它左緣剛好在左側漸淡外。用當下位置判斷的話，會停在半路
+      expect(t.getBoundingClientRect().left - b.left).withContext(`scrollLeft ${list().scrollLeft}`).toBeLessThanOrEqual(41);
     });
 
     it('T2-16b 按箭頭的平滑捲動還在跑時，鍵盤移到一顆當下在箭頭外的頁籤：那顆留在箭頭外', async () => {
@@ -402,6 +427,167 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       t.focus();
       await new Promise(r => setTimeout(r, 700));
       expect(clear(t, 40)).withContext(`scrollLeft ${list().scrollLeft}`).toBeTrue();
+    });
+
+    it('T2-16c 平滑捲動還在跑時，頁面選中一顆「當下露出、動畫終點會在左箭頭底下」的頁籤：改成平滑捲到它在箭頭外的位置，停下時在箭頭外', async () => {
+      // 瞬間捲到同一個位置停不住動畫：Chromium 會再多跑一段，Firefox 根本不中止（三種瀏覽器實測見 PR 說明）。
+      // 這顆被帶到左箭頭底下的程度看時機，所以除了停下的結果，也驗最後發出的捲動指令：要是平滑捲動，終點上這顆在箭頭外
+      await render({ items: many(20), value: 10 });
+      const end = rightTarget();
+      const start = list().scrollLeft;
+      btn(arrowR()).click();
+      await waitStart(start);
+      const idx = nearLeftArrow(end, 10);
+      expect(idx).withContext('前提：有一顆當下露出、終點會在左箭頭底下').toBeGreaterThanOrEqual(0);
+      const b = list().getBoundingClientRect();
+      const x0 = tabs()[idx].getBoundingClientRect().left - b.left + list().scrollLeft;
+      const go = spyOn(list(), 'scrollTo').and.callThrough();
+      host.value = idx;
+      fixture.detectChanges();
+      const last = go.calls.mostRecent()?.args[0] as ScrollToOptions | undefined;
+      expect(last?.behavior).withContext('改成平滑捲動（瞬間捲動停不住動畫）').toBe('smooth');
+      expect(x0).withContext(`新終點 ${last?.left} 上這顆在左箭頭外`).toBeGreaterThanOrEqual((last?.left ?? Infinity) + 40 - 0.5);
+      await new Promise(r => setTimeout(r, 900));
+      await settle();
+      expect(clear(tabs()[idx], 40)).withContext(`第 ${idx} 顆，scrollLeft ${list().scrollLeft}，原終點 ${end}`).toBeTrue();
+    });
+
+    it('T2-16d 平滑捲動中使用者滾輪（清掉連按的目標，但 Chromium、WebKit 的動畫照跑）之後才選中：一樣停下時在箭頭外', async () => {
+      await render({ items: many(20), value: 10 });
+      const end = rightTarget();
+      const start = list().scrollLeft;
+      btn(arrowR()).click();
+      await waitStart(start);
+      // 左右為主的滾輪：元件不攔，只記成使用者捲過（測試送的事件瀏覽器不會真的捲）
+      wheel({ deltaX: 5, deltaY: 0 });
+      const idx = nearLeftArrow(end, 10);
+      expect(idx).withContext('前提：有一顆當下露出、終點會在左箭頭底下').toBeGreaterThanOrEqual(0);
+      host.value = idx;
+      fixture.detectChanges();
+      await new Promise(r => setTimeout(r, 900));
+      await settle();
+      expect(clear(tabs()[idx], 40)).withContext(`第 ${idx} 顆，scrollLeft ${list().scrollLeft}`).toBeTrue();
+    });
+
+    it('T2-20 已經在往盡頭捲時又按同一個方向：不再發一次捲動', async () => {
+      await render({ items: many(20), value: 19 });
+      const go = spyOn(list(), 'scrollTo').and.callThrough();
+      const toZero = () => go.calls.allArgs().filter(a => (a[0] as ScrollToOptions).left === 0).length;
+      // 連按左箭頭，直到發出「捲到 0」那一次
+      for (let i = 0; i < 20 && toZero() === 0 && on(arrowL()); i++) {
+        btn(arrowL()).click();
+        await new Promise(r => setTimeout(r, 40));
+      }
+      expect(toZero()).withContext('前提：發出了捲到 0').toBe(1);
+      expect(on(arrowL())).withContext('前提：動畫還沒到 0，左箭頭還亮著').toBeTrue();
+      const n = go.calls.count();
+      btn(arrowL()).click();
+      btn(arrowL()).click();
+      expect(go.calls.count()).toBe(n);
+    });
+
+    it('T2-14c 寬頁籤在倒數第二顆、從它中間按右箭頭（退路超過盡頭）：之後按左箭頭的結果，跟從盡頭直接按一樣', async () => {
+      reducedMotion();
+      await render({ width: 300, items: many(10), value: 0, end: false });
+      tabs()[8].style.width = '520px';
+      await frames(2);
+      const b = list().getBoundingClientRect();
+      const x0 = tabs()[8].getBoundingClientRect().left - b.left + list().scrollLeft;
+      const x1 = x0 + 520;
+      const w = list().clientWidth;
+      // 起點：寬頁籤仍是被切的那顆的最右邊位置（右緣還在右側漸淡外）
+      list().scrollLeft = Math.floor(x1 - w + 40 - 1);
+      await frames(2);
+      const x9 = tabs()[9].getBoundingClientRect().left - b.left + list().scrollLeft;
+      expect(list().scrollLeft + w * 0.8).withContext('前提：退路會超過盡頭').toBeGreaterThan(max());
+      expect(list().scrollLeft + w * 0.8 + 40).withContext('前提：沒夾住的話，下一次按左會從最後一顆之後算').toBeGreaterThan(x9);
+      btn(arrowR()).click();
+      await frames(2);
+      expect(list().scrollLeft).withContext('前提：捲到盡頭').toBeCloseTo(max(), 0);
+      btn(arrowL()).click();
+      await frames(2);
+      const afterPress = list().scrollLeft;
+      // 對照：清掉連按的目標（使用者捲過），從盡頭直接按左箭頭
+      wheel({ deltaX: 1, deltaY: 0 });
+      list().scrollLeft = max();
+      await frames(2);
+      btn(arrowL()).click();
+      await frames(2);
+      expect(afterPress).toBe(list().scrollLeft);
+    });
+
+    it('T2-21 平滑捲動停在離終點 1～3px（WebKit 實測會停在 2）：捲動停下時補到終點，箭頭跟著消失', async () => {
+      await render({ items: many(20), value: 19 });
+      const l = list();
+      const real = l.scrollTo.bind(l);
+      // 模擬瀏覽器：平滑捲動停在終點前 2px
+      spyOn(l, 'scrollTo').and.callFake(((o: ScrollToOptions) => {
+        if (o.behavior === 'smooth') real({ left: (o.left ?? 0) + 2, behavior: 'instant' as ScrollBehavior });
+        else real(o);
+      }) as typeof l.scrollTo);
+      for (let i = 0; i < 12 && l.scrollLeft > 3; i++) { btn(arrowL()).click(); await frames(2); l.dispatchEvent(new Event('scrollend')); await frames(1); }
+      l.dispatchEvent(new Event('scrollend'));
+      await frames(2);
+      expect(l.scrollLeft).withContext('補到終點 0').toBe(0);
+      expect(on(arrowL())).toBeFalse();
+    });
+
+    /** 平滑捲動狀態結束後，鍵盤移到一顆要捲的頁籤：應該是瞬間捲動 */
+    const revealIsInstant = async () => {
+      const t = tabs()[0];
+      const go = list().scrollTo as jasmine.Spy;
+      go.calls.reset();
+      // 當成鍵盤聚焦（測試裡的 focus() 不一定算 focus-visible）；不讓瀏覽器自己先把它捲進來
+      const matches = Element.prototype.matches;
+      spyOn(Element.prototype, 'matches').and.callFake(function (this: Element, sel: string) {
+        return sel === ':focus-visible' ? true : matches.call(this, sel);
+      });
+      expect(clear(t, 40)).withContext('前提：第一顆在箭頭外之外，要捲').toBeFalse();
+      t.focus({ preventScroll: true });
+      const last = go.calls.mostRecent()?.args[0] as ScrollToOptions | undefined;
+      return last?.behavior;
+    };
+
+    it('T2-23 平滑捲動到了終點（瀏覽器沒送停下事件）：之後捲進畫面是瞬間捲動，不當成還在平滑捲動', async () => {
+      await render({ items: many(20), value: 10 });
+      const l = list();
+      const real = l.scrollTo.bind(l);
+      spyOn(l, 'scrollTo').and.callFake(((o: ScrollToOptions) => real({ left: o.left, behavior: 'instant' as ScrollBehavior })) as typeof l.scrollTo);
+      // 模擬不送捲動停下事件的瀏覽器：在捕獲階段擋掉，元件收不到
+      const block = (e: Event) => e.stopPropagation();
+      window.addEventListener('scrollend', block, true);
+      try {
+        btn(arrowR()).click();
+        await frames(2);
+        expect(await revealIsInstant()).toBe('instant');
+      } finally {
+        window.removeEventListener('scrollend', block, true);
+      }
+    });
+
+    it('T2-24 平滑捲動一直沒到、也沒有停下事件：1.5 秒後不再當成還在平滑捲動', async () => {
+      await render({ items: many(20), value: 10 });
+      const l = list();
+      spyOn(l, 'scrollTo').and.callFake((() => undefined) as typeof l.scrollTo);
+      btn(arrowR()).click();
+      await new Promise(r => setTimeout(r, 1700));
+      expect(await revealIsInstant()).toBe('instant');
+    });
+
+    it('T2-22 捲動停下時離終點超過 3px（使用者自己捲走了）：不拉回去', async () => {
+      await render({ items: many(20), value: 19 });
+      const l = list();
+      const real = l.scrollTo.bind(l);
+      spyOn(l, 'scrollTo').and.callFake(((o: ScrollToOptions) => {
+        if (o.behavior === 'smooth') real({ left: (o.left ?? 0) + 30, behavior: 'instant' as ScrollBehavior });
+        else real(o);
+      }) as typeof l.scrollTo);
+      btn(arrowL()).click();
+      // 寫入後馬上記位置：瀏覽器自己的捲動停下事件幾幀內就會來
+      const pos = l.scrollLeft;
+      l.dispatchEvent(new Event('scrollend'));
+      await frames(2);
+      expect(l.scrollLeft).toBe(pos);
     });
 
     it('T2-17 手指連點箭頭（觸控螢幕筆電）：箭頭在兩下之間消失時保留點擊範圍，下一下不會點到頁籤；過一會才移除', async () => {
@@ -418,6 +604,29 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       expect(document.elementFromPoint(r.left + 12, r.top + 12)?.closest('.tabs__arrow')).toBe(a);
       await new Promise(r2 => setTimeout(r2, 800));
       expect(a.classList.contains('is-ghost')).withContext('過一會才移除').toBeFalse();
+    });
+
+    it('T2-17b 手指點箭頭後，平滑捲動跑得比 700ms 久：捲完箭頭消失時仍保留點擊範圍，停下 700ms 後才移除', async () => {
+      await render({ value: 0 });
+      const a = arrowR();
+      const l = list();
+      // 平滑捲動一直不動（模擬頁籤列很寬、動畫很長）
+      spyOn(l, 'scrollTo').and.callFake((() => undefined) as typeof l.scrollTo);
+      a.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+      btn(a).click();
+      a.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+      await new Promise(r => setTimeout(r, 900));
+      // 動畫這時才到盡頭、停下
+      l.scrollLeft = max();
+      l.dispatchEvent(new Event('scroll'));
+      l.dispatchEvent(new Event('scrollend'));
+      await frames(2);
+      expect(on(a)).toBeFalse();
+      expect(a.classList.contains('is-ghost')).withContext('動畫還在跑時不當成手指離開').toBeTrue();
+      await new Promise(r => setTimeout(r, 400));
+      expect(a.classList.contains('is-ghost')).withContext('停下 400ms：還在').toBeTrue();
+      await new Promise(r => setTimeout(r, 500));
+      expect(a.classList.contains('is-ghost')).withContext('停下 900ms：移除').toBeFalse();
     });
 
     it('T2-18 滑鼠點的頁籤（不是鍵盤聚焦）不在按下時捲：頁籤不會從游標底下移走', async () => {
@@ -633,6 +842,17 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       expect(list().scrollLeft).toBe(100);
     });
 
+    it('T3-10 沒有捲動量的滾輪事件（觸控板手勢開始、結束時會送）：不算使用者捲過，之後頁籤變寬仍捲回選中的', async () => {
+      await render({ value: 4 });
+      wheel({ deltaX: 0, deltaY: 0 });
+      list().scrollLeft = 0;
+      await frames(2);
+      host.fontSize += 2;
+      fixture.detectChanges();
+      await frames(4);
+      expect(clear(selected(), 40)).withContext(`scrollLeft ${list().scrollLeft}`).toBeTrue();
+    });
+
     it('T3-9 擋不掉的滾輪事件（同一個手勢前面沒攔）：不自己捲，免得頁面和頁籤列一起捲', async () => {
       await render({ value: 0 });
       const ev = new WheelEvent('wheel', { bubbles: true, cancelable: false, deltaY: 100 });
@@ -725,6 +945,24 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       expect(rules.some(r => /\.tabs(?![-_])/.test(r.selectorText))).withContext('底線外觀').toBeTrue();
       expect(rules.some(r => r.selectorText.includes('.tabs--pill'))).withContext('膠囊外觀').toBeTrue();
     });
+
+    it('觸控裝置的規則排在一般規則後面（同樣的選擇器，後面的才蓋得過去）', async () => {
+      await render({ value: 4 });
+      const touch = touchRules().find(r => r.selectorText.includes('.tabs__arrow') && r.style.display === 'none')!;
+      const sheet = touch.parentRule!.parentStyleSheet!;
+      const all = Array.from(sheet.cssRules);
+      const at = all.indexOf(touch.parentRule!);
+      const plain = (test: (r: CSSStyleRule) => boolean) => all.findIndex(r => r instanceof CSSStyleRule && test(r));
+      const arrowBase = plain(r => /\.tabs__arrow(?![-_\w])/.test(r.selectorText) && !!r.style.display);
+      const pillFade = plain(r => r.selectorText.includes('.tabs--pill') && !!r.style.getPropertyValue('--_fade'));
+      const ulFade = plain(r => /\.tabs(?![-_\w])/.test(r.selectorText) && !!r.style.getPropertyValue('--_fade'));
+      expect(arrowBase).withContext('前提：找得到箭頭的一般規則').toBeGreaterThanOrEqual(0);
+      expect(pillFade).withContext('前提：找得到膠囊的漸淡寬').toBeGreaterThanOrEqual(0);
+      expect(ulFade).withContext('前提：找得到底線的漸淡寬').toBeGreaterThanOrEqual(0);
+      expect(at).toBeGreaterThan(arrowBase);
+      expect(at).toBeGreaterThan(pillFade);
+      expect(at).toBeGreaterThan(ulFade);
+    });
   });
 
   describe('大小改變', () => {
@@ -774,6 +1012,38 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       fixture.detectChanges();
       await frames(4);
       expect(list().scrollLeft).toBe(pos);
+    });
+
+    /** 使用者做了某個輸入、再把位置捲走之後頁籤變寬：回傳選中的頁籤有沒有被捲回來 */
+    const pulledBackAfter = async (input: () => void) => {
+      await render({ value: 4 });
+      input();
+      list().scrollLeft = 0;
+      await frames(2);
+      host.fontSize += 2;
+      fixture.detectChanges();
+      await frames(4);
+      return list().scrollLeft !== 0;
+    };
+
+    it('T4-10 筆在頁籤列上按下（接著拖著捲）：算使用者捲過，之後頁籤變寬不拉回', async () => {
+      expect(await pulledBackAfter(() => list().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'pen' })))).toBeFalse();
+    });
+
+    it('T4-11 滑鼠中鍵按下（自動捲動）：算使用者捲過', async () => {
+      expect(await pulledBackAfter(() => list().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 1 })))).toBeFalse();
+    });
+
+    it('T4-12 滑鼠左鍵按下（點頁籤）：不算使用者捲過，之後頁籤變寬照樣捲回選中的', async () => {
+      expect(await pulledBackAfter(() => list().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0 })))).toBeTrue();
+    });
+
+    it('T4-13 頁籤列本身拿到焦點時按方向鍵（Firefox 用鍵盤捲）：算使用者捲過', async () => {
+      expect(await pulledBackAfter(() => list().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowLeft' })))).toBeFalse();
+    });
+
+    it('T4-14 頁籤上的按鍵（換頁籤）不算使用者捲頁籤列', async () => {
+      expect(await pulledBackAfter(() => tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a' })))).toBeTrue();
     });
 
     it('T4-7 內容變短、瀏覽器把捲動位置往回收，不算使用者捲過：之後頁籤變寬，選中的仍再捲進來', async () => {

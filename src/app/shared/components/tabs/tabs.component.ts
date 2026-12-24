@@ -45,7 +45,7 @@ let nextId = 0;
  * 選中的頁籤改變時（含使用端改 value），頁籤列自動捲到看得見它；選中的沒變就不捲。
  *
  * 放不下時（2026-12-23 DS-10 後續）：還有內容的那一側漸淡，浮出一顆箭頭，按一下捲到被切的頁籤整顆露出；
- * 滑鼠停在頁籤列上、上下滾輪也會左右捲（桌機滑鼠多半只有上下滾輪）。觸控裝置不出箭頭，只留漸淡。
+ * 滑鼠停在頁籤列或箭頭上、上下滾輪也會左右捲（桌機滑鼠多半只有上下滾輪）。觸控裝置不出箭頭，只留漸淡。
  * 捲動、滾輪、大小變化的監聽都在 Angular 的變更偵測外面跑，箭頭與漸淡直接切 class，不經過範本。
  */
 @Component({
@@ -69,8 +69,17 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
    * 字型載入、內容變短時瀏覽器自己改捲動位置，用位置差推論會誤判成使用者捲過，之後就不再捲回選中的頁籤
    */
   private userScrolled = false;
-  /** 按箭頭的平滑捲動還沒到的目標；連按時從這裡接著算 */
+  /** 按箭頭的平滑捲動還沒到的目標；連按時從這裡接著算。使用者自己捲就清掉，下次從目前位置算 */
   private pageTarget: number | null = null;
+  /**
+   * 按箭頭發出、可能還在跑的平滑捲動的終點。跟 pageTarget 分開：使用者滾輪不清掉它，
+   * 因為 Chromium、WebKit 的滾輪不會中止程式發的平滑捲動，動畫照樣跑到終點。
+   * 到終點附近、捲動停下（scrollend）、或保險的計時器到了才清掉
+   */
+  private smoothTo: number | null = null;
+  private smoothTimer: ReturnType<typeof setTimeout> | undefined;
+  /** 上一段按箭頭的平滑捲動結束的時間（手指離開箭頭後，從這時再等 700ms 才當成離開） */
+  private smoothEndedAt = 0;
   /** 滑鼠在哪一顆箭頭上（箭頭消失時用來保留點擊範圍） */
   private readonly hovered = new Set<HTMLElement>();
   /** 手指、筆離開箭頭後，等一下才當成離開（見 ngAfterViewInit） */
@@ -117,18 +126,33 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     for (const a of arrows) a?.querySelectorAll<HTMLElement>('button').forEach(b => (b.tabIndex = -1));
     this.zone.runOutsideAngular(() => {
       const onScroll = () => this.onScroll();
+      const onScrollEnd = () => this.settleSmooth();
+      // 頁籤列本身拿到焦點（Firefox 會讓捲動區可以 Tab 到）時用方向鍵捲：算使用者捲的，之後大小改變不拉回選中的頁籤。
+      // 只看頁籤列本身：頁籤上的方向鍵是換頁籤，換完會捲到新頁籤
+      const onListKeydown = (e: KeyboardEvent) => {
+        if (e.target === list) this.markUserScroll();
+      };
       const onWheel = (e: WheelEvent) => this.onWheel(e);
       // 手指、筆在頁籤列上按下（接著可能拖著捲），或滑鼠中鍵按下（自動捲動）：之後的捲動是使用者捲的
       const onPointerDown = (e: PointerEvent) => {
         if (e.pointerType !== 'mouse' || e.button === 1) this.markUserScroll();
       };
       list.addEventListener('scroll', onScroll, { passive: true });
+      list.addEventListener('scrollend', onScrollEnd, { passive: true });
+      list.addEventListener('keydown', onListKeydown);
       list.addEventListener('pointerdown', onPointerDown, { passive: true });
       // 掛在可視區而不是頁籤列：游標停在箭頭上（剛按完箭頭時最常停在那裡）滾輪也要左右捲；箭頭不在頁籤列裡面。
       // 要能擋掉頁面捲動，不能是被動監聽
       viewport.addEventListener('wheel', onWheel, { passive: false });
       const hover = arrows.filter((a): a is HTMLElement => !!a).map(a => {
         const drop = () => { this.leaveTimers.delete(a); this.hovered.delete(a); a.classList.remove('is-ghost'); };
+        // 手指放開後要等的那一下：按箭頭的平滑捲動還在跑（頁籤列很寬時可能超過 700ms）時箭頭還沒消失，
+        // 等它停下、箭頭消失之後，再等 700ms 才當成離開
+        const dropLater = () => {
+          const wait = this.smoothTo !== null ? 100 : 700 - (performance.now() - this.smoothEndedAt);
+          if (wait > 0) this.leaveTimers.set(a, setTimeout(dropLater, wait));
+          else drop();
+        };
         const enter = () => {
           clearTimeout(this.leaveTimers.get(a));
           this.leaveTimers.delete(a);
@@ -138,7 +162,7 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
         // 所以等 700ms（比連點的間隔長）才當成離開；滑鼠照實際離開
         const leave = (e: PointerEvent) => {
           clearTimeout(this.leaveTimers.get(a));
-          if (e.pointerType === 'touch' || e.pointerType === 'pen') this.leaveTimers.set(a, setTimeout(drop, 700));
+          if (e.pointerType === 'touch' || e.pointerType === 'pen') this.leaveTimers.set(a, setTimeout(dropLater, 700));
           else drop();
         };
         a.addEventListener('pointerenter', enter);
@@ -156,6 +180,9 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
       const sub = this.tabBtns.changes.subscribe(() => observe());
       this.destroyRef.onDestroy(() => {
         list.removeEventListener('scroll', onScroll);
+        list.removeEventListener('scrollend', onScrollEnd);
+        list.removeEventListener('keydown', onListKeydown);
+        clearTimeout(this.smoothTimer);
         list.removeEventListener('pointerdown', onPointerDown);
         viewport.removeEventListener('wheel', onWheel);
         hover.forEach(off => off());
@@ -208,7 +235,10 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     else if (cut) to = this.snapEnds(to, cut, z);
     this.pageTarget = to;
     this.userScrolled = true;
-    list.scrollTo({ left: to, behavior: this.reducedMotion() ? 'auto' : 'smooth' });
+    // 已經在往同一個終點捲（例如捲到盡頭後又按）：不再發一次。WebKit 對同一個終點重發平滑捲動，偶爾會停在離終點 2px
+    if (this.smoothTo !== null && Math.abs(to - this.smoothTo) < 0.5) return;
+    if (this.reducedMotion()) list.scrollTo({ left: to, behavior: 'auto' });
+    else this.smoothScroll(list, to);
   }
 
   /** 第 i 個頁籤的 id */
@@ -265,7 +295,9 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     if (!list) return;
     const z = this.fadeWidth();
     const w = list.clientWidth;
-    const p = list.scrollLeft;
+    // 按箭頭的平滑捲動還在跑時，用它的終點判斷：動畫停下來的地方才是頁籤最後的位置
+    const smoothing = this.smoothTo !== null;
+    const p = smoothing ? this.smoothTo! : list.scrollLeft;
     const t = this.span(tab);
     // 瀏覽器只存整數的捲動位置（WebKit 捨去小數、Chromium 與 Firefox 四捨五入），
     // 所以往「讓頁籤更露出」的方向取整數：左邊對齊捨去、右邊對齊進位，不然邊緣會停進漸淡裡不到 1px
@@ -274,12 +306,17 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     else if (t.x1 > p + w - z) to = Math.ceil(t.x1 - (w - z));
     else if (t.x0 < p + z) to = Math.floor(t.x0 - z);
     to = this.snapEnds(to, t, z);
-    const smoothing = this.pageTarget !== null;
-    this.pageTarget = null;
     this.userScrolled = false;
-    // 按箭頭的平滑捲動還在跑時，位置不用變也要寫一次：瞬間捲動會中止進行中的平滑捲動，
-    // 不中止的話動畫跑完會把這顆帶到箭頭底下
-    if (smoothing || Math.abs(to - p) >= 0.5) list.scrollTo({ left: to, behavior: 'instant' as ScrollBehavior });
+    if (smoothing) {
+      // 平滑捲動還在跑：改成平滑捲到新的終點（終點沒變也重發一次）。瞬間捲動停不住它：
+      // Chromium 的動畫在另一條執行緒，寫入後還會多跑一段；Firefox 寫同一個位置不會中止；
+      // 使用者滾輪過的話，Firefox 的動畫已經停了，重發才會真的捲到這裡。三種瀏覽器都會停在新的終點
+      this.pageTarget = to;
+      this.smoothScroll(list, to);
+    } else {
+      this.pageTarget = null;
+      if (Math.abs(to - p) >= 0.5) list.scrollTo({ left: to, behavior: 'instant' as ScrollBehavior });
+    }
     this.updateArrows();
   }
 
@@ -350,7 +387,36 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   private onScroll(): void {
     const list = this.listRef!.nativeElement;
     if (this.pageTarget !== null && Math.abs(list.scrollLeft - this.pageTarget) <= 1) this.pageTarget = null;
+    if (this.smoothTo !== null && Math.abs(list.scrollLeft - this.smoothTo) <= 1) this.endSmooth();
     this.updateArrows();
+  }
+
+  /** 平滑捲到 to，記下終點；捲動停下的事件不來時（例如瀏覽器不支援），1.5 秒後保險地結束 */
+  private smoothScroll(list: HTMLElement, to: number): void {
+    this.smoothTo = to;
+    clearTimeout(this.smoothTimer);
+    this.smoothTimer = setTimeout(() => this.settleSmooth(), 1500);
+    list.scrollTo({ left: to, behavior: 'smooth' });
+  }
+
+  /**
+   * 捲動停下：停在離終點 1～3px 時補一次瞬間捲動（WebKit 實測連按左箭頭到頭會停在 2，左箭頭一直亮、再按不動）。
+   * 差更多是使用者自己捲走了，不拉回去
+   */
+  private settleSmooth(): void {
+    const list = this.listRef?.nativeElement;
+    const to = this.smoothTo;
+    this.endSmooth();
+    if (!list || to === null) return;
+    const off = Math.abs(list.scrollLeft - to);
+    if (off >= 1 && off <= 3) list.scrollTo({ left: to, behavior: 'instant' as ScrollBehavior });
+    this.updateArrows();
+  }
+
+  private endSmooth(): void {
+    if (this.smoothTo !== null) this.smoothEndedAt = performance.now();
+    this.smoothTo = null;
+    clearTimeout(this.smoothTimer);
   }
 
   /**
@@ -358,7 +424,8 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
    * 捲到那個方向的盡頭就不攔，交還給頁面；左右為主（觸控板左右滑、Shift＋滾輪）、按住 Ctrl（縮放）不攔
    */
   private onWheel(e: WheelEvent): void {
-    if (e.ctrlKey) return;
+    // 沒有捲動量（有些觸控板手勢開始、結束時會送）：不算使用者捲過
+    if (e.ctrlKey || (e.deltaX === 0 && e.deltaY === 0)) return;
     // 左右為主：瀏覽器自己捲頁籤列，算使用者捲的（也會中止按箭頭的平滑捲動）
     if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) { this.markUserScroll(); return; }
     // 同一個手勢裡前面的事件沒攔，後面的就擋不掉頁面捲動：這時不自己捲，免得頁面和頁籤列一起捲
