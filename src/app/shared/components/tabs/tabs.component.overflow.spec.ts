@@ -41,6 +41,15 @@ function many(n: number, label = (i: number) => `第 ${i + 1} 組`): TabItem[] {
   return Array.from({ length: n }, (_, i) => ({ value: i, label: label(i) }));
 }
 
+/**
+ * 頁籤邊緣停在箭頭區旁：捲動位置只存整數，元件往「離箭頭更遠」取整，
+ * 頁籤位置有小數時（例如 CI 的 Linux 字型）邊緣會多出不到 1px
+ */
+const expectAtEdge = (v: number, z: number, ctx = '') => {
+  expect(v).withContext(`${ctx} 不進箭頭區`).toBeGreaterThanOrEqual(z - 0.01);
+  expect(v).withContext(`${ctx} 多出不到 1px`).toBeLessThan(z + 1);
+};
+
 const frame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
 const frames = async (n = 3) => { for (let i = 0; i < n; i++) await frame(); };
 
@@ -216,7 +225,7 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       btn(arrowR()).click();
       await frames(2);
       const r = cut.getBoundingClientRect();
-      expect(r.left - b.left).withContext('被切的那顆左緣＝左側箭頭區寬').toBeCloseTo(40, 0);
+      expectAtEdge(r.left - b.left, 40, '被切的那顆左緣＝左側箭頭區寬');
       expect(clear(cut, 40)).toBeTrue();
       expect(host.value).toBe(0);
       expect(host.changes).toEqual([]);
@@ -230,7 +239,7 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       btn(arrowL()).click();
       await frames(2);
       const r = cut.getBoundingClientRect();
-      expect(b.right - r.right).toBeCloseTo(40, 0);
+      expectAtEdge(b.right - r.right, 40, '被切的那顆右緣＝右側箭頭區寬');
       expect(clear(cut, 40)).toBeTrue();
     });
 
@@ -372,7 +381,7 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       reducedMotion();
       btn(arrowR()).click();
       await frames(2);
-      expect(cut.getBoundingClientRect().left - list().getBoundingClientRect().left).withContext('被切的那顆停在左箭頭旁').toBeCloseTo(40, 0);
+      expectAtEdge(cut.getBoundingClientRect().left - list().getBoundingClientRect().left, 40, '被切的那顆停在左箭頭旁');
     });
 
     /** 按右箭頭前，算出平滑捲動的終點：被切的那顆左邊對齊左箭頭（同 T2-1） */
@@ -830,7 +839,7 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
       expect(r.width).withContext('前提：比扣掉兩側漸淡還寬').toBeGreaterThan(b.width - 80);
       expect(on(arrowL())).toBeTrue();
       expect(on(arrowR())).withContext('前提：不在盡頭').toBeTrue();
-      expect(r.left - b.left).toBeCloseTo(40, 0);
+      expectAtEdge(r.left - b.left, 40, '寬頁籤左緣＝左側箭頭區寬');
     });
   });
 
