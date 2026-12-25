@@ -529,13 +529,14 @@ describe('TabsComponent', () => {
       expect(tray().getBoundingClientRect().height).withContext('底座高度').toBeCloseTo(46, 0);
     });
 
-    it('托盤寬度跟著內容，不撐滿外層；頁籤列有圓角，捲到一半的頁籤不會以直角蓋到托盤圓角', () => {
+    // 2026-12-23：捲到一半的頁籤改成在漸淡裡淡成透明（tabs.component.overflow.spec.ts 驗漸淡），頁籤列不再設圓角
+    it('托盤寬度跟著內容，不撐滿外層；頁籤列沒有圓角', () => {
       el.style.width = '800px';
       fixture.detectChanges();
       expect(css(tray()).display).toBe('inline-flex');
       expect(tray().getBoundingClientRect().width).withContext('四個頁籤加尾端按鈕，不到 800px').toBeLessThan(600);
-      expect(css(list()).borderTopLeftRadius).toBe('99px');
-      expect(css(list()).borderBottomRightRadius).toBe('99px');
+      expect(css(list()).borderTopLeftRadius).toBe('0px');
+      expect(css(list()).borderBottomRightRadius).toBe('0px');
     });
 
     it('尾端放置區：在托盤裡、頁籤列右邊，右側留 8px；放的按鈕不超出托盤、垂直置中', () => {

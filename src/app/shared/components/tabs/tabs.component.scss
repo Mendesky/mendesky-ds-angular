@@ -1,3 +1,4 @@
+@use '../../../../styles/touch';
 // 頁籤：底線樣式。灰色底線與選中的深藍線一樣粗（2px），都用 inset box-shadow 畫，頁籤列左右捲動時不會被裁掉。
 :host {
   display: block;
@@ -5,6 +6,11 @@
 }
 
 .tabs {
+  // 放不下時（2026-12-23 DS-10 後續）：箭頭離頁籤列邊緣多遠、往上提多少，以及箭頭與漸淡佔的寬度
+  // （離邊緣＋箭頭 24px＋8px）。程式也讀 --_fade 來決定頁籤要捲到離邊緣多遠，所以只在這裡設
+  --_arrow-inset: 4px;
+  --_arrow-lift: 1px;
+  --_fade: 36px;
   display: flex;
   // 撐滿整列：尾端放 M、L 尺寸的按鈕時頁籤列比頁籤高，頁籤要撐到底，選中的深藍線才會貼在灰線上
   align-items: stretch;
@@ -14,18 +20,87 @@
   box-shadow: inset 0 -2px 0 var(--border\/primary, #e7e7e7);
 }
 
+// 可視區：頁籤列在裡面左右捲，箭頭疊在上面、不跟著捲
+.tabs__viewport {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
 .tabs__list {
+  // 漸淡：只有還有內容的那一側淡（程式切 is-more-l／is-more-r）。漸淡只作用在頁籤列，
+  // 底線外觀的灰線畫在 .tabs 上，不會被淡掉、不會斷
+  --_fl: 0px;
+  --_fr: 0px;
   display: flex;
   align-items: stretch;
   gap: 4px;
   min-width: 0;
   overflow-x: auto;
   // 2026-11-09 定案維持藏起捲軸：一直顯示捲軸的電腦上，捲軸會佔 11px 把頁籤往上推、深藍線離開灰線。
-  // 代價是看不出後面還有頁籤；規格要求頁籤可能超過一排時改用 #select
+  // 後面還有頁籤，靠那一側的漸淡和箭頭看出來（2026-12-23）
   scrollbar-width: none;
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  &.is-more-l {
+    --_fl: var(--_fade);
+  }
+
+  &.is-more-r {
+    --_fr: var(--_fade);
+  }
+
+  &.is-more-l,
+  &.is-more-r {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--_fl), #000 calc(100% - var(--_fr)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--_fl), #000 calc(100% - var(--_fr)), transparent);
+  }
+}
+
+// 箭頭：app-icon-btn size="12"（24px 白色圓鈕），加落影認得出是浮在頁籤上面的按鈕，白底上也不加框（使用者 12-22）。
+// 平常看不到也點不到；is-on 時淡入。is-ghost＝剛消失但滑鼠還在上面：透明但保留點擊範圍，點了不做事
+.tabs__arrow {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 12px - var(--_arrow-lift));
+  display: flex;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  // 時長用動效分級的 Micro（150ms）；曲線用 token：出現用 enter、消失用 exit。visibility 等淡出播完才切
+  transition: opacity 150ms var(--ease-exit), visibility 0s 150ms;
+
+  &--left {
+    left: var(--_arrow-inset);
+  }
+
+  &--right {
+    right: var(--_arrow-inset);
+  }
+
+  &.is-on {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 150ms var(--ease-enter), visibility 0s;
+  }
+
+  &.is-ghost {
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 150ms var(--ease-exit);
+  }
+
+  // 高對比模式會拿掉落影，白色圓鈕看不出範圍，改畫一圈系統色的框
+  @media (forced-colors: active) {
+    box-shadow: none;
+    outline: 1px solid CanvasText;
   }
 }
 
@@ -114,7 +189,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tabs__tab {
+  .tabs__tab,
+  .tabs__arrow,
+  .tabs__arrow.is-on,
+  .tabs__arrow.is-ghost {
     transition: none;
   }
 }
@@ -125,6 +203,10 @@
 // 瀏覽器會把上下也算成 auto 一起裁，滑過的陰影（往下 10px）要在頁籤列裡面有空間。最尾 2px 仍會被切，實測看不出。
 // 底座高度：頁籤 28px＋上下內距 16px＋框 2px＝46px（字級 14px 時）
 .tabs--pill {
+  // 頁籤列有 8px 內距，箭頭離邊緣 8px、跟頁籤同一條中線
+  --_arrow-inset: 8px;
+  --_arrow-lift: 0px;
+  --_fade: 40px;
   display: inline-flex;
   align-items: center;
   max-width: 100%;
@@ -136,12 +218,10 @@
   backdrop-filter: blur(6px);
   box-shadow: 0 12px 20px -6px rgba(0, 0, 0, 0.25);
 
-  // 頁籤列左右捲動時會裁切內容；不給圓角的話，捲到一半的頁籤以直角被切，蓋到托盤的圓角（12-22 #116 審查）。
-  // 99px 會被限制在高度的一半，剛好等於托盤框內側的圓角
+  // 捲到一半的頁籤在漸淡裡淡成透明，不會以直角蓋到托盤的圓角，頁籤列不用再設圓角（#116 第 1 輪加的 99px 拿掉）
   .tabs__list {
     align-items: center;
     padding: 8px;
-    border-radius: 99px;
   }
 
   .tabs__end {
@@ -215,5 +295,18 @@
     .tabs__tab {
       transition: none;
     }
+  }
+}
+
+// 觸控裝置（沒有滑鼠：手機、平板，iPad 接觸控板也算）不出箭頭，只留漸淡提示後面還有。
+// 條件引用 styles/_touch.scss，跟滑過提示同一個。放在最後，蓋過上面兩種外觀的 --_fade
+@include touch.touch-only {
+  .tabs,
+  .tabs--pill {
+    --_fade: 32px;
+  }
+
+  .tabs__arrow {
+    display: none;
   }
 }

@@ -1,36 +1,46 @@
 <div class="tabs" [class.tabs--pill]="appearance === 'pill'">
-  <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel">
-    @for (tab of items; track tab.value; let i = $index) {
-      <button
-        #tabBtn
-        type="button"
-        role="tab"
-        class="tabs__tab"
-        [class.tabs__tab--selected]="tab.value === value"
-        [class.tabs__tab--disabled]="!!tab.disabled"
-        [id]="tabId(i)"
-        [attr.aria-selected]="tab.value === value ? 'true' : 'false'"
-        [attr.aria-disabled]="tab.disabled ? 'true' : null"
-        [attr.aria-controls]="panelId || null"
-        [attr.tabindex]="i === focusableIndex ? 0 : -1"
-        (click)="select(i)"
-        (keydown)="onKeydown($event, i)"
-      >
-        <span class="tabs__label">{{ tab.label }}</span>
-        @for (tag of tab.tags ?? []; track $index) {
-          <!-- 看不見的逗號：報讀時名稱和標籤、標籤和標籤之間停頓，不連成一個詞（跟狀態標記同一個做法） -->
-          <span class="tabs__sr">，</span>
-          <app-label [text]="tag.text" [color]="tag.color" size="XXS"></app-label>
-        }
-        @if (tab.status) {
-          <!-- 圖示不念；文字放在下面看不見的 span，報讀軟體接在名稱後面念 -->
-          <span class="tabs__status" aria-hidden="true" [appTooltip]="tab.status.label">
-            <app-icon name="Alert-Info" size="16"></app-icon>
-          </span>
-          <span class="tabs__sr">，{{ tab.status.label }}</span>
-        }
-      </button>
-    }
+  <!-- 可視區：頁籤列左右捲動，兩顆箭頭疊在它上面、不跟著捲。箭頭只給滑鼠用：不在 Tab 順序、報讀不念 -->
+  <div class="tabs__viewport" #viewport>
+    <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel" (focusin)="onFocusIn($event)">
+      @for (tab of items; track tab.value; let i = $index) {
+        <button
+          #tabBtn
+          type="button"
+          role="tab"
+          class="tabs__tab"
+          [class.tabs__tab--selected]="tab.value === value"
+          [class.tabs__tab--disabled]="!!tab.disabled"
+          [id]="tabId(i)"
+          [attr.aria-selected]="tab.value === value ? 'true' : 'false'"
+          [attr.aria-disabled]="tab.disabled ? 'true' : null"
+          [attr.aria-controls]="panelId || null"
+          [attr.tabindex]="i === focusableIndex ? 0 : -1"
+          (click)="select(i)"
+          (keydown)="onKeydown($event, i)"
+        >
+          <span class="tabs__label">{{ tab.label }}</span>
+          @for (tag of tab.tags ?? []; track $index) {
+            <!-- 看不見的逗號：報讀時名稱和標籤、標籤和標籤之間停頓，不連成一個詞（跟狀態標記同一個做法） -->
+            <span class="tabs__sr">，</span>
+            <app-label [text]="tag.text" [color]="tag.color" size="XXS"></app-label>
+          }
+          @if (tab.status) {
+            <!-- 圖示不念；文字放在下面看不見的 span，報讀軟體接在名稱後面念 -->
+            <span class="tabs__status" aria-hidden="true" [appTooltip]="tab.status.label">
+              <app-icon name="Alert-Info" size="16"></app-icon>
+            </span>
+            <span class="tabs__sr">，{{ tab.status.label }}</span>
+          }
+        </button>
+      }
+    </div>
+    <!-- 按下時擋掉預設的聚焦：焦點留在原處（頁籤或頁面其他地方），不跑到不在 Tab 順序裡的箭頭上 -->
+    <span class="tabs__arrow tabs__arrow--left" #arrowLeft aria-hidden="true" (mousedown)="$event.preventDefault()">
+      <app-icon-btn size="12" propClass="Normal" (btnClick)="page(-1)"><app-icon name="LeftArrow" size="12"></app-icon></app-icon-btn>
+    </span>
+    <span class="tabs__arrow tabs__arrow--right" #arrowRight aria-hidden="true" (mousedown)="$event.preventDefault()">
+      <app-icon-btn size="12" propClass="Normal" (btnClick)="page(1)"><app-icon name="RightArrow" size="12"></app-icon></app-icon-btn>
+    </span>
   </div>
   <div class="tabs__end">
     <ng-content></ng-content>
