@@ -63,8 +63,10 @@ describe('TemplateVarPanelComponent — 合併檢查下點 ⓘ 打開面板', ()
   });
 
   it('打開後兩幀內又關掉：面板不會被搬到 body、不留監聽', async () => {
-    // 比較 body 底下面板的數量，不是找有沒有：整包跑時別的 spec 可能留下 .tvp-panel
-    const inBody = () => document.querySelectorAll('body > .tvp-panel').length;
+    // 比較 body 底下面板的數量，不是找有沒有：整包跑時別的 spec 可能留下 .tvp-panel。
+    // 不算正在播縮回的複本（ds-overlay-leaving）：前一條測試關掉的面板會留在 body 播完才移除，
+    // 開頭數到、等的時候被移除，數目就少 1。這個元件沒開關閉動畫，自己不會產生複本
+    const inBody = () => document.querySelectorAll('body > .tvp-panel:not(.ds-overlay-leaving)').length;
     const before = inBody();
     const docListen = spyOn(document, 'addEventListener').and.callThrough();
     const winListen = spyOn(window, 'addEventListener').and.callThrough();

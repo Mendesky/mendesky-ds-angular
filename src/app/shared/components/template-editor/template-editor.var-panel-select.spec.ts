@@ -60,12 +60,14 @@ describe('TemplateEditorComponent — 焦點在 %% 面板的情境下拉（真�
     window.addEventListener('keydown', onOuter);
   }
 
-  afterEach(() => {
+  afterEach(async () => {
     window.removeEventListener('keydown', onOuter);
     vp()?.closePanel('destroy');
     cleanup?.();
     cleanup = null;
-    document.querySelectorAll('app-select-panel').forEach((el) => el.remove());
+    // 開了關閉動畫時，關掉的面板複本在這一輪結束（microtask）才放回 body 播縮回；等它放回來再一起清掉，不留給下一條測試
+    await Promise.resolve(); await Promise.resolve();
+    document.querySelectorAll('app-select-panel, .tvp-panel.ds-overlay-leaving').forEach((el) => el.remove());
   });
 
   const host = () => fixture.nativeElement as HTMLElement;
