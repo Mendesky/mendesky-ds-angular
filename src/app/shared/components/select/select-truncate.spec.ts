@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core
 import { SelectComponent, SelectOption } from './select.component';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import { contentWidth as layoutContent, fontOf, measureWidth, truncateMiddle, visibleOverflow } from './truncate-middle';
+import { finishAnimations } from '../../testing/animations';
 
 // 長名稱被切掉時顯示全名、裁中間（UX-11，2026-12-22）。用真的範本與 ngModel，不直接呼叫元件方法改狀態。
 // 面板掛在 body 上、由 ApplicationRef 更新畫面，所以每次操作後都跑一次 appRef.tick()。
@@ -829,11 +830,22 @@ describe('SelectComponent — 長名稱被切掉時顯示全名（UX-11）', () 
       expect(visibleText(textLayer())).withContext(`可用 ${M}`).toBe(CANDIDATES[pick].replace(/\s+/g, ''));
     });
 
+    // 清單打開時有 150ms 的放大動畫（0.9 倍到 1 倍）。這條用畫面上的大小量（字寬、可用寬度），播的時候量到的是縮小後的寬：
+    // 縮多少看量的時候播到哪裡，電腦忙、畫面更新慢一點就不一樣，調寬度的迴圈收斂不了（2026-12-24 整包測試 10 個種子紅 3 次）；
+    // 沒紅的時候，實際可用寬度也比量到的多 4px 左右，測不到「剛好放得下」。所以把動畫跳到結尾再量
+    const openSettled = async () => {
+      openByClick();
+      await settle();
+      finishAnimations();
+      await settle();
+      const host = document.querySelector('app-select-panel') as HTMLElement;
+      expect(host.getAnimations().length).withContext('量之前清單的進場動畫已經播完').toBe(0);
+    };
+
     it('A 清單的選項放得剛好：原樣顯示', async () => {
       setup({ options: CANDIDATES.map((label, i) => ({ value: `c${i}`, label })), truncate: 'middle', width: 400 });
       await settle();
-      openByClick();
-      await settle();
+      await openSettled();
       const font = fontOf(labels()[0]);
       let pick = -1;
       let M = 0;
@@ -863,8 +875,7 @@ describe('SelectComponent — 長名稱被切掉時顯示全名（UX-11）', () 
         fixture.componentInstance.width = width;
         fixture.detectChanges();
         await settle();
-        openByClick();
-        await settle();
+        await openSettled();
         got = room();
       }
       // 排版以 1/64px 為單位，調不到剛好 M；只要「放得下」而且「取整數就放不下」，這條測的東西就成立
