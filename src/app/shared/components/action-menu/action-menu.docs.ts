@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const actionMenuDoc: ComponentApi = {
   id: 'action-menu',
   selector: 'app-action-menu',
-  summary: '<ng-content> 直接放 app-menu-item 就是選單（要寫在同一個範本；ariaLabel 取名、選單的鍵盤與焦點規則）；選項還在載入時設 loading，載入中外框也是選單；篩選面板放 app-button、app-check-chip。點外面會發 (closeMenu)，由父層關閉',
+  summary: '<ng-content> 直接放 app-menu-item 就是選單（要寫在同一個範本；ariaLabel 取名、選單的鍵盤與焦點規則）；選項還在載入時設 loading，載入中外框也是選單；篩選面板放 app-button、app-check-chip，設 variant="panel" 讓外框內距是 12px。點外面會發 (closeMenu)，由父層關閉',
   props: [
     {
       name: 'autoCloseOnAction',
@@ -90,6 +90,12 @@ export const actionMenuDoc: ComponentApi = {
       description: '載入中的骨架列數，至少 1。放這次最多可能出現的項數：一列骨架約等於一個單行選項（32px），帶說明（description）的選項算 2 列，分隔線不用算。算少了通常不會蓋住觸發鈕：內容比骨架高、這一側放不下、另一側放得下時，選單換到另一側，只是內容回來時會換一次方向（上下都放不下時夾在視窗內，會蓋住觸發鈕，跟算多算少無關）；算多了內容回來時高度往回縮。DS v0.21.18 起。',
     },
     {
+      name: 'variant',
+      type: "'menu' | 'panel'",
+      default: "'menu'",
+      description: '外框內距。menu（預設）是 5px，給放 app-menu-item 或一排按鈕當選項的選單用。panel 是 --spacing/sm（12px），給把選單當面板外框、裡面自己排版的用，例如篩選面板、通知面板：裡面的標題、按鈕組、輸入框、分隔線不用再自己補內距，第一塊是標題還是按鈕組，離外框都是 12px。只改內距，關閉時機、焦點、角色照其他設定；篩選面板通常也要設 autoCloseOnAction="false"。內距算在寬度裡：寫在外框上的 width、min-width 指的是外框，改成 panel 不用跟著改，外框不會變寬。放 app-menu-item 的選單不要用 panel：選項離外框太遠，跟其他選單不一致。',
+    },
+    {
       name: '(closeMenu)',
       type: 'EventEmitter<void>',
       desc: '應關閉選單時觸發：點選單外面、按 Esc，或 autoCloseOnAction=true 時點選單內部。放了 app-menu-item 時，按 Tab 也會觸發，點內部則只有點到可以用的選項才算，設了 opensPanel 或 keepMenuOpen 的選項不算。',
@@ -121,11 +127,12 @@ export const actionMenuDoc: ComponentApi = {
 </div>`,
     },
     {
-      label: '複雜篩選面板（autoCloseOnAction="false"）：不放 app-menu-item，不會變成選單',
+      label: '複雜篩選面板（variant="panel"、autoCloseOnAction="false"）：不放 app-menu-item，不會變成選單',
       code: `<div class="filter-wrap">
   <button (click)="toggleFilter('kanban', $event)">看板</button>
 
   <app-action-menu *ngIf="activeFilter() === 'kanban'"
+    variant="panel"
     style="min-width:220px"
     [autoCloseOnAction]="false"
     (closeMenu)="activeFilter.set(null)">

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
-import { ActionMenuComponent, ButtonComponent, CheckChipComponent, DividerComponent, MenuItemComponent } from '../../../../index';
+import { ActionMenuComponent, ButtonComponent, ButtonGroupComponent, CheckChipComponent, DividerComponent, MenuItemComponent, NumberInputComponent } from '../../../../index';
 
 const meta: Meta<ActionMenuComponent> = {
   title: '展示元件/Action Menu',
@@ -126,5 +126,34 @@ export const DateShortcuts: Story = {
     `,
     props: { days: 7, ranges: [7, 14, 30] },
     moduleMetadata: { imports: [ActionMenuComponent, MenuItemComponent, DividerComponent] },
+  }),
+};
+
+// ── 面板（variant="panel"）：外框內距 12px，裡面自己排版，區塊不用再補內距 ─────
+export const Panel: Story = {
+  name: '面板（variant="panel"）',
+  render: () => ({
+    template: `
+      <app-action-menu variant="panel" style="width:320px" [autoCloseOnAction]="false">
+        <div style="font-size:11px;font-weight:600;color:#939393;letter-spacing:0.05em;padding-bottom:2px;">尺寸</div>
+        <app-button-group type="form" size="M" color="primary" [options]="sizes" [value]="size" (valueChange)="size = $event"></app-button-group>
+        <div style="height:1px;background:rgba(0,0,0,0.08);margin:12px 0;"></div>
+        <div style="font-size:11px;font-weight:600;color:#939393;letter-spacing:0.05em;padding-bottom:2px;">數量範圍</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <app-number-input style="flex:1;min-width:0" size="S" placeholder="最少" [allowEmpty]="true"></app-number-input>
+          <span style="color:#d3d3d3;font-size:12px;">—</span>
+          <app-number-input style="flex:1;min-width:0" size="S" placeholder="最多" [allowEmpty]="true"></app-number-input>
+        </div>
+        <div style="height:1px;background:rgba(0,0,0,0.08);margin:12px 0;"></div>
+        <div style="display:flex;justify-content:flex-end;">
+          <app-button variant="elevated" size="S" text="還原預設" (btnClick)="size = null"></app-button>
+        </div>
+      </app-action-menu>
+    `,
+    props: {
+      size: null,
+      sizes: [{ value: 's', label: '小' }, { value: 'm', label: '中' }, { value: 'l', label: '大' }],
+    },
+    moduleMetadata: { imports: [ActionMenuComponent, ButtonComponent, ButtonGroupComponent, NumberInputComponent] },
   }),
 };

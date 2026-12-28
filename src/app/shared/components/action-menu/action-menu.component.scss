@@ -15,6 +15,12 @@
   @include pm.popover-enter;
 }
 
+// 面板（variant="panel"）：把選單當面板外框、裡面自己排版時用。外框內距 --spacing/sm（12px），
+// 裡面的區塊不用自己補；第一塊是標題還是一排按鈕，離外框都一樣遠。內距算在寬度裡（border-box），外框不會變寬
+:host(.am-panel) {
+  padding: var(--spacing\/sm, 12px);
+}
+
 // 關閉：縮回觸發點（播完才移除，見 services/overlay-leave.ts）
 :host(.ds-overlay-leaving) {
   @include pm.popover-leave;
