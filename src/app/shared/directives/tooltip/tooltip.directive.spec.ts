@@ -2,6 +2,7 @@ import { Component, Injector, NgZone, afterNextRender } from '@angular/core';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { ApplicationRef } from '@angular/core';
 import { TestBed, ComponentFixture, fakeAsync, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TooltipDirective } from './tooltip.directive';
 
 @Component({
@@ -1449,6 +1450,43 @@ describe('TooltipDirective — 第二輪審查修正', () => {
     esc();
     tick();
     expect(outer).toBe(1);
+  }));
+
+  // 2026-12-28 第三輪審查 2：記的是「切走前看不看得到」，不是「焦點有沒有讓它出現過」
+  it('鍵盤叫出的提示被別的關掉（互斥、onHide）之後切走再切回來：不出現', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(texts()).toEqual(['說明']);
+    fixture.debugElement.query(By.directive(TooltipDirective)).injector.get(TooltipDirective).onHide();
+    tick();
+    expect(texts()).withContext('被關掉').toEqual([]);
+    leaveWindow();
+    comeBack(el('.in1'));
+    tick(300);
+    expect(texts()).toEqual([]);
+  }));
+
+  // 2026-12-28 第三輪審查 3：「按下收起」只算按下的那一次，失焦就清
+  it('按下收起、Tab 移走再 Tab 回來、提示被別的關掉之後字才變：不出現', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, text: '複製' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.in1').click();
+    tick();
+    keyboard();
+    moveFocus(el('.out'));
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(texts()).withContext('Tab 回來').toEqual(['複製']);
+    fixture.debugElement.query(By.directive(TooltipDirective)).injector.get(TooltipDirective).onHide();
+    tick();
+    setText('已複製');
+    tick(300);
+    expect(texts()).toEqual([]);
   }));
 
   it('用滑鼠點過之後切到別的視窗再切回來：不出現；回來後按 Tab 移走再移回來照常出現', fakeAsync(() => {

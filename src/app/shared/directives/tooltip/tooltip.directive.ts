@@ -171,12 +171,12 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   private _within = false;
   /**
    * appTooltipHideOnPress 收起了焦點叫出的提示：之後焦點還在 host 上、字變了，就照拿到焦點顯示新的字。
-   * 失焦不用清：焦點再回來時照 onFocus 的條件（keyboard 觸發要是用鍵盤移來的），用滑鼠點回來的不會出現；Esc 關掉時清
+   * 失焦、Esc 關掉時清：只算「按下的那一次」。不清的話，焦點移走再回來、提示被別的關掉（互斥、onHide）之後字一變，又會跳出來（2026-12-28 第三輪審查 3）
    */
   private _pressedWithFocus = false;
   /**
-   * 上一次失焦時，提示是不是因為焦點開著（或排著要開）。切到別的視窗再切回來、焦點被瀏覽器還回來時照這個：
-   * 切走前看得到才再出現；按下收起、Esc 關掉、用滑鼠點的，切回來都不出現（2026-12-28 第二輪審查 N3）
+   * 上一次失焦時，焦點叫出的提示是不是開著（或排著要開）。切到別的視窗再切回來、焦點被瀏覽器還回來時照這個：
+   * 切走前看得到才再出現；按下收起、Esc 關掉、被互斥或 onHide 關掉、用滑鼠點的，切回來都不出現（2026-12-28 第二輪審查 N3、第三輪審查 2）
    */
   private _shownWhenLeft = false;
   /** appTooltipExclusive 打開時，在 document 聽焦點移到別處；關掉時移除 */
@@ -233,8 +233,10 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
       };
       const focusOut = (e: Event) => {
         if (movedWithin(e)) return;
-        this._shownWhenLeft = this._focusActive;
+        // 掛在關提示的 blur 監聽之前：這裡看到的是失焦前的樣子
+        this._shownWhenLeft = this._focusActive && active();
         this._focusActive = false;
+        this._pressedWithFocus = false;
       };
       host.addEventListener(focusType, focusIn);
       host.addEventListener(blurType, focusOut);

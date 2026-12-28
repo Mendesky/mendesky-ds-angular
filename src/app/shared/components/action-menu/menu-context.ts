@@ -143,17 +143,19 @@ export function lastInputModality(): 'keyboard' | 'pointer' | null {
 }
 
 /**
- * 最後一次按下、或真的移動的指標是什麼：mouse、touch（手指）、pen（觸控筆）。
- * 手指點過之後 :hover 會黏在最後點的地方，要靠這個分出「滑鼠停在上面」與「手指點過」
- */
-/**
  * 焦點正從別的視窗、分頁回來：頁面失去視窗焦點（Cmd+Tab、Ctrl+Tab 切走）之後，還沒有按過鍵、按過滑鼠。
- * 切回來時瀏覽器把焦點還給原本的元素，這次拿到焦點不是使用者移過來的（2026-12-28 第二輪審查 N3）
+ * 切回來時瀏覽器把焦點還給原本的元素，這次拿到焦點不是使用者移過來的（2026-12-28 第二輪審查 N3）。
+ * 代價：從網址列、外層頁面按 Tab 進到這一頁時，頁面先收到視窗 focus，Tab 那一下沒送進頁面，事件上跟「焦點被還回來」分不出來，
+ * 第一個停到的元素照「切走前的狀態」處理（沒有提示），之後再按 Tab 就照常（2026-12-28 第三輪審查 1）
  */
 export function returningFromAnotherWindow(): boolean {
   return leftWindow;
 }
 
+/**
+ * 最後一次按下、或真的移動的指標是什麼：mouse、touch（手指）、pen（觸控筆）。
+ * 手指點過之後 :hover 會黏在最後點的地方，要靠這個分出「滑鼠停在上面」與「手指點過」
+ */
 export function lastPointerType(): string | null {
   return lastPointer;
 }

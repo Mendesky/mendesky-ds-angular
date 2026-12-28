@@ -77,6 +77,22 @@ describe('menu-context — lastInputModality', () => {
     expect(lastInputModality()).toBe('pointer');
   });
 
+  // 2026-12-28 第三輪審查的空格
+  it('按著 Shift 按 Tab（Shift+Tab 移焦點）之後才按 Ctrl：還是鍵盤（一般的鍵清掉 Shift 的記錄）', () => {
+    pointer();
+    key('Shift', { shiftKey: true });
+    key('Tab', { shiftKey: true });
+    key('Control', { ctrlKey: true, shiftKey: true });
+    expect(lastInputModality()).toBe('keyboard');
+  });
+
+  it('Shift 已經放開（放開那一下頁面沒收到）才按 Ctrl：Shift 照算鍵盤（看 Ctrl 按下時 Shift 還按不按著）', () => {
+    pointer();
+    key('Shift', { shiftKey: true });
+    key('Control', { ctrlKey: true });
+    expect(lastInputModality()).toBe('keyboard');
+  });
+
   it('先按 Shift 再按 Ctrl 之前已經是鍵盤：照舊是鍵盤（只撤回這次 Shift 造成的改變）', () => {
     key('Tab');
     key('Shift', { shiftKey: true });
