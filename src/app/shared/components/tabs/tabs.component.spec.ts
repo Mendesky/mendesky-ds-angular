@@ -666,7 +666,8 @@ describe('TabsComponent', () => {
       it('底線外觀也顯示標籤，選中時透明底標籤的字不變', async () => {
         host.appearance = 'underline';
         fixture.detectChanges();
-        finishAnimations(); // 膠囊切回底線有轉場：直接跳到終點再量，不等時間（見 finishAnimations 的說明）
+        // 標籤的字色本身沒有轉場，直接量就是終點；頁籤的字色、底色有轉場，先跳到終點，之後標籤加了轉場也不會變成偶發紅
+        finishAnimations();
         expect(tabs()[0].querySelectorAll('app-label').length).toBe(2);
         expect(css(tabs()[0].querySelector('.label__text')!).color).toBe('rgb(147, 147, 147)');
       });
