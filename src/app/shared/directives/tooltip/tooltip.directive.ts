@@ -7,7 +7,7 @@ import {
 import { TooltipPortalComponent, TooltipPortalDirection, TooltipPortalStyle } from './tooltip-portal.component';
 import { Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 // 「最後一次操作是鍵盤還是滑鼠」整頁只追蹤一份，選單的鍵盤焦點底色也看它
-import { lastInputModality, lastPointerType } from '../../components/action-menu/menu-context';
+import { lastInputModality, lastPointerType, returningFromAnotherWindow } from '../../components/action-menu/menu-context';
 
 /** 拿到焦點時什麼情況才顯示：any＝一律顯示；keyboard＝最後一次操作是鍵盤才顯示 */
 export type TooltipFocusTrigger = 'any' | 'keyboard';
@@ -79,9 +79,11 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
 
   /**
    * 按 Esc 只關提示框（opt-in）。提示框開著、焦點在 host 上時按 Esc：關掉提示框，這次按鍵不往外傳，
-   * 外層的對話框、視窗不會跟著關。再按一次 Esc 才往外傳。沒開這個時，Esc 由定位服務在 document 上關提示框，外層同時收得到
+   * 外層的對話框、視窗不會跟著關。再按一次 Esc 才往外傳。沒開這個時，Esc 由定位服務在 document 上關提示框，外層同時收得到。
+   * 'focus'：只攔因為焦點出現的提示；滑過出現的照沒開處理（Esc 關提示，同一下也傳給外層）。
+   * 給按下去會打開東西的按鈕：滑過出現提示、用滑鼠點開浮層後，焦點留在按鈕上，攔下的話第一次 Esc 關不了浮層（2026-12-28 第二輪審查）
    */
-  @Input() appTooltipEscapeStops = false;
+  @Input() appTooltipEscapeStops: boolean | 'focus' = false;
 
   /**
    * 左右（或上下）兩側都放不下時依序改試的方向（opt-in），例：['bottom', 'top']。沒給就跟原本一樣：留在原本那側、夾回視窗內
@@ -122,7 +124,8 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * 按下 host（點擊，含在按鈕上按 Enter、空白鍵）時，收起「因為焦點出現」的提示（opt-in）。
    * 給按下去會打開東西的按鈕：打開的浮層若沒有把焦點搬進去（例：預覽視窗只聽 document 的 Esc），
    * 提示會一直浮在上面，第一次 Esc 也會被提示吃掉（2026-12-28 審查 1）。
-   * 滑過出現的不收（滑鼠還停在上面，移開就收）；收起後焦點還在，要等焦點離開再回來才會再因焦點出現
+   * 滑過出現的不收（滑鼠還停在上面，移開就收）；收起後焦點還在，要等焦點離開再回來才會再因焦點出現。
+   * 例外：收起後焦點還在 host 上、提示的字又變了（列印換成「產生 PDF 中」、複製換成「已複製」），照拿到焦點顯示新的字（2026-12-28 第二輪審查 N2）
    */
   @Input() appTooltipHideOnPress = false;
 
@@ -166,6 +169,16 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   private _focusFromKeyboard = false;
   /** appTooltipFocusWithin 在畫面畫出來時的值：聽哪種焦點事件、「焦點還在不在」都看這個，之後改輸入不算（2026-12-28 審查 nit） */
   private _within = false;
+  /**
+   * appTooltipHideOnPress 收起了焦點叫出的提示：之後焦點還在 host 上、字變了，就照拿到焦點顯示新的字。
+   * 失焦不用清：焦點再回來時照 onFocus 的條件（keyboard 觸發要是用鍵盤移來的），用滑鼠點回來的不會出現；Esc 關掉時清
+   */
+  private _pressedWithFocus = false;
+  /**
+   * 上一次失焦時，提示是不是因為焦點開著（或排著要開）。切到別的視窗再切回來、焦點被瀏覽器還回來時照這個：
+   * 切走前看得到才再出現；按下收起、Esc 關掉、用滑鼠點的，切回來都不出現（2026-12-28 第二輪審查 N3）
+   */
+  private _shownWhenLeft = false;
   /** appTooltipExclusive 打開時，在 document 聽焦點移到別處；關掉時移除 */
   private _focusAwayListener: ((e: FocusEvent) => void) | null = null;
 
@@ -183,13 +196,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     const host = this.el.nativeElement as HTMLElement;
     // needed：在 zone 外先問「這次有沒有事要做」，沒事就不回到 zone（不跑整頁變更偵測）
     // 回傳拿掉監聽的函式；元件銷毀時一律拿掉（滑過的監聽換元素時也拿掉）
-    const listen = <E extends Event>(type: string, handler: (e: E) => void, needed: () => boolean, target: HTMLElement = host): (() => void) => {
+    const listen = <E extends Event>(type: string, handler: (e: E) => void, needed: () => boolean, target: HTMLElement = host, capture = false): (() => void) => {
       const wrapped = (e: Event) => {
         if (!needed()) return;
         this.zone.run(() => handler(e as E));
       };
-      target.addEventListener(type, wrapped);
-      return () => target.removeEventListener(type, wrapped);
+      target.addEventListener(type, wrapped, capture);
+      return () => target.removeEventListener(type, wrapped, capture);
     };
     const offs: Array<() => void> = [];
     this.destroyRef.onDestroy(() => {
@@ -213,8 +226,16 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     };
     this.zone.runOutsideAngular(() => {
       // 焦點怎麼來的、失焦清掉「焦點讓它出現」：每次都做，不看有沒有字（不回到 zone，不跑變更偵測）。掛在下面那組之前，onFocus 讀得到這次的值
-      const focusIn = (e: Event) => { if (!movedWithin(e)) this._focusFromKeyboard = lastInputModality() === 'keyboard'; };
-      const focusOut = (e: Event) => { if (!movedWithin(e)) this._focusActive = false; };
+      const focusIn = (e: Event) => {
+        if (movedWithin(e)) return;
+        // 從別的視窗回來、焦點被還回來：不是使用者移過來的，照切走前的狀態（切走前看得到才再出現）
+        this._focusFromKeyboard = returningFromAnotherWindow() ? this._shownWhenLeft : lastInputModality() === 'keyboard';
+      };
+      const focusOut = (e: Event) => {
+        if (movedWithin(e)) return;
+        this._shownWhenLeft = this._focusActive;
+        this._focusActive = false;
+      };
       host.addEventListener(focusType, focusIn);
       host.addEventListener(blurType, focusOut);
       this.destroyRef.onDestroy(() => {
@@ -235,8 +256,10 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
         listen(focusType, (e) => { if (!movedWithin(e)) this.onFocus(); }, () => (this.appTooltipFocusTrigger !== 'keyboard' || this._focusFromKeyboard) && wouldShow()),
         listen(blurType, (e) => { if (!movedWithin(e)) this._onBlur(); }, active),
         listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e), () => this.appTooltipShowOnTap && !!this.text),
-        listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e), () => this.appTooltipEscapeStops && this._portalRef !== null),
-        listen('click', () => this._onPress(), () => this.appTooltipHideOnPress && this._focusActive && active()),
+        listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e), () => !!this.appTooltipEscapeStops && this._portalRef !== null),
+        // 捕獲階段：比按鈕自己的點擊處理早。真的瀏覽器裡按鈕處理完（例：換成「已複製」）Angular 馬上更新畫面，
+        // 冒泡到 host 才收起的話，換好的字跟著被收掉，之後字不再變就不會再出現（2026-12-28 第二輪審查 N2，三瀏覽器實測）
+        listen('click', () => this._onPress(), () => this.appTooltipHideOnPress && this._focusActive && active(), host, true),
       );
     });
   }
@@ -258,6 +281,11 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     if (!this._portalRef) {
       // 排著要開時字變成空的：取消，焦點的監聽一起收
       if (!this.text && this._showTimeoutId !== null) this._hide();
+      // 按下收起之後焦點還在、字變了：照拿到焦點顯示新的字（appTooltipHideOnPress 的例外）
+      if (this.text && this._pressedWithFocus && this._hasFocus()) {
+        this.onFocus();
+        return;
+      }
       if (this.text && !changes['text'].firstChange && this.appTooltipShowWhenTextAppears) this._showIfAlreadyThere();
       return;
     }
@@ -372,7 +400,10 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   private _onKeydown(event: KeyboardEvent): void {
     if (!this.appTooltipEscapeStops || event.key !== 'Escape' || !this.isShown) return;
+    // 'focus'：滑過出現的不攔，Esc 照常傳給外層（定位服務在 document 上關提示）
+    if (this.appTooltipEscapeStops === 'focus' && !this._focusActive) return;
     event.stopPropagation();
+    this._pressedWithFocus = false;
     // 關掉的是焦點叫出的提示：之後滑過再出現的，滑鼠移開要照常收（2026-12-28 審查 nit）
     this._focusActive = false;
     this._hide();
@@ -384,6 +415,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   private _onPress(): void {
     this._focusActive = false;
+    this._pressedWithFocus = true;
     this._hide();
   }
 

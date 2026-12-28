@@ -827,6 +827,7 @@ describe('IconBtnComponent — 用鍵盤移到時顯示提示', () => {
     <button class="before" type="button">前</button>
     <app-icon-btn class="a" tooltip="新增" ariaLabel="新增"></app-icon-btn>
     <app-icon-btn class="b" tooltip="刪除" ariaLabel="刪除"></app-icon-btn>
+    <app-icon-btn class="c" [tooltip]="copied ? '已複製' : '複製'" ariaLabel="複製" (btnClick)="copied = true"></app-icon-btn>
     <div style="position: relative">
       <app-icon-btn class="m" tooltip="更多" ariaLabel="更多" ariaHaspopup="menu" (btnClick)="open = !open"></app-icon-btn>
       @if (open) {
@@ -843,6 +844,7 @@ describe('IconBtnComponent — 用鍵盤移到時顯示提示', () => {
   `,
 })
 class ReviewHostComponent {
+  copied = false;
   open = false;
   grid = false;
   closes = 0;
@@ -871,7 +873,7 @@ describe('IconBtnComponent — 第一輪審查修正', () => {
     portals().forEach((p) => p.remove());
   });
 
-  it('用鍵盤移到後按下（Enter、空白鍵會變成點擊）：提示收起，焦點留著。打開的浮層沒把焦點搬走時，提示不會浮在上面', fakeAsync(() => {
+  it('用鍵盤移到後按下（這裡直接送點擊；在按鈕上按 Enter、空白鍵，瀏覽器也是送點擊，範例網站的檢查用真的 Enter 量）：提示收起，焦點留著。打開的浮層沒把焦點搬走時，提示不會浮在上面', fakeAsync(() => {
     render();
     keyboard();
     moveFocus(btnIn('.a'));
@@ -971,4 +973,92 @@ describe('IconBtnComponent — 第一輪審查修正', () => {
     tick(300);
     expect(portals().length).toBe(0);
   }));
+
+  // 2026-12-28 第二輪審查
+  describe('第二輪審查修正', () => {
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    const esc = (target: HTMLElement) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const key = (k: string, init: KeyboardEventInit = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...init }));
+    const leaveWindow = () => {
+      moveFocus(null);
+      window.dispatchEvent(new FocusEvent('blur'));
+    };
+    const comeBack = (to: HTMLElement) => {
+      window.dispatchEvent(new FocusEvent('focus'));
+      moveFocus(to);
+    };
+
+    beforeEach(() => {
+      outer = 0;
+      document.addEventListener('keydown', onDoc);
+    });
+    afterEach(() => {
+      document.removeEventListener('keydown', onDoc);
+      pointer();
+    });
+
+    it('滑過出現提示、用滑鼠點下去（Chrome、Firefox 焦點到按鈕）、滑鼠不動按 Esc：這次 Esc 傳給外層（關得掉按鈕打開的浮層），提示也關', fakeAsync(() => {
+      render();
+      q('.a .icon-btn-wrap').dispatchEvent(new MouseEvent('mouseenter'));
+      tick(300);
+      expect(texts()).withContext('滑過').toEqual(['新增']);
+      pointer();
+      moveFocus(btnIn('.a'));
+      btnIn('.a').click();
+      tick();
+      esc(btnIn('.a'));
+      tick();
+      expect(outer).withContext('外層收到').toBe(1);
+      expect(portals().length).withContext('提示關了').toBe(0);
+    }));
+
+    it('用鍵盤移到「複製」按下，字變成「已複製」：提示收起後顯示新的字', fakeAsync(() => {
+      render();
+      keyboard();
+      moveFocus(btnIn('.c'));
+      tick(300);
+      expect(texts()).toEqual(['複製']);
+      // 真的瀏覽器裡，按鈕自己的點擊處理一結束 Angular 就更新畫面（還沒冒泡到外框）；程式送的點擊不會，這裡照那個時間點手動更新
+      const cdAfterButton = () => fixture.detectChanges();
+      btnIn('.c').addEventListener('click', cdAfterButton);
+      keyboard('Enter');
+      btnIn('.c').click();
+      btnIn('.c').removeEventListener('click', cdAfterButton);
+      tick(300);
+      expect(texts()).toEqual(['已複製']);
+      expect(document.activeElement).toBe(btnIn('.c'));
+    }));
+
+    it('滑鼠點過按鈕，Ctrl+Shift+Tab 切到前一個分頁（頁面收到 Shift）再切回來：提示不跳出', fakeAsync(() => {
+      render();
+      pointer();
+      moveFocus(btnIn('.a'));
+      tick(300);
+      key('Control', { ctrlKey: true });
+      key('Shift', { ctrlKey: true, shiftKey: true });
+      leaveWindow();
+      comeBack(btnIn('.a'));
+      tick(300);
+      expect(portals().length).toBe(0);
+    }));
+
+    it('用鍵盤按下打開不搬焦點的浮層，切到別的視窗再切回來：提示不會又浮上來，第一次 Esc 傳給外層', fakeAsync(() => {
+      render();
+      keyboard();
+      moveFocus(btnIn('.a'));
+      tick(300);
+      keyboard('Enter');
+      btnIn('.a').click();
+      tick();
+      key('Meta', { metaKey: true });
+      leaveWindow();
+      comeBack(btnIn('.a'));
+      tick(300);
+      expect(portals().length).withContext('切回來').toBe(0);
+      esc(btnIn('.a'));
+      tick();
+      expect(outer).toBe(1);
+    }));
+  });
 });

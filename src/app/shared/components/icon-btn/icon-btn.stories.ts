@@ -444,7 +444,7 @@ export const Loading: Story = {
 /**
  * 用鍵盤移到時的提示（2026-12-28）：Tab 移到圖示按鈕，0.3 秒後出現提示；滑鼠點了不會因為焦點出現。
  * 停用的 Tab 跳過（滑過照常出現），載入中的停得到。「更多選項」打開選單，用 Esc 關掉、焦點回到按鈕時會出現提示。
- * 按下按鈕（Enter、空白鍵）提示收起。「文字顏色」打開的浮層裡放的也是圖示按鈕：在選單裡按 Esc 直接關浮層，不先只關提示。
+ * 按下按鈕（Enter、空白鍵）提示收起；「複製」按下後字變成「已複製」，照焦點顯示新的字。「文字顏色」打開的浮層裡放的也是圖示按鈕：在選單裡按 Esc 直接關浮層，不先只關提示。
  * scripts/check-icon-btn-tooltip.mjs 用這一頁在真的 Chromium、WebKit、Firefox 上量（看 data-ib 標記）
  */
 export const KeyboardTooltip: Story = {
@@ -492,10 +492,13 @@ export const KeyboardTooltip: Story = {
             </app-action-menu>
           }
         </div>
+        <app-icon-btn data-ib="copy" propClass="Normal" size="24" ariaLabel="複製" [tooltip]="copied ? '已複製' : '複製'" (btnClick)="copied = true">
+          <app-icon name="Copy" size="24"></app-icon>
+        </app-icon-btn>
         <button type="button" data-ib-after>後一個</button>
       </div>
     `,
-    props: { open: false, colorOpen: false },
+    props: { open: false, colorOpen: false, copied: false },
     moduleMetadata: { imports: [IconBtnComponent, IconComponent, ActionMenuComponent, MenuItemComponent] },
   }),
 };

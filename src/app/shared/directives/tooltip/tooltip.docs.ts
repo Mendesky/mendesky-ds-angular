@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const tooltipDirectiveDoc: ComponentApi = {
   id: 'tooltip-directive',
   selector: '[appTooltip]',
-  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears · [appTooltipIsTruncated] · [appTooltipHoverTarget] · appTooltipFocusWithin · appTooltipHideOnPress',
+  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops: boolean|\'focus\' · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears · [appTooltipIsTruncated] · [appTooltipHoverTarget] · appTooltipFocusWithin · appTooltipHideOnPress',
   props: [
     {
       name: 'appTooltip',
@@ -54,9 +54,9 @@ export const tooltipDirectiveDoc: ComponentApi = {
     },
     {
       name: 'appTooltipEscapeStops',
-      type: 'boolean',
+      type: "boolean | 'focus'",
       default: 'false',
-      desc: '按 Esc 只關提示框：提示框開著、焦點在 host 上時按 Esc，關掉提示框，這次按鍵不往外傳，外層的對話框、視窗不會跟著關；再按一次 Esc 才往外傳。沒開時 Esc 由定位服務在 document 上關提示框，外層同時收得到（2026-12-16）',
+      desc: "按 Esc 只關提示框：提示框開著、焦點在 host 上時按 Esc，關掉提示框，這次按鍵不往外傳，外層的對話框、視窗不會跟著關；再按一次 Esc 才往外傳。沒開時 Esc 由定位服務在 document 上關提示框，外層同時收得到（2026-12-16）。'focus'：只攔因為焦點出現的提示，滑過出現的照沒開處理（Esc 關提示，同一下也傳給外層）。給按下去會打開東西的按鈕：滑過出現提示、用滑鼠點開浮層後，焦點留在按鈕上（Chrome、Firefox），攔下的話第一次 Esc 關不了浮層。app-icon-btn 用這個（2026-12-28）",
     },
     {
       name: 'appTooltipFallbackPlacements',
@@ -80,13 +80,13 @@ export const tooltipDirectiveDoc: ComponentApi = {
       name: 'appTooltipFocusWithin',
       type: 'boolean',
       default: 'false',
-      desc: 'host 裡面的元素拿到焦點也算拿到焦點。沒開時只看 host 本身：focus、blur 不會冒泡，host 是外框、真正拿焦點的是裡面的按鈕時，用 Tab 移過去提示不會出現。開了之後焦點進到 host 裡面就照拿到焦點處理（appTooltipFocusTrigger、appTooltipShowWhenTextAppears、appTooltipEscapeStops 都照常），焦點在 host 裡面移動不算離開，移到 host 外面才關；滑鼠經過再移開也不關。畫面畫出來時決定，之後改不算（聽哪種焦點事件、焦點還在不在都照畫出來時的值）。給提示非掛在外框不可的使用端：app-icon-btn 的提示掛在外框，停用的按鈕收不到滑鼠事件，停用時滑過的提示才顯示得出來（2026-12-28）',
+      desc: 'host 裡面的元素拿到焦點也算拿到焦點。沒開時只看 host 本身：focus、blur 不會冒泡，host 是外框、真正拿焦點的是裡面的按鈕時，用 Tab 移過去提示不會出現。開了之後焦點進到 host 裡面就照拿到焦點處理（appTooltipFocusTrigger、appTooltipShowWhenTextAppears、appTooltipEscapeStops 都照常），焦點在 host 裡面移動不算離開，移到 host 外面才關；滑鼠經過再移開也不關。切到別的視窗、分頁再切回來，瀏覽器把焦點還給 host 時，照切走前的狀態：切走前看得到才再出現（按下收起、Esc 關掉、用滑鼠點的都不出現）。畫面畫出來時決定，之後改不算（聽哪種焦點事件、焦點還在不在都照畫出來時的值）。給提示非掛在外框不可的使用端：app-icon-btn 的提示掛在外框，停用的按鈕收不到滑鼠事件，停用時滑過的提示才顯示得出來（2026-12-28）',
     },
     {
       name: 'appTooltipHideOnPress',
       type: 'boolean',
       default: 'false',
-      desc: '按下 host（點擊，含在按鈕上按 Enter、空白鍵）時，收起因為焦點出現的提示，也取消還在等 0.3 秒的。焦點留在原處，要離開再回來才會再因焦點出現。滑過出現的不收：滑鼠還停在上面，移開才收。給按下去會打開東西的按鈕：打開的浮層若沒把焦點搬進去（例如只聽整頁 Esc 的預覽視窗），提示會浮在浮層上，第一次 Esc 也會被提示吃掉。app-icon-btn 有開（2026-12-28）',
+      desc: '按下 host（點擊，含在按鈕上按 Enter、空白鍵）時，收起因為焦點出現的提示，也取消還在等 0.3 秒的。焦點留在原處，要離開再回來才會再因焦點出現；例外是收起後焦點還在、提示的字又變了（列印換成「產生 PDF 中」、複製換成「已複製」），照拿到焦點顯示新的字，用 Esc 關掉之後字再變就不出現。滑過出現的不收：滑鼠還停在上面，移開才收。給按下去會打開東西的按鈕：打開的浮層若沒把焦點搬進去（例如只聽整頁 Esc 的預覽視窗），提示會浮在浮層上，第一次 Esc 也會被提示吃掉。app-icon-btn 有開（2026-12-28）',
     },
     {
       name: 'appTooltipShowWhenTextAppears',
@@ -116,7 +116,7 @@ export const tooltipDirectiveDoc: ComponentApi = {
     },
   ],
   usageNotes: [
-    'app-icon-btn 已內建 appTooltip：透過它的 tooltip 與 tooltipPos 兩個 input 設定，不要再在 app-icon-btn 上另外掛 [appTooltip]（會出現兩個提示，鍵盤也叫不出外面掛的那個）；disabled 狀態下 tooltip 仍正常顯示，因為 appTooltip 綁在 app-icon-btn 的 wrapper div 上。焦點落在裡面的按鈕，所以它開了 appTooltipFocusWithin：用鍵盤移到按鈕上也會出現（2026-12-28 起；之前 Tab 移過去不會出現）。另外開了 appTooltipHideOnPress（按下就收）、appTooltipExclusive（跟別的提示互斥）；放在 app-action-menu 裡時不開 appTooltipEscapeStops，Esc 照選單直接關（同 app-menu-item）。',
+    'app-icon-btn 已內建 appTooltip：透過它的 tooltip 與 tooltipPos 兩個 input 設定，不要再在 app-icon-btn 上另外掛 [appTooltip]（會出現兩個提示，鍵盤也叫不出外面掛的那個）；disabled 狀態下 tooltip 仍正常顯示，因為 appTooltip 綁在 app-icon-btn 的 wrapper div 上。焦點落在裡面的按鈕，所以它開了 appTooltipFocusWithin：用鍵盤移到按鈕上也會出現（2026-12-28 起；之前 Tab 移過去不會出現）。另外開了 appTooltipHideOnPress（按下就收，字變了照焦點顯示新的字）、appTooltipExclusive（跟別的提示互斥）、appTooltipEscapeStops=\'focus\'（只攔焦點叫出的）；放在 app-action-menu 裡時不開 appTooltipEscapeStops，Esc 照選單直接關（同 app-menu-item）。',
     '本體說的 tooltip「換行選項」在 Angular 是 appTooltipWrap：長字串（檔名、使用者自填標題）在 host 加上 [appTooltipWrap]="true"（2026-10-13 加回，選用、預設 false）。',
     { type: 'info', content: '觸控裝置（手機、平板，沒有滑鼠的裝置）上 tooltip 不會出現，電腦不論視窗多窄都照常顯示。判斷條件是 (hover: none) and (pointer: coarse)，跟 mendesky-web 判斷觸控裝置的條件一樣。只靠 tooltip 傳達的資訊，在觸控裝置上要另外找地方放。例外：開了 appTooltipShowOnTap 的（停用原因），觸控裝置上點一下就出現。' },
     '使用端要自己接 Esc 時看 isShown（唯讀，提示框現在開著、而且看得到沒有；排著要開、還沒開的不算，觸控裝置上被藏起來的也不算，這時 Esc 照常處理，2026-12-23）：例如 app-select 的選取框自己先處理 Esc，全名提示開著時第一次 Esc 只呼叫 onHide() 關提示，焦點留著、不往外傳（2026-12-22）。',

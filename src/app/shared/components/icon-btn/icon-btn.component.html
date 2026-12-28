@@ -1,15 +1,16 @@
 <!-- 提示掛在外框不掛在按鈕：停用的按鈕收不到滑鼠事件，停用時滑過的提示靠外框才顯示得出來。
      焦點落在裡面的按鈕，所以要 appTooltipFocusWithin，用鍵盤移過來才看得到提示。
-     跟 app-button 的停用原因、app-select 的完整名稱一樣：只有用鍵盤移來才因為焦點顯示、跟別的提示互斥，看得到時第一次 Esc 只關提示。
+     跟 app-button 的停用原因、app-select 的完整名稱一樣：只有用鍵盤移來才因為焦點顯示、跟別的提示互斥。
+     焦點叫出的提示看得到時，第一次 Esc 只關提示；滑過出現的不攔（'focus'），用滑鼠點開浮層後焦點留在按鈕上，Esc 照常關浮層。
      放在選單（app-action-menu）裡時 Esc 照選單直接關，同 app-menu-item。
-     按下去收起：打開的浮層沒把焦點搬進去時（預覽視窗），提示才不會浮在上面、吃掉關浮層的 Esc -->
+     按下去收起：打開的浮層沒把焦點搬進去時（預覽視窗），提示才不會浮在上面、吃掉關浮層的 Esc；之後字變了（產生 PDF 中、已複製）照焦點顯示新的字 -->
 <div class="icon-btn-wrap"
      [class.icon-btn-wrap--loading]="busy"
      [appTooltip]="displayTooltip"
      [appTooltipDirection]="resolvedTooltipDir"
      [appTooltipFocusWithin]="true"
      appTooltipFocusTrigger="keyboard"
-     [appTooltipEscapeStops]="!inMenu"
+     [appTooltipEscapeStops]="inMenu ? false : 'focus'"
      [appTooltipExclusive]="true"
      [appTooltipHideOnPress]="true"
      (click)="onWrapClick($event)">

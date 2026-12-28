@@ -1108,7 +1108,7 @@ class FocusWithinHostComponent {
   text = '說明';
   within = true;
   trigger: 'any' | 'keyboard' = 'any';
-  esc = false;
+  esc: boolean | 'focus' = false;
   appears = false;
   press = false;
 }
@@ -1230,6 +1230,242 @@ describe('TooltipDirective — appTooltipFocusWithin', () => {
     } finally {
       document.removeEventListener('keydown', onDoc);
     }
+  }));
+});
+
+/**
+ * 2026-12-28 第二輪審查的修正：Esc 只攔焦點叫出的（'focus'）、按下收起後字變了照焦點顯示新的字（N2）、
+ * 切到別的視窗再切回來、焦點被瀏覽器還回來時照切走前的狀態（N3）
+ */
+describe('TooltipDirective — 第二輪審查修正', () => {
+  let fixture: ComponentFixture<FocusWithinHostComponent>;
+  const el = (sel: string) => fixture.nativeElement.querySelector(sel) as HTMLElement;
+  const texts = () => Array.from(document.querySelectorAll('app-tooltip-portal')).map((p) => p.textContent!.trim());
+  const pointer = () => document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  const keyboard = (key = 'Tab') => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  const hover = () => el('.host').dispatchEvent(new MouseEvent('mouseenter'));
+  const leave = () => el('.host').dispatchEvent(new MouseEvent('mouseleave'));
+  const esc = () => el('.in1').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  // 切到別的視窗：頁面只收到 Cmd，焦點的元素失焦（relatedTarget 是 null），視窗本身 blur
+  const leaveWindow = () => {
+    keyboard('Meta');
+    moveFocus(null);
+    window.dispatchEvent(new FocusEvent('blur'));
+  };
+  // 切回來：視窗 focus，瀏覽器把焦點還給原本的元素（沒有按鍵、沒有滑鼠）
+  const comeBack = (to: HTMLElement) => {
+    window.dispatchEvent(new FocusEvent('focus'));
+    moveFocus(to);
+  };
+  let outer = 0;
+  const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+
+  function render(patch: Partial<FocusWithinHostComponent> = {}): void {
+    fixture = TestBed.createComponent(FocusWithinHostComponent);
+    Object.assign(fixture.componentInstance, patch);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  }
+  function setText(t: string): void {
+    fixture.componentInstance.text = t;
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    outer = 0;
+    document.addEventListener('keydown', onDoc);
+    await TestBed.configureTestingModule({ imports: [FocusWithinHostComponent] }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.removeEventListener('keydown', onDoc);
+    moveFocus(null);
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+    // 清掉「剛從別的視窗回來」，不影響後面的測試
+    pointer();
+  });
+
+  it("appTooltipEscapeStops='focus'：焦點叫出的提示，第一次 Esc 只關提示、不往外傳", fakeAsync(() => {
+    render({ trigger: 'keyboard', esc: 'focus' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(texts()).toEqual(['說明']);
+    esc();
+    tick();
+    expect(texts()).toEqual([]);
+    expect(outer).toBe(0);
+  }));
+
+  it("appTooltipEscapeStops='focus'：滑過出現的提示、焦點是滑鼠點來的，Esc 關提示也傳給外層（用滑鼠點開浮層後，第一次 Esc 就關得掉浮層）", fakeAsync(() => {
+    render({ trigger: 'keyboard', esc: 'focus', press: true });
+    hover();
+    tick(300);
+    expect(texts()).withContext('滑過').toEqual(['說明']);
+    pointer();
+    moveFocus(el('.in1'));
+    el('.in1').click();
+    tick();
+    expect(texts()).withContext('點了、滑鼠還在上面').toEqual(['說明']);
+    esc();
+    tick();
+    expect(outer).withContext('外層收到這次 Esc').toBe(1);
+    expect(texts()).withContext('提示也關了').toEqual([]);
+  }));
+
+  it('對照：appTooltipEscapeStops=true 時，滑過出現的也攔（原本的行為，app-button 用這個）', fakeAsync(() => {
+    render({ trigger: 'keyboard', esc: true });
+    hover();
+    tick(300);
+    pointer();
+    moveFocus(el('.in1'));
+    esc();
+    tick();
+    expect(outer).toBe(0);
+  }));
+
+  it('按下收起之後焦點還在、字變了（複製換成已複製）：照拿到焦點顯示新的字，滑鼠經過再移開也不收', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, text: '複製' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    keyboard('Enter');
+    el('.in1').click();
+    tick();
+    expect(texts()).withContext('按下收起').toEqual([]);
+    setText('已複製');
+    tick(300);
+    expect(texts()).withContext('字變了').toEqual(['已複製']);
+    hover();
+    leave();
+    tick();
+    expect(texts()).withContext('焦點還在').toEqual(['已複製']);
+  }));
+
+  it('按下收起之後字沒變（預覽）：不再出現，Esc 照常傳給外層', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, esc: 'focus' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    keyboard('Enter');
+    el('.in1').click();
+    tick(1000);
+    expect(texts()).toEqual([]);
+    esc();
+    tick();
+    expect(outer).toBe(1);
+  }));
+
+  it('按下收起、焦點離開之後字才變：不出現', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, text: '複製' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.in1').click();
+    tick();
+    keyboard();
+    moveFocus(el('.out'));
+    setText('已複製');
+    tick(300);
+    expect(texts()).toEqual([]);
+  }));
+
+  it('按下收起、Tab 移走、再用滑鼠點回來之後字才變：不出現（滑鼠點回來不算用鍵盤移來）', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, text: '複製' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.in1').click();
+    tick();
+    keyboard();
+    moveFocus(el('.out'));
+    pointer();
+    moveFocus(el('.in1'));
+    setText('已複製');
+    tick(300);
+    expect(texts()).toEqual([]);
+  }));
+
+  it('按下收起之後焦點沒有發 focusout 就不見了（例：元素被拿掉）、字才變：不出現（顯示前確認焦點還在）', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, text: '複製' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.in1').click();
+    tick();
+    // focusout 傳不到 host
+    const stop = (e: Event) => e.stopPropagation();
+    el('.in1').addEventListener('focusout', stop);
+    moveFocus(el('.out'));
+    el('.in1').removeEventListener('focusout', stop);
+    setText('已複製');
+    tick(300);
+    expect(texts()).toEqual([]);
+  }));
+
+  it('用 Esc 關掉新的字之後字又變：不出現（使用者已經關掉了）', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, esc: 'focus', text: '列印' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.in1').click();
+    setText('產生 PDF 中');
+    tick(300);
+    expect(texts()).toEqual(['產生 PDF 中']);
+    esc();
+    tick();
+    setText('列印');
+    tick(300);
+    expect(texts()).toEqual([]);
+  }));
+
+  it('切到別的視窗再切回來：切走前看得到（鍵盤叫出的），焦點還回來時再出現', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    leaveWindow();
+    tick();
+    expect(texts()).withContext('切走').toEqual([]);
+    comeBack(el('.in1'));
+    tick(300);
+    expect(texts()).withContext('切回來').toEqual(['說明']);
+  }));
+
+  it('按下收起之後切到別的視窗再切回來：不出現（浮層開著時不會又浮上來、吃掉 Esc）', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true, esc: 'focus' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    keyboard('Enter');
+    el('.in1').click();
+    tick();
+    leaveWindow();
+    comeBack(el('.in1'));
+    tick(300);
+    expect(texts()).toEqual([]);
+    esc();
+    tick();
+    expect(outer).toBe(1);
+  }));
+
+  it('用滑鼠點過之後切到別的視窗再切回來：不出現；回來後按 Tab 移走再移回來照常出現', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    pointer();
+    moveFocus(el('.in1'));
+    tick(300);
+    leaveWindow();
+    comeBack(el('.in1'));
+    tick(300);
+    expect(texts()).withContext('切回來').toEqual([]);
+    keyboard();
+    moveFocus(el('.out'));
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(texts()).withContext('Tab 回來').toEqual(['說明']);
   }));
 });
 

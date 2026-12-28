@@ -41,7 +41,7 @@ export type IconBtnAriaHaspopup = 'menu';
 export class IconBtnComponent {
   /**
    * 寫在 app-action-menu 的內容裡（同一個範本，包在 div、@for 裡也算；同 app-menu-item 找選單的規則）：提示看得到時按 Esc 照選單直接關，不先只關提示。
-   * 選單裡的項目都這樣（app-menu-item 的停用原因不攔 Esc）；例：富文字「文字顏色」選單裡的色票（2026-12-28 審查 4）
+   * 跟 app-menu-item 一樣（它的停用原因不攔 Esc）；例：富文字「文字顏色」選單裡的色票（2026-12-28 審查 4）
    */
   protected readonly inMenu = inject(MENU_CONTEXT, { optional: true, host: true }) !== null;
 
