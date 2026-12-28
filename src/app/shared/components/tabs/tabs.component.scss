@@ -373,7 +373,8 @@
       }
     }
 
-    // 選中的頁籤是 Highlight 底，系統預設的反白也是 Highlight，反白會看不見；改用跟頁面一樣的 Canvas 底、CanvasText 字
+    // 強制色彩模式下反白改用系統色，跟著使用者的高對比主題走，不用上面寫死的淺藍。
+    // 選中的頁籤設了 forced-color-adjust: none，瀏覽器不會替它換顏色，所以這裡要自己寫
     .tabs__tab--selected::selection,
     .tabs__tab--selected ::ng-deep *::selection {
       background: Canvas;
