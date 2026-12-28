@@ -137,9 +137,14 @@
     color: #686868;
   }
 
+  /* Red 85 底白字，對比 4.66:1（原本 #ff7373 配 #f1f3f5 只有 2.37:1）。
+     滑過不用上面的變暗濾鏡：Red 85 變暗 7% 之後白字只剩 4.497:1，改成直接換 Red 90（6.39:1） */
   &--red {
-    background: #ff7373;
-    color: #f1f3f5;
+    background: #c94848;
+    color: #ffffff;
+    transition: background 0.15s;
+
+    &:hover { background: #a53b3b; filter: none; }
   }
 }
 
