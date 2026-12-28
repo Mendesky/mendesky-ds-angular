@@ -72,8 +72,6 @@ let nextId = 0;
   standalone: true,
   imports: [IconComponent, IconBtnComponent, TooltipDirective, LabelComponent],
   templateUrl: './tabs.component.html',
-  // 平分時元件本身也撐滿：外層是左右排的 flex 容器時，元件預設只照內容寬
-  host: { '[class.tabs-host--equal]': "layout === 'equal'" },
   styleUrls: ['./tabs.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -81,14 +79,11 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   private readonly baseId = `app-tabs-${++nextId}`;
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly hostRef: ElementRef<HTMLElement> = inject(ElementRef);
   /** 上次捲進畫面的選中頁籤（位置＋value）；沒變就不再捲，免得把使用者自己捲的位置拉回去 */
   private revealedKey: string | null = null;
   private needsReveal = false;
   /** 輸入改了（頁籤、寬度模式、分隔線）：畫面更新完重新判斷箭頭。見 ngAfterViewChecked */
   private needsMeasure = false;
-  /** 排到下一個畫面量外層方向的 requestAnimationFrame id，見 onResize */
-  private syncFrame = 0;
   /**
    * 上一次自動捲動之後，使用者有沒有自己捲過；捲過就不因為大小改變再捲。
    * 只由真的使用者輸入設（滾輪、觸控板、手指或筆按下、滑鼠中鍵、按箭頭），不從捲動位置的差推論：
@@ -159,7 +154,6 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     const viewport = this.viewportRef?.nativeElement;
     const arrows = [this.arrowLeftRef?.nativeElement, this.arrowRightRef?.nativeElement];
     if (!list || !viewport) return;
-    this.syncOuterDirection();
     // 箭頭只給滑鼠用。圖示按鈕沒有 tabindex 的輸入，從這裡設在它的內層按鈕上（不替圖示按鈕加公開輸入：
     // 「鍵盤到不了的按鈕」只有在 aria-hidden、鍵盤另有路可走時才合理，這個例外只留在頁籤裡）
     for (const a of arrows) a?.querySelectorAll<HTMLElement>('button').forEach(b => (b.tabIndex = -1));
@@ -209,12 +203,10 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
         a.addEventListener('pointerleave', leave);
         return () => { a.removeEventListener('pointerenter', enter); a.removeEventListener('pointerleave', leave); };
       });
-      // 元件、頁籤列、每個頁籤的大小一變（外框縮放、頁籤增減、字型載入），就重新判斷箭頭
+      // 頁籤列、每個頁籤的大小一變（外框縮放、頁籤增減、字型載入），就重新判斷箭頭
       const ro = new ResizeObserver(() => this.onResize());
-      // 元件本身也看：外層改成上下排時元件被撐高，頁籤列和頁籤的大小卻不變，要靠它重新量外層的方向
       const observe = () => {
         ro.disconnect();
-        ro.observe(this.hostRef.nativeElement);
         ro.observe(list);
         this.tabBtns.forEach(t => ro.observe(t.nativeElement));
       };
@@ -225,7 +217,6 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
         list.removeEventListener('scrollend', onScrollEnd);
         list.removeEventListener('keydown', onListKeydown);
         clearTimeout(this.smoothTimer);
-        cancelAnimationFrame(this.syncFrame);
         list.removeEventListener('pointerdown', onPointerDown);
         viewport.removeEventListener('wheel', onWheel);
         hover.forEach(off => off());
@@ -249,7 +240,6 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     // 只重新判斷箭頭，不捲回選中的頁籤：只換了頁籤內容時，使用者捲到的位置要留著
     if (this.needsMeasure) {
       this.needsMeasure = false;
-      this.syncOuterDirection();
       this.updateArrows();
     }
   }
@@ -549,23 +539,7 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   }
 
   /** 大小改變：重新判斷箭頭；使用者沒自己捲過時，選中的頁籤再捲進來（字型載入後頁籤變寬，會停在箭頭底下） */
-  /**
-   * 外層是上下排的 flex 容器時，元件加 tabs-host--in-column：layout="equal" 的 flex: 1 1 0 在上下排長的是高度，
-   * 會跟下面的內容區平分高度（樣式分不出外層的方向，見 scss 平分段）。版面改變（例如外層在窄螢幕改成上下排）時頁籤列的大小也會變，
-   * 所以跟大小監聽一起重新量。只在有變時才改 class，改了元件大小、大小監聽再發一次時就不會再改
-   */
-  private syncOuterDirection(): void {
-    const host = this.hostRef.nativeElement;
-    const outer = host.parentElement ? getComputedStyle(host.parentElement) : null;
-    const column = !!outer && outer.display.includes('flex') && outer.flexDirection.startsWith('column');
-    if (host.classList.contains('tabs-host--in-column') !== column) host.classList.toggle('tabs-host--in-column', column);
-  }
-
   private onResize(): void {
-    // 在大小監聽的回呼裡直接改 class，元件大小在同一輪又變，瀏覽器會報「ResizeObserver loop」。
-    // 排到下一個畫面再量外層；改了 class 之後的大小變化，下一個畫面的監聽照常收到
-    cancelAnimationFrame(this.syncFrame);
-    this.syncFrame = requestAnimationFrame(() => this.syncOuterDirection());
     if (!this.userScrolled) this.revealSelected();
     this.updateArrows();
   }

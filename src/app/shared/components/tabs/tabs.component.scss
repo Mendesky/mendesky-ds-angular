@@ -393,19 +393,9 @@
 // 撐滿外層，頁籤 flex: 1 1 0 平分寬度。最小寬度不另外設：flex 項目預設不會小於內容寬，
 // 外層變窄時比文字窄的那顆自然停在內容寬、其他的繼續平分，全部都到內容寬還放不下才左右捲動。
 // 沒有切換點，寬度一點一點變，畫面不會跳。設了 contentWidth 的那顆不參加平分。
-// 元件本身：外層是一般的 block 時，block 本來就撐滿整列。外層是左右排的 flex 容器時，flex: 1 1 0 只佔剩下的寬度，
-// 同一排的其他東西照自己的寬度、不被擠窄（不用 width: 100%：flex 的起算寬度會變成整列寬，其他東西會被照比例擠窄、
-// 可換行的列會被擠到下一行，block 外層加左右外距時還會凸出去）。
-// 外層是上下排的 flex 容器時，flex-grow 長的是高度，會跟下面設了 flex: 1 的內容區平分高度。CSS 分不出外層是哪個方向
-// （max-height: max-content 在 Firefox 不生效：規格說這類關鍵字放在高度方向等於沒設），由程式量外層，
-// 上下排時加 tabs-host--in-column，元件不伸長，寬度照 flex 容器預設撐滿
-:host(.tabs-host--equal) {
-  flex: 1 1 0;
-}
-
-:host(.tabs-host--equal.tabs-host--in-column) {
-  flex: 0 0 auto;
-}
+// 平分的是元件本身的寬度。元件本身（:host）跟一般的 block 一樣，平分時不另外設寬高：block、grid 外層裡自己撐滿；
+// 放進 flex 外層時多寬由使用端決定（2026-12-29 #130 第 2 輪改：元件自己在 flex 外層裡伸長，要猜外層的方向、
+// align-items、display: contents、旁邊有沒有會換行的長文字，猜一種漏一種，第 1、2 輪各漏了幾種）
 
 .tabs--equal {
   .tabs__viewport,

@@ -116,7 +116,7 @@ groups: TabItem[] = [
   ],
   usageNotes: [
     'TabItem、小標籤的型別 TabTag、外觀的型別 TabsAppearance、寬度的型別 TabsLayout、狀態標記的型別 StatusMark 都從 @mendesky/ds-angular 匯出。',
-    'layout="equal" 時元件本身（app-tabs）撐滿外層，使用端不用另外寫樣式。外層是一般的 block：撐滿整列，外層的內距、元件的左右外距都照算，不會凸出去。外層是左右排的 flex 容器：元件佔掉剩下的寬度，同一排其他東西照自己的寬度。外層是上下排的 flex 容器：元件寬度撐滿、高度照自己，不會跟其他設了 flex: 1 的東西平分高度（元件量外層的方向，加上 tabs-host--in-column）。',
+    'layout="equal" 平分的是元件本身（app-tabs）的寬度。元件本身跟一般的 block 一樣：外層是 block 或 grid 時自己撐滿，外層的內距、元件的左右外距都照算。放進 flex 外層時，元件多寬由使用端決定，跟放一個 div 一樣：左右排要佔剩下的寬度，給元件 flex: 1 1 0 和 min-width: 0（旁邊有會換行的長文字時，那段文字也要設寬度或 flex: none，不然它會把元件擠窄）；上下排、外層設了 align-items: center 時，給元件 align-self: stretch。元件不會自己伸長高度。',
     {
       type: 'warn',
       content: '膠囊托盤的陰影往下延伸約 26px。外層設了 overflow: hidden 之類會裁切的樣式時，托盤下方要留這麼多空間，不然陰影會被切成一條直線。放不下時浮出的箭頭也有落影，往上約 6px、往下約 10px；底線外觀放在會裁切的外層裡時，上下也要留這麼多。',

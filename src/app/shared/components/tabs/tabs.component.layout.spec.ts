@@ -35,7 +35,7 @@ class HostComponent {
   appearance: TabsAppearance = 'pill';
   layout: TabsLayout = 'equal';
   width = 600;
-  outer: 'flex' | 'block' = 'flex';
+  outer: 'flex' | 'block' = 'block';
   trailing = false;
   changes: Array<string | number> = [];
 }
@@ -67,7 +67,10 @@ class DefaultHostComponent {}
 })
 class DefaultBlockHostComponent {}
 
-/** layout="equal" 放進各種外層：上下排的 flex、左右排加別的東西、可換行的列、block 加左右外距 */
+/**
+ * layout="equal" 放進各種外層。元件本身跟一般的 block 一樣（2026-12-29 #130 第 2 輪）：
+ * block、grid 裡自己撐滿；flex 外層裡多寬由使用端決定，這裡照說明檔寫的做法給。
+ */
 @Component({
   standalone: true,
   imports: [TabsComponent],
@@ -79,15 +82,29 @@ class DefaultBlockHostComponent {}
           <div class="content" style="flex:1">內容</div>
         </div>
       }
+      @case ('column-center') {
+        <div class="outer" style="width:600px;height:400px;display:flex;flex-direction:column;align-items:center">
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items" style="align-self:stretch"></app-tabs>
+          <div class="content" style="flex:1">內容</div>
+        </div>
+      }
+      @case ('contents') {
+        <div class="outer" style="width:600px;height:400px;display:flex;flex-direction:column">
+          <div style="display:contents">
+            <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items"></app-tabs>
+          </div>
+          <div class="content" style="flex:1">內容</div>
+        </div>
+      }
       @case ('row') {
         <div class="outer" style="width:600px;display:flex;gap:8px;align-items:center">
-          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items"></app-tabs>
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items" style="flex:1 1 0;min-width:0"></app-tabs>
           <button type="button" class="sib">新增資料</button>
         </div>
       }
       @case ('wrap') {
         <div class="outer" style="width:600px;display:flex;flex-wrap:wrap;gap:8px">
-          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items"></app-tabs>
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items" style="flex:1 1 0;min-width:0"></app-tabs>
           <button type="button" class="sib">新增資料</button>
         </div>
       }
@@ -96,11 +113,17 @@ class DefaultBlockHostComponent {}
           <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items" style="margin:0 24px"></app-tabs>
         </div>
       }
+      @case ('grid') {
+        <div class="outer" style="width:600px;display:grid;grid-template-columns:1fr auto;gap:8px">
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items"></app-tabs>
+          <button type="button" class="sib">新增資料</button>
+        </div>
+      }
     }
   `,
 })
 class ContainerHostComponent {
-  mode: 'column' | 'row' | 'wrap' | 'block' = 'column';
+  mode: 'column' | 'column-center' | 'contents' | 'row' | 'wrap' | 'block' | 'grid' = 'column';
   items: TabItem[] = [
     { value: 'a', label: '全部' },
     { value: 'b', label: '北區' },
@@ -171,7 +194,6 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
         const cmp = f.debugElement.query(d => d.componentInstance instanceof TabsComponent).componentInstance as TabsComponent;
         expect(cmp.layout).withContext('預設值').toBe('content');
         expect(root.querySelector('.tabs--equal')).toBeNull();
-        expect(root.querySelector('app-tabs')!.classList.contains('tabs-host--equal')).toBeFalse();
         expect(root.querySelector('.tabs__divider')).toBeNull();
         expect(root.querySelector('.tabs')!.getBoundingClientRect().width).withContext('托盤照內容寬，不撐滿 600px 的外層').toBeLessThan(400);
         // 平分的樣式沒有漏到預設：每顆頁籤、元件本身、同一排的按鈕都照自己的內容寬
@@ -186,6 +208,16 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
         f.destroy();
         root.remove();
       }
+    });
+  });
+
+  describe('沒設定新的輸入、底線外觀（第 2 輪審查）', () => {
+    it('尾端的自訂內容緊接在最後一顆頁籤後面，不被推到最右邊', () => {
+      render({ appearance: 'underline', layout: 'content', trailing: true, width: 900 });
+      const tabsEls = tabs();
+      const end = el.querySelector('.tabs__end')!;
+      expect(box(end).left - box(tabsEls[tabsEls.length - 1]).right).withContext('頁籤列沒有撐滿').toBeLessThan(24);
+      expect(el.querySelector('.tabs--equal')).toBeNull();
     });
   });
 
@@ -208,7 +240,7 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
   });
 
   describe('layout="equal"', () => {
-    it('撐滿：外層是 600px 的 flex 容器，托盤寬 600px；尾端的自訂內容貼著托盤右緣', () => {
+    it('撐滿：外層是 600px 的 block，托盤寬 600px；尾端的自訂內容貼著托盤右緣', () => {
       render({ trailing: true });
       expect(box(tray()).width).toBeCloseTo(600, 0);
       const end = el.querySelector('.tabs__end')!;
@@ -216,9 +248,11 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
       expect(box(tray()).right - 1 - box(end).right).withContext('尾端內容靠右').toBeLessThan(0.5);
     });
 
-    it('外層是一般的 block：一樣撐滿', () => {
-      render({ outer: 'block' });
-      expect(box(tray()).width).toBeCloseTo(600, 0);
+    it('外層是 flex、使用端沒給元件寬度：元件跟一般的 div 一樣照內容寬，頁籤照內容寬，不撐破也不截字', () => {
+      const natural = contentWidths();
+      render({ outer: 'flex' });
+      expect(box(tray()).width).withContext('不自己伸長').toBeLessThan(400);
+      widths().forEach((w, i) => expect(Math.abs(w - natural[i])).withContext(`第 ${i + 1} 顆`).toBeLessThan(0.5));
     });
 
     it('夠寬時 4 顆一樣寬，文字置中', () => {
@@ -379,34 +413,32 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
       root?.remove();
     });
 
-    it('上下排的 flex 外層（固定高、下面的內容區 flex: 1）：元件高度照自己，不跟內容區平分高度；寬度撐滿', () => {
+    it('上下排的 flex 外層（固定高、下面的內容區 flex: 1）：元件高度照自己、寬度撐滿', () => {
       const { appTabs, tray, content } = mount('column');
       expect(Math.abs(box(appTabs).height - box(tray).height)).withContext(`元件 ${box(appTabs).height}px、托盤 ${box(tray).height}px`).toBeLessThan(1);
       expect(Math.abs(box(content).top - box(appTabs).bottom)).withContext('內容區緊接在頁籤下面').toBeLessThan(0.5);
       expect(box(tray).width).toBeCloseTo(600, 0);
     });
 
-    it('外層畫好之後才從左右排改成上下排（例如窄螢幕）：元件跟著改，不被撐高', async () => {
-      const { outer, appTabs, tray } = mount('row');
-      outer.querySelector('.sib')!.remove();
-      outer.style.cssText = 'width:600px;height:400px;display:flex;flex-direction:column';
-      const content = document.createElement('div');
-      content.style.flex = '1';
-      outer.appendChild(content);
-      // 這一個畫面大小監聽發、下一個畫面才改 class，再下一個畫面量
-      await raf();
-      await raf();
-      await raf();
-      expect(Math.abs(box(appTabs).height - box(tray).height)).withContext(`元件 ${box(appTabs).height}px、托盤 ${box(tray).height}px`).toBeLessThan(1);
+    it('上下排、外層 align-items: center，使用端給 align-self: stretch：寬度撐滿、高度照自己', () => {
+      const { appTabs, tray } = mount('column-center');
+      expect(box(tray).width).toBeCloseTo(600, 0);
+      expect(Math.abs(box(appTabs).height - box(tray).height)).toBeLessThan(1);
     });
 
-    it('左右排的 flex 外層、同一排還有按鈕：按鈕照內容寬，元件佔剩下的寬度', () => {
+    it('上下排的外層和元件中間隔一層 display: contents：高度照自己', () => {
+      const { appTabs, tray } = mount('contents');
+      expect(Math.abs(box(appTabs).height - box(tray).height)).withContext(`元件 ${box(appTabs).height}px、托盤 ${box(tray).height}px`).toBeLessThan(1);
+      expect(box(tray).width).toBeCloseTo(600, 0);
+    });
+
+    it('左右排、使用端給 flex: 1 1 0：同一排的按鈕照內容寬，元件佔剩下的寬度', () => {
       const { outer, tray, sib } = mount('row');
       expect(Math.abs(box(sib).width - maxContentWidth(sib))).withContext('按鈕沒被擠窄').toBeLessThan(0.5);
       expect(Math.abs(box(tray).width - (box(outer).width - 8 - box(sib).width))).withContext('托盤＝整列－間距－按鈕').toBeLessThan(0.5);
     });
 
-    it('可換行的列：元件和按鈕在同一行，按鈕沒被擠到下一行', () => {
+    it('可換行的列、使用端給 flex: 1 1 0：元件和按鈕在同一行', () => {
       const { appTabs, sib } = mount('wrap');
       expect(box(sib).top).withContext('同一行').toBeLessThan(box(appTabs).bottom);
       expect(Math.abs(box(sib).width - maxContentWidth(sib))).toBeLessThan(0.5);
@@ -417,6 +449,11 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
       expect(box(appTabs).left - box(outer).left).toBeCloseTo(24, 0);
       expect(box(outer).right - box(appTabs).right).withContext('右邊也留 24px').toBeCloseTo(24, 0);
       expect(box(tray).width).toBeCloseTo(552, 0);
+    });
+
+    it('grid 外層（1fr＋按鈕）：元件撐滿自己那一格', () => {
+      const { outer, tray, sib } = mount('grid');
+      expect(Math.abs(box(tray).width - (box(outer).width - 8 - box(sib).width))).toBeLessThan(0.5);
     });
   });
 

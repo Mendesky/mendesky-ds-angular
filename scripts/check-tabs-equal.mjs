@@ -9,7 +9,7 @@
 //   觸控裝置沒有箭頭、照樣平分；頁籤列在報讀軟體看來只有頁籤（分隔線不念）；
 //   真的鍵盤按右方向鍵從「全部」到下一顆、不停在線上；真的滑鼠點線，選中不變；
 //   分隔線離兩邊頁籤各 6px，底線外觀上下各縮 8px；強制色彩（只有 Chromium 模擬得到）下線換成系統的文字色；
-//   底線外觀也從 1140px 每次縮 1px；外層換成上下排的 flex 時元件高度照自己、左右排加按鈕時按鈕不被擠窄。
+//   底線外觀也從 1140px 每次縮 1px；元件放進上下排的 flex（含隔一層 display: contents）高度照自己，左右排照說明檔給 flex: 1 1 0 時按鈕不被擠窄。
 //
 // 自己驗自己：--break '<css>' 在量之前加樣式；--break-js '<js>' 在頁面載入後執行一段程式。
 // 本機另外量 Firefox：加 --firefox（CI 只裝 Chromium、WebKit）。
@@ -208,40 +208,56 @@ export async function checkTabsEqual(dir, { breakCss = '', breakJs = '', withFir
       });
       await p.context().close();
 
-      // 外層換成上下排的 flex（固定高、下面的內容區 flex: 1）、左右排加一顆按鈕：WebKit、Firefox 對 max-height: max-content 的支援要實際量
+      // 元件本身跟一般的 block 一樣（#130 第 2 輪）：放進上下排的 flex 外層（中間隔一層 display: contents 也一樣）高度照自己；
+      // 左右排照說明檔給元件 flex: 1 1 0 時，同一排的按鈕不被擠窄。WebKit、Firefox 的 flex 版面要實際量
       const c = await open(browser, STORY_PILL);
-      await cell(`${bname}・膠囊：放進上下排的 flex 外層高度照自己；左右排加按鈕時按鈕不被擠窄`, async () => {
+      await cell(`${bname}・膠囊：放進上下排的 flex 外層（含隔一層 display: contents）高度照自己；左右排給 flex: 1 1 0 時按鈕不被擠窄`, async () => {
         const r = await c.evaluate(async () => {
-          const frames = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(ok))));
+          const frames = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
           // 範例裡元件外面還包著別的東西（下方的說明區），另外做一個只放元件的外層，把元件搬進去量
           const appTabs = document.querySelector('.tabs-equal-frame app-tabs');
           const frame = document.createElement('div');
           appTabs.before(frame);
-          frame.appendChild(appTabs);
           const tray = () => appTabs.querySelector('.tabs').getBoundingClientRect();
-          frame.style.cssText = 'display:flex;flex-direction:column;height:500px;width:800px';
-          const content = document.createElement('div');
-          content.style.flex = '1';
-          frame.appendChild(content);
-          // 元件要等大小監聽發過、量完外層的方向
-          await frames();
-          const column = { host: appTabs.getBoundingClientRect().height, tray: tray().height, gap: content.getBoundingClientRect().top - appTabs.getBoundingClientRect().bottom };
-          content.remove();
+          const measureColumn = async (wrapContents) => {
+            frame.replaceChildren();
+            frame.style.cssText = 'display:flex;flex-direction:column;height:500px;width:800px';
+            const holder = wrapContents ? document.createElement('div') : frame;
+            if (wrapContents) {
+              holder.style.display = 'contents';
+              frame.appendChild(holder);
+            }
+            holder.appendChild(appTabs);
+            const content = document.createElement('div');
+            content.style.flex = '1';
+            frame.appendChild(content);
+            await frames();
+            return { host: appTabs.getBoundingClientRect().height, tray: tray().height, width: tray().width, gap: content.getBoundingClientRect().top - appTabs.getBoundingClientRect().bottom };
+          };
+          const column = await measureColumn(false);
+          const contents = await measureColumn(true);
+          frame.replaceChildren(appTabs);
           frame.style.cssText = 'display:flex;flex-direction:row;width:800px;gap:8px;align-items:center';
+          appTabs.style.flex = '1 1 0';
+          appTabs.style.minWidth = '0';
           const btn = document.createElement('button');
           btn.textContent = '新增資料';
           frame.appendChild(btn);
           await frames();
           const squeezed = btn.getBoundingClientRect().width;
+          const rest = 800 - 8 - squeezed;
+          const trayWidth = tray().width;
           btn.style.flex = 'none';
           const natural = btn.getBoundingClientRect().width;
-          const sameRow = btn.getBoundingClientRect().top < appTabs.getBoundingClientRect().bottom;
-          return { column, squeezed, natural, sameRow };
+          return { column, contents, squeezed, natural, rest, trayWidth };
         });
-        if (Math.abs(r.column.host - r.column.tray) > 1) return `上下排：元件高 ${r.column.host.toFixed(1)}px，托盤高 ${r.column.tray.toFixed(1)}px`;
-        if (Math.abs(r.column.gap) > 0.5) return `上下排：內容區離元件 ${r.column.gap.toFixed(1)}px`;
+        for (const [name, m] of [['上下排', r.column], ['隔一層 display: contents', r.contents]]) {
+          if (Math.abs(m.host - m.tray) > 1) return `${name}：元件高 ${m.host.toFixed(1)}px，托盤高 ${m.tray.toFixed(1)}px`;
+          if (Math.abs(m.gap) > 0.5) return `${name}：內容區離元件 ${m.gap.toFixed(1)}px`;
+          if (Math.abs(m.width - 800) > 1) return `${name}：托盤寬 ${m.width.toFixed(1)}px，外層 800px`;
+        }
         if (Math.abs(r.squeezed - r.natural) > 0.5) return `左右排：按鈕被擠到 ${r.squeezed.toFixed(1)}px，內容寬 ${r.natural.toFixed(1)}px`;
-        return r.sameRow ? '' : '左右排：按鈕被擠到下一行';
+        return Math.abs(r.trayWidth - r.rest) <= 1 ? '' : `左右排：托盤寬 ${r.trayWidth.toFixed(1)}px，剩下的寬度 ${r.rest.toFixed(1)}px`;
       });
       await c.context().close();
 
