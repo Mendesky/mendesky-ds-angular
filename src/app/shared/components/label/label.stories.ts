@@ -28,6 +28,12 @@ const meta: Meta<LabelComponent> = {
       control: 'text',
       description: 'Label 文字',
     },
+    shape: {
+      control: 'inline-radio',
+      options: ['default', 'round'],
+      description: '外框形狀：default 圓角 4px、round 全圓角',
+      table: { defaultValue: { summary: 'default' } },
+    },
     showLeftIcon: {
       control: 'boolean',
       table: { defaultValue: { summary: 'false' } },
@@ -103,6 +109,25 @@ export const AllSizes: Story = {
         <app-label color="SoftBlue" size="S" text="S size"></app-label>
         <app-label color="SoftBlue" size="M" text="M size"></app-label>
         <app-label color="SoftBlue" size="L" text="L size"></app-label>
+      </div>
+    `,
+    moduleMetadata: { imports: [LabelComponent] },
+  }),
+};
+
+// ── 全圓角：shape="round"，左右內距至少 8px ─────────────────
+export const Round: Story = {
+  name: '全圓角',
+  render: () => ({
+    template: `
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:#f8f9fa;">
+        <app-label color="White"       size="XXS" shape="round" text="10000001"></app-label>
+        <app-label color="GreyOutline" size="XXS" shape="round" text="GreyOutline"></app-label>
+        <app-label color="LightWhite"  size="XXS" shape="round" text="LightWhite"></app-label>
+        <app-label color="SoftBlue"    size="S"   shape="round" text="S size"></app-label>
+        <app-label color="SoftBlue"    size="M"   shape="round" text="M size"></app-label>
+        <app-label color="SoftBlue"    size="L"   shape="round" text="L size"></app-label>
+        <app-label color="White"       size="XXS" text="方角對照"></app-label>
       </div>
     `,
     moduleMetadata: { imports: [LabelComponent] },
