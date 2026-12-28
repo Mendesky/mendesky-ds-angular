@@ -1,8 +1,8 @@
-<div class="tabs" [class.tabs--pill]="appearance === 'pill'">
+<div class="tabs" [class.tabs--pill]="appearance === 'pill'" [class.tabs--equal]="layout === 'equal'">
   <!-- 可視區：頁籤列左右捲動，兩顆箭頭疊在它上面、不跟著捲。箭頭只給滑鼠用：不在 Tab 順序、報讀不念 -->
   <div class="tabs__viewport" #viewport>
     <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel" (focusin)="onFocusIn($event)">
-      @for (tab of items; track tab.value; let i = $index) {
+      @for (tab of items; track tab.value; let i = $index, last = $last) {
         <!-- span 不是 button：按鈕裡的字瀏覽器不讓人反白。全部用同一種元素，換選中時元素不變、焦點不會掉 -->
         <span
           #tabBtn
@@ -11,6 +11,7 @@
           [class.tabs__tab--selected]="tab.value === value"
           [class.tabs__tab--disabled]="!!tab.disabled"
           [class.tabs__tab--lead-round]="tab.prefixTags?.[0]?.shape === 'round'"
+          [class.tabs__tab--content-width]="!!tab.contentWidth"
           [id]="tabId(i)"
           [attr.aria-selected]="tab.value === value ? 'true' : 'false'"
           [attr.aria-disabled]="tab.disabled ? 'true' : null"
@@ -41,6 +42,10 @@
             <span class="tabs__sr">，{{ tab.status.label }}</span>
           }
         </span>
+        @if (tab.dividerAfter && !last) {
+          <!-- 分隔線不是頁籤：不帶 #tabBtn，方向鍵、Home、End 不會停；頁籤清單裡只能放頁籤，所以 aria-hidden、不用 role="separator" -->
+          <span class="tabs__divider" aria-hidden="true"></span>
+        }
       }
     </div>
     <!-- 按下時擋掉預設的聚焦：焦點留在原處（頁籤或頁面其他地方），不跑到不在 Tab 順序裡的箭頭上 -->

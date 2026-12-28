@@ -107,3 +107,5 @@ jobs:
       - run: node scripts/check-chip-group-keys.mjs storybook-static
       # 頁籤的字可以反白：選中那顆拖曳反白不切換、沒選中的拖曳切換、點了焦點在頁籤上、複製不帶報讀逗號、方向鍵後焦點還在、空白鍵不捲頁面；Chromium＋WebKit 用真的滑鼠、鍵盤量
       - run: node scripts/check-tabs-select.mjs storybook-static
+      # 頁籤撐滿平分與分隔線：外框每 1px 縮放不跳、不撐破、不截字，開始捲動時已是內容寬，分隔線位置、不念、方向鍵不停、點了沒反應，觸控、強制色彩；Chromium＋WebKit
+      - run: node scripts/check-tabs-equal.mjs storybook-static

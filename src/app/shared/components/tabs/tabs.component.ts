@@ -22,6 +22,16 @@ export interface TabItem {
   tags?: TabTag[];
   /** 名稱前面的小標籤（選填），同 tags 的畫法；報讀照畫面順序，先念這些再念名稱。沒給或空陣列不留位置 */
   prefixTags?: TabTag[];
+  /**
+   * 不參加平分（選填）：layout="equal" 時這顆照內容寬，其餘的平分剩下的寬度。
+   * 只在 equal 有作用；預設 layout 本來就照內容寬
+   */
+  contentWidth?: boolean;
+  /**
+   * 這顆後面畫一條分隔線（選填），把前後兩群頁籤分開。線不是頁籤：方向鍵、Home、End 不會停在線上，報讀軟體不念。
+   * 最後一顆設了不畫；停用的頁籤後面照畫
+   */
+  dividerAfter?: boolean;
 }
 
 /** 頁籤名稱後面的一個小標籤 */
@@ -36,6 +46,9 @@ export interface TabTag {
 
 /** 頁籤外觀：底線（預設）或膠囊 */
 export type TabsAppearance = 'underline' | 'pill';
+
+/** 頁籤寬度：content（預設）照內容寬、靠左；equal 撐滿外層，頁籤平分寬度 */
+export type TabsLayout = 'content' | 'equal';
 
 let nextId = 0;
 
@@ -59,6 +72,8 @@ let nextId = 0;
   standalone: true,
   imports: [IconComponent, IconBtnComponent, TooltipDirective, LabelComponent],
   templateUrl: './tabs.component.html',
+  // 平分時元件本身也撐滿：外層是左右排的 flex 容器時，元件預設只照內容寬
+  host: { '[class.tabs-host--equal]': "layout === 'equal'" },
   styleUrls: ['./tabs.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -105,6 +120,12 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
    * 兩種外觀的鍵盤、報讀、捲動行為一樣
    */
   @Input() appearance: TabsAppearance = 'underline';
+  /**
+   * 頁籤寬度：content（預設）照內容寬、靠左，膠囊托盤跟著內容寬；
+   * equal 撐滿外層（膠囊托盤也撐滿），頁籤平分寬度、文字置中，尾端的自訂內容靠右。
+   * 放不下時每顆退回內容寬、頁籤列左右捲動，跟 content 一樣
+   */
+  @Input() layout: TabsLayout = 'content';
 
   /** 選中另一個頁籤時觸發（點擊、Enter、空白鍵、方向鍵、Home、End）；點已選中的頁籤不觸發 */
   @Output() valueChange = new EventEmitter<string | number>();
