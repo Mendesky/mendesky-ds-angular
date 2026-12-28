@@ -1097,7 +1097,7 @@ function moveFocus(to: HTMLElement | null): void {
   imports: [TooltipDirective],
   template: `
     <div class="host" [appTooltip]="text" [appTooltipFocusWithin]="within" [appTooltipFocusTrigger]="trigger"
-      [appTooltipEscapeStops]="esc" [appTooltipShowWhenTextAppears]="appears">
+      [appTooltipEscapeStops]="esc" [appTooltipShowWhenTextAppears]="appears" [appTooltipHideOnPress]="press">
       <button class="in1" type="button">一</button>
       <button class="in2" type="button">二</button>
     </div>
@@ -1110,6 +1110,7 @@ class FocusWithinHostComponent {
   trigger: 'any' | 'keyboard' = 'any';
   esc = false;
   appears = false;
+  press = false;
 }
 
 describe('TooltipDirective — appTooltipFocusWithin', () => {
@@ -1229,6 +1230,155 @@ describe('TooltipDirective — appTooltipFocusWithin', () => {
     } finally {
       document.removeEventListener('keydown', onDoc);
     }
+  }));
+});
+
+/**
+ * 2026-12-28 第一輪審查的修正：focusWithin 的判斷前後一致、Esc 之後滑過照常、在 host 裡面移動的兩道防護、按下就收、
+ * 滑鼠拿到焦點時不回到 zone
+ */
+describe('TooltipDirective — appTooltipFocusWithin 第一輪審查修正', () => {
+  let fixture: ComponentFixture<FocusWithinHostComponent>;
+  const el = (sel: string) => fixture.nativeElement.querySelector(sel) as HTMLElement;
+  const shown = () => document.querySelector('app-tooltip-portal') !== null;
+  const pointer = () => document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  const keyboard = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+  const hover = () => el('.host').dispatchEvent(new MouseEvent('mouseenter'));
+  const leave = () => el('.host').dispatchEvent(new MouseEvent('mouseleave'));
+
+  function render(patch: Partial<FocusWithinHostComponent> = {}): void {
+    fixture = TestBed.createComponent(FocusWithinHostComponent);
+    Object.assign(fixture.componentInstance, patch);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [FocusWithinHostComponent] }).compileComponents();
+  });
+
+  afterEach(() => {
+    moveFocus(null);
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  it('畫面畫出來之後把 focusWithin 改掉：照畫出來時的算（聽的事件與「焦點還在不在」用同一個值）', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    fixture.componentInstance.within = false;
+    fixture.detectChanges();
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).withContext('裡面拿到焦點').toBeTrue();
+    hover();
+    leave();
+    tick();
+    expect(shown()).withContext('滑鼠經過再移開，焦點還在裡面').toBeTrue();
+  }));
+
+  it('用 Esc 關掉鍵盤叫出的提示後，滑過再出現的：滑鼠移開就收', fakeAsync(() => {
+    render({ trigger: 'keyboard', esc: true });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.in1').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    tick();
+    expect(shown()).withContext('Esc 收起').toBeFalse();
+    hover();
+    tick(300);
+    expect(shown()).withContext('滑過出現').toBeTrue();
+    leave();
+    tick();
+    expect(shown()).withContext('移開').toBeFalse();
+  }));
+
+  it('焦點在 host 裡面移動時，焦點怎麼來的照第一次記：鍵盤移進來、之後動了滑鼠、程式把焦點移到裡面另一顆，字才出現也照鍵盤顯示', fakeAsync(() => {
+    render({ trigger: 'keyboard', appears: true, text: '' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    pointer();
+    moveFocus(el('.in2'));
+    fixture.componentInstance.text = '說明';
+    fixture.detectChanges();
+    tick(300);
+    expect(shown()).toBeTrue();
+  }));
+
+  it('焦點在 host 裡面移動不算離開：之後滑鼠經過再移開，提示留著', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    moveFocus(el('.in2'));
+    tick();
+    hover();
+    leave();
+    tick();
+    expect(shown()).toBeTrue();
+  }));
+
+  it('appTooltipHideOnPress：用鍵盤移到後按下，提示收起、焦點留著；之後滑過照常、移開就收', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).withContext('鍵盤移到').toBeTrue();
+    el('.in1').click();
+    tick();
+    expect(shown()).withContext('按下').toBeFalse();
+    expect(document.activeElement).withContext('焦點留著').toBe(el('.in1'));
+    hover();
+    tick(300);
+    expect(shown()).withContext('滑過').toBeTrue();
+    leave();
+    tick();
+    expect(shown()).withContext('移開').toBeFalse();
+  }));
+
+  it('appTooltipHideOnPress：還在等 0.3 秒時按下，之後也不出現', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(100);
+    el('.in1').click();
+    tick(300);
+    expect(shown()).toBeFalse();
+  }));
+
+  it('appTooltipHideOnPress：滑過出現的，點了不收（滑鼠還停在上面）', fakeAsync(() => {
+    render({ trigger: 'keyboard', press: true });
+    pointer();
+    hover();
+    tick(300);
+    el('.in1').click();
+    tick();
+    expect(shown()).toBeTrue();
+    leave();
+    tick();
+  }));
+
+  it('沒開 appTooltipHideOnPress（預設）：按下不收（原本的行為不變）', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.in1').click();
+    tick();
+    expect(shown()).toBeTrue();
+  }));
+
+  it('keyboard 觸發、最後一次操作是滑鼠：拿到焦點時不回到 Angular 的 zone（不多跑一輪整頁變更偵測）', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    const zone = TestBed.inject(NgZone);
+    const run = spyOn(zone, 'run').and.callThrough();
+    pointer();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).toBeFalse();
+    expect(run).not.toHaveBeenCalled();
   }));
 });
 

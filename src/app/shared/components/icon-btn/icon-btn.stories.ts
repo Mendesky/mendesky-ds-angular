@@ -444,6 +444,7 @@ export const Loading: Story = {
 /**
  * 用鍵盤移到時的提示（2026-12-28）：Tab 移到圖示按鈕，0.3 秒後出現提示；滑鼠點了不會因為焦點出現。
  * 停用的 Tab 跳過（滑過照常出現），載入中的停得到。「更多選項」打開選單，用 Esc 關掉、焦點回到按鈕時會出現提示。
+ * 按下按鈕（Enter、空白鍵）提示收起。「文字顏色」打開的浮層裡放的也是圖示按鈕：在選單裡按 Esc 直接關浮層，不先只關提示。
  * scripts/check-icon-btn-tooltip.mjs 用這一頁在真的 Chromium、WebKit、Firefox 上量（看 data-ib 標記）
  */
 export const KeyboardTooltip: Story = {
@@ -473,10 +474,28 @@ export const KeyboardTooltip: Story = {
             </app-action-menu>
           }
         </div>
+        <div style="position:relative;display:inline-block;">
+          <app-icon-btn data-ib="color" propClass="Normal" size="24" ariaLabel="文字顏色" tooltip="文字顏色"
+            [ariaExpanded]="colorOpen" (btnClick)="colorOpen = !colorOpen">
+            <app-icon name="TextColor" size="24"></app-icon>
+          </app-icon-btn>
+          @if (colorOpen) {
+            <app-action-menu ariaLabel="文字顏色" (closeMenu)="colorOpen = false">
+              <div style="display:flex;gap:4px;padding:4px;">
+                <app-icon-btn data-ib-swatch propClass="SectionBtn" size="16" tooltip="紅色" ariaLabel="紅色 文字顏色" (btnClick)="colorOpen = false">
+                  <app-icon name="TextColor" size="16"></app-icon>
+                </app-icon-btn>
+                <app-icon-btn propClass="SectionBtn" size="16" tooltip="藍色" ariaLabel="藍色 文字顏色" (btnClick)="colorOpen = false">
+                  <app-icon name="TextColor" size="16"></app-icon>
+                </app-icon-btn>
+              </div>
+            </app-action-menu>
+          }
+        </div>
         <button type="button" data-ib-after>後一個</button>
       </div>
     `,
-    props: { open: false },
+    props: { open: false, colorOpen: false },
     moduleMetadata: { imports: [IconBtnComponent, IconComponent, ActionMenuComponent, MenuItemComponent] },
   }),
 };

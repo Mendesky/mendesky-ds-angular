@@ -7,6 +7,10 @@
 //   提示看得到時按 Esc：只收起提示，焦點留在按鈕上，document 收不到；再按一次才收得到。
 //   停用：Tab 跳過；滑過照常顯示。載入中：Tab 停得到，顯示提示。
 //   打開選單的按鈕：用 Enter 打開、Esc 關掉，焦點回到按鈕並顯示提示；用滑鼠打開、點選項關掉，焦點回到按鈕但不顯示。
+//   按下按鈕（Enter）：提示收起，焦點留著（打開的浮層沒搬焦點時，提示才不會浮在上面、吃掉關浮層的 Esc）。
+//   焦點在按鈕上時被停用：提示收起。
+//   浮層裡的圖示按鈕（富文字「文字顏色」的色票）：用 Enter 打開、焦點進到色票顯示色票的提示；第一次 Esc 就關浮層，焦點回到按鈕。
+//   滑鼠點過按鈕、只按了 Cmd（Cmd+Tab 切視窗時頁面只收到 Cmd）再把焦點還給按鈕（照切回視窗時瀏覽器的順序補發）：不顯示。
 //
 // 自己驗自己：--break-js '<js>' 在頁面載入後執行一段程式（例：把裡面按鈕的 focusin 攔下來，Tab 的格子要紅）。
 //
@@ -18,7 +22,9 @@ import { serve } from './check-button-colors.mjs';
 
 export const STORY = 'icon-btn--keyboard-tooltip';
 /** 範例裡的按鈕（data-ib）與提示文字 */
-export const TIPS = { plain: '新增（N）', disabled: '刪除', loading: '產生 PDF 中…', menu: '更多選項' };
+export const TIPS = { plain: '新增（N）', disabled: '刪除', loading: '產生 PDF 中…', menu: '更多選項', color: '文字顏色' };
+/** 浮層裡第一個色票的提示 */
+export const SWATCH_TIP = '紅色';
 /** 提示框跟按鈕的距離（定位服務的 gap） */
 export const GAP = 8;
 /** 提示框 300ms 才出現；量的時候多等一點 */
@@ -58,10 +64,14 @@ export async function checkIconBtnTooltip(dir, { breakJs = '', browsers = Object
     await page.goto(`${base}${STORY}`);
     await page.waitForSelector(btn('plain'), { timeout: 15000 });
     await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }' });
-    // document 收到幾次 Esc（看外層收不收得到）
+    // document 收到幾次 Esc（看外層收不收得到）；最後一次按鍵、最後一個提示框放進畫面的時間（量「0.3 秒才出現」，不受測試程式自己慢影響）
     await page.evaluate(() => {
       window.__esc = 0;
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.__esc++; });
+      window.addEventListener('keydown', () => { window.__keyAt = performance.now(); }, true);
+      new MutationObserver((ms) => {
+        for (const m of ms) for (const n of m.addedNodes) if (n.nodeName === 'APP-TOOLTIP-PORTAL') window.__tipAt = performance.now();
+      }).observe(document.body, { childList: true });
     });
     if (breakJs) await page.evaluate(breakJs);
     await page.evaluate(() => document.fonts.ready);
@@ -97,14 +107,16 @@ export async function checkIconBtnTooltip(dir, { breakJs = '', browsers = Object
 
       await cell(`${bname}・Tab 移到按鈕：顯示提示，在按鈕上方 ${GAP}px`, async () => {
         await p.focus('[data-ib-before]');
+        await p.evaluate(() => { window.__tipAt = null; });
         await p.keyboard.press(TAB);
         if (!(await activeIs(p, btn('plain')))) return '焦點不在按鈕上';
-        await p.waitForTimeout(150);
-        if ((await tips(p)).length) return '0.15 秒就出現（應該 0.3 秒）';
         await p.waitForTimeout(SHOW_WAIT);
         const t = await tips(p);
         const miss = onlyTip(t, TIPS.plain);
         if (miss) return miss;
+        // 按鍵到提示框放進畫面：在頁面裡量，不受測試程式等待的誤差影響
+        const delay = await p.evaluate(() => window.__tipAt - window.__keyAt);
+        if (!(delay >= 280)) return `按鍵後 ${Math.round(delay)}ms 就出現（應該 0.3 秒）`;
         const b = await rectOf(p, btn('plain'));
         const gap = b.top - t[0].bottom;
         return Math.abs(gap - GAP) <= 1.5 ? '' : `跟按鈕的距離是 ${gap.toFixed(1)}px`;
@@ -219,10 +231,77 @@ export async function checkIconBtnTooltip(dir, { breakJs = '', browsers = Object
         await p.mouse.click(item.x, item.y);
         await p.waitForTimeout(200);
         if (await p.$('[data-ib-item]')) return '選單沒關';
+        // 焦點真的回到按鈕，「不顯示」才有意義（沒回來時這格會空過）
+        if (!(await activeIs(p, btn('menu')))) return '焦點沒回到按鈕';
         await p.mouse.move(5, 480);
         await p.waitForTimeout(SHOW_WAIT);
         const t = await tips(p);
         return t.length === 0 ? '' : `出現提示 ${JSON.stringify(t.map((x) => x.text))}`;
+      });
+
+      await cell(`${bname}・按下按鈕（Enter）：提示收起，焦點留著`, async () => {
+        await tabToPlain(p, TAB);
+        if ((await tips(p)).length !== 1) return '沒有提示可以收';
+        await p.keyboard.press('Enter');
+        await p.waitForTimeout(SHOW_WAIT);
+        if (!(await activeIs(p, btn('plain')))) return '焦點離開了按鈕';
+        const t = await tips(p);
+        return t.length === 0 ? '' : `按下後還有提示 ${JSON.stringify(t.map((x) => x.text))}`;
+      });
+
+      await cell(`${bname}・焦點在按鈕上時被停用：提示收起`, async () => {
+        await tabToPlain(p, TAB);
+        if ((await tips(p)).length !== 1) return '沒有提示';
+        // 跟 [disabled] 綁定做的事一樣：設按鈕的 disabled
+        await p.evaluate((s) => { document.querySelector(s).disabled = true; }, btn('plain'));
+        await p.waitForTimeout(300);
+        const t = await tips(p);
+        await p.evaluate((s) => { document.querySelector(s).disabled = false; }, btn('plain'));
+        return t.length === 0 ? '' : `停用後還有提示 ${JSON.stringify(t.map((x) => x.text))}`;
+      });
+
+      await cell(`${bname}・浮層裡的圖示按鈕：Enter 打開、焦點進到色票顯示提示；第一次 Esc 就關浮層，焦點回到按鈕並顯示提示`, async () => {
+        await p.focus(btn('menu'));
+        await p.keyboard.press(TAB);
+        if (!(await activeIs(p, btn('color')))) return 'Tab 沒停在「文字顏色」';
+        await p.waitForTimeout(SHOW_WAIT);
+        await p.keyboard.press('Enter');
+        await p.waitForSelector('[data-ib-swatch]', { timeout: 3000 });
+        await p.waitForTimeout(SHOW_WAIT);
+        if (!(await activeIs(p, '[data-ib-swatch] button.icon-btn'))) return '焦點沒進到第一個色票';
+        const inGrid = await tips(p);
+        const miss = onlyTip(inGrid, SWATCH_TIP);
+        if (miss) return `浮層開著時：${miss}`;
+        await p.keyboard.press('Escape');
+        await p.waitForTimeout(200);
+        if (await p.$('[data-ib-swatch]')) return '第一次 Esc 沒關浮層（被色票的提示吃掉）';
+        if (!(await activeIs(p, btn('color')))) return '焦點沒回到按鈕';
+        await p.waitForTimeout(SHOW_WAIT);
+        return onlyTip(await tips(p), TIPS.color);
+      });
+
+      await cell(`${bname}・滑鼠點過按鈕、只按了 Cmd 再把焦點還給按鈕（Cmd+Tab 切回來）：不顯示`, async () => {
+        await p.focus('[data-ib-after]');
+        await p.mouse.move(5, 480);
+        await p.waitForTimeout(200);
+        const b = await rectOf(p, btn('plain'));
+        await p.mouse.click(b.x, b.y);
+        await p.mouse.move(5, 480);
+        await p.waitForTimeout(SHOW_WAIT);
+        if ((await tips(p)).length) return '點完就有提示';
+        // 頁面只收到 Cmd（Tab 被系統拿走）；切回來時瀏覽器把焦點還給原本的元素：blur、focusout 不帶 relatedTarget，再 focus、focusin。
+        // 測試瀏覽器切不了真的視窗，這段照那個順序補發（Safari 點按鈕不給焦點，照樣補發在按鈕上，量的是同一段判斷）
+        await p.keyboard.press('Meta');
+        await p.evaluate((s) => {
+          const el = document.querySelector(s);
+          el.dispatchEvent(new FocusEvent('blur'));
+          el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+          el.dispatchEvent(new FocusEvent('focus'));
+          el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        }, btn('plain'));
+        await p.waitForTimeout(SHOW_WAIT);
+        const t = await tips(p);
+        return t.length === 0 ? '' : `切回來後出現提示 ${JSON.stringify(t.map((x) => x.text))}`;
       });
 
       await p.context().close();
@@ -235,7 +314,7 @@ export async function checkIconBtnTooltip(dir, { breakJs = '', browsers = Object
 }
 
 /** 每個瀏覽器量的格數 */
-export const PER_BROWSER = 10;
+export const PER_BROWSER = 14;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);

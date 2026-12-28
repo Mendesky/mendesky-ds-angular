@@ -167,9 +167,17 @@ export function isRealPointerMove(event: Event): boolean {
  * 監聽加在 zone.js 的根 zone（Angular 的 zone 外面）：這支檔案若在延遲載入的區塊裡、於 Angular 的 zone 內載入，
  * 每按一次鍵盤、每動一下滑鼠都會多跑一次畫面更新
  */
+/**
+ * 切視窗、切分頁會單獨按下的修飾鍵（Cmd+Tab、Alt+Tab、Ctrl+Tab）。Shift 不在裡面：它不用來離開頁面，
+ * 單按 Shift 一直被當成「改用鍵盤」（測試與範例網站檢查也用它切到鍵盤），照舊算鍵盤
+ */
+const MODIFIER_KEYS = new Set(['Meta', 'Alt', 'Control', 'OS', 'AltGraph', 'Hyper', 'Super', 'Fn', 'FnLock']);
+
 if (typeof document !== 'undefined') {
   const listen = (): void => {
-    document.addEventListener('keydown', () => { lastInput = 'keyboard'; }, true);
+    // 只按修飾鍵不算：Cmd+Tab、Alt+Tab 切視窗時頁面只收到修飾鍵，切回來焦點回到原本的元素，
+    // 算成鍵盤的話，用滑鼠點過的按鈕會跳出「用鍵盤移到時」才有的提示（2026-12-28 審查 2）。Cmd+C 這類組合鍵另一個鍵照算
+    document.addEventListener('keydown', (e) => { if (!MODIFIER_KEYS.has(e.key)) lastInput = 'keyboard'; }, true);
     document.addEventListener('pointerdown', (e) => {
       lastInput = 'pointer';
       lastPointer = e.pointerType;

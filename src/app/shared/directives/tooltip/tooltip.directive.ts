@@ -118,6 +118,14 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   @Input() appTooltipFocusWithin = false;
 
+  /**
+   * 按下 host（點擊，含在按鈕上按 Enter、空白鍵）時，收起「因為焦點出現」的提示（opt-in）。
+   * 給按下去會打開東西的按鈕：打開的浮層若沒有把焦點搬進去（例：預覽視窗只聽 document 的 Esc），
+   * 提示會一直浮在上面，第一次 Esc 也會被提示吃掉（2026-12-28 審查 1）。
+   * 滑過出現的不收（滑鼠還停在上面，移開就收）；收起後焦點還在，要等焦點離開再回來才會再因焦點出現
+   */
+  @Input() appTooltipHideOnPress = false;
+
   /** 換掉滑過的元素：拿掉舊的滑進、滑出監聽，掛到新的上（ngOnInit 設好；zone 外執行） */
   private _bindHover: ((target: HTMLElement) => void) | null = null;
   private _unbindHover: (() => void) | null = null;
@@ -156,6 +164,8 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    * 字剛出現時看這個，不看「最後一次操作」：焦點來了之後又動了滑鼠、按了別的鍵，焦點怎麼來的不會變
    */
   private _focusFromKeyboard = false;
+  /** appTooltipFocusWithin 在畫面畫出來時的值：聽哪種焦點事件、「焦點還在不在」都看這個，之後改輸入不算（2026-12-28 審查 nit） */
+  private _within = false;
   /** appTooltipExclusive 打開時，在 document 聽焦點移到別處；關掉時移除 */
   private _focusAwayListener: ((e: FocusEvent) => void) | null = null;
 
@@ -192,7 +202,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     // 下拉的選項、選取框一律掛著有字的提示，沒被切掉的滑進滑出也回到 zone 的話，每一下都跑整頁變更偵測（2026-12-23 第一輪審查 H）
     const wouldShow = () => active() || (!!this.text && (!this.appTooltipOnlyWhenTruncated || this._isTruncated()));
     // 聽哪一種焦點事件：預設只看 host 本身（focus、blur 不冒泡）；appTooltipFocusWithin 改聽會冒泡的 focusin、focusout
-    const within = this.appTooltipFocusWithin;
+    const within = (this._within = this.appTooltipFocusWithin);
     const focusType = within ? 'focusin' : 'focus';
     const blurType = within ? 'focusout' : 'blur';
     // 焦點在 host 裡面移動（例：裡面兩顆按鈕之間）：前一個的 focusout 不算離開，後一個的 focusin 也不算新拿到焦點（焦點怎麼來的照第一次記的）。
@@ -221,10 +231,12 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
       };
       this._bindHover(this.appTooltipHoverTarget ?? host);
       offs.push(
-        listen(focusType, (e) => { if (!movedWithin(e)) this.onFocus(); }, wouldShow),
+        // keyboard 觸發而焦點不是用鍵盤移來的（滑鼠點了按鈕）：onFocus 什麼都不做，不回到 zone（2026-12-28 審查 nit）
+        listen(focusType, (e) => { if (!movedWithin(e)) this.onFocus(); }, () => (this.appTooltipFocusTrigger !== 'keyboard' || this._focusFromKeyboard) && wouldShow()),
         listen(blurType, (e) => { if (!movedWithin(e)) this._onBlur(); }, active),
         listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e), () => this.appTooltipShowOnTap && !!this.text),
         listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e), () => this.appTooltipEscapeStops && this._portalRef !== null),
+        listen('click', () => this._onPress(), () => this.appTooltipHideOnPress && this._focusActive && active()),
       );
     });
   }
@@ -361,6 +373,17 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   private _onKeydown(event: KeyboardEvent): void {
     if (!this.appTooltipEscapeStops || event.key !== 'Escape' || !this.isShown) return;
     event.stopPropagation();
+    // 關掉的是焦點叫出的提示：之後滑過再出現的，滑鼠移開要照常收（2026-12-28 審查 nit）
+    this._focusActive = false;
+    this._hide();
+  }
+
+  /**
+   * appTooltipHideOnPress：按下 host 時收起因為焦點出現的提示（也取消排著的顯示）。
+   * 焦點不再算數，要離開再回來才會再因焦點出現。滑過出現的不會進來：監聽的 needed 只在 _focusActive 時才回到這裡
+   */
+  private _onPress(): void {
+    this._focusActive = false;
     this._hide();
   }
 
@@ -368,7 +391,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
   private _hasFocus(): boolean {
     const host = this.el.nativeElement as HTMLElement;
     const active = document.activeElement;
-    return active === host || (this.appTooltipFocusWithin && active instanceof Node && host.contains(active));
+    return active === host || (this._within && active instanceof Node && host.contains(active));
   }
 
   private _isTruncated(): boolean {
@@ -486,7 +509,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     const portalEl = this._portalRef.location.nativeElement as HTMLElement;
     this.appRef.detachView(this._portalRef.hostView);
     this._portalRef.destroy();
-    // 自己掛到 body 上的，自己拿掉。使用端開了 Angular 動畫時，destroy 的移除排到這一輪畫面更新結束才做；
+    // 自己掛到 body 上的，自己拿掉。使用端開了 Angular 動畫時，上面 detachView、destroy 從畫面拿掉元素的動作排到這一輪畫面更新結束才做；
     // 焦點若在更新之後才移走（對話框畫好後把焦點放進去），就排到下一輪，之後沒操作就一直留著、蓋在對話框上（2026-12-28 平台實測）。
     // 動畫引擎輪到它時發現已經不在畫面上，就不再動它
     portalEl.remove();
