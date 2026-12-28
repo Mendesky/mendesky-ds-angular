@@ -23,6 +23,7 @@ test('腳本量的範例在：膠囊＋前置標籤（灰底），第 4 顆停�
   assert.ok(!values.slice(0, 3).some((v) => v.includes('disabled')), '前 3 顆沒停用');
 });
 
-test('CI 有跑這支檢查', () => {
-  assert.match(ci, /node scripts\/check-tabs-select\.mjs storybook-static/);
+test('CI 有跑這支檢查，而且加量 Firefox（空白處點兩下會選到字只有 Firefox 看得到，2026-12-29）', () => {
+  assert.match(ci, /node scripts\/check-tabs-select\.mjs storybook-static --firefox/);
+  assert.match(ci, /playwright install[^\n]*firefox/);
 });

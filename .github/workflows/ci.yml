@@ -81,7 +81,7 @@ jobs:
           cache: npm
       - run: npm ci
       # webkit：check-option-colors 有一格要在 WebKit 量（Safari 把滑鼠點開選單後程式放的焦點也當成 :focus-visible）
-      # firefox：check-icon-btn-tooltip 三家都量。點按鈕給不給焦點看瀏覽器和作業系統（Mac 的 WebKit 不給）；CI 跑在 Linux，Mac 那條路要在 Mac 上跑這支檢查才量得到
+      # firefox：check-icon-btn-tooltip、check-tabs-select 三家都量。點按鈕給不給焦點看瀏覽器和作業系統（Mac 的 WebKit 不給）；CI 跑在 Linux，Mac 那條路要在 Mac 上跑這支檢查才量得到
       - run: npx playwright install --with-deps chromium webkit firefox
       - run: node --test scripts/smoke-storybook.browser.mjs
       - run: node --test scripts/story-height.browser.mjs
@@ -107,7 +107,7 @@ jobs:
       - run: node scripts/check-select-truncate.mjs storybook-static
       # 勾選標籤群組：整組只停一次 Tab、方向鍵與 Home／End、停用的跳過、Tab 出去再回來停在原處、報讀名稱、390px 換行；Chromium＋WebKit 用真的鍵盤量
       - run: node scripts/check-chip-group-keys.mjs storybook-static
-      # 頁籤的字可以反白：選中那顆拖曳、點兩下三下會反白且不切換；沒選中那顆拖曳、點兩下三下只切換不反白；點了焦點在頁籤上、複製不帶報讀逗號、方向鍵後焦點還在、空白鍵 Enter 不捲頁面；Chromium＋WebKit 用真的滑鼠、鍵盤量
-      - run: node scripts/check-tabs-select.mjs storybook-static
+      # 頁籤的字可以反白：選中那顆拖曳、點兩下三下會反白且不切換；沒選中那顆拖曳、點兩下三下只切換不反白；頁籤列上的空白點兩下不反白；點了焦點在頁籤上、複製不帶報讀逗號、方向鍵後焦點還在、空白鍵 Enter 不捲頁面；Chromium＋WebKit＋Firefox 用真的滑鼠、鍵盤量（空白處點兩下會選到字只有 Firefox 看得到）
+      - run: node scripts/check-tabs-select.mjs storybook-static --firefox
       # 圖示按鈕用鍵盤移到時的提示：Tab 顯示、滑鼠點不顯示、按下就收、Esc 只關提示、停用跳過、焦點在上面時被停用就收、載入中停得到、選單關掉焦點回來、浮層裡的色票 Esc 直接關、只按 Cmd 切回來不顯示；Chromium＋WebKit＋Firefox 用真的鍵盤量
       - run: node scripts/check-icon-btn-tooltip.mjs storybook-static
