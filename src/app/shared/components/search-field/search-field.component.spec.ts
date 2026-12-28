@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalShellComponent } from '../modal-shell/modal-shell.component';
 import { SearchFieldAppearance, SearchFieldComponent, SearchFieldSize } from './search-field.component';
+import { finishAnimations } from '../../testing/animations';
 
 /**
  * app-search-field 契約（2026-11-11，原型 https://claude.ai/artifact/NbQwYY3W5xjTKB3esBsQw5 版本二＋嵌入外觀自帶標頭列）：
@@ -394,8 +395,8 @@ describe('SearchFieldComponent', () => {
       expect(cs.outlineStyle).toBe('none');
     });
 
-    // 底線換色有 0.15 秒過渡，等過渡結束再讀顏色
-    const afterTransition = (): Promise<void> => new Promise(r => setTimeout(r, 250));
+    // 底線換色有 0.15 秒過渡：直接跳到終點再讀顏色，不等時間（見 finishAnimations 的說明）
+    const afterTransition = async (): Promise<void> => finishAnimations();
 
     it('游標在輸入框時底線變藍，不畫外圍焦點框；離開後變回灰', async () => {
       input().focus();
