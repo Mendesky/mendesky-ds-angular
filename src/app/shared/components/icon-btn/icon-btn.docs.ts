@@ -71,7 +71,7 @@ export const iconBtnDoc: ComponentApi = {
       name: 'tooltip',
       type: 'string',
       default: "''",
-      desc: 'tooltip 文字，有值才顯示',
+      desc: 'tooltip 文字，有值才顯示。滑鼠停在按鈕上 0.3 秒後出現；停用時滑過也會出現。用鍵盤（Tab）移到按鈕上也會出現，焦點離開才收起，滑鼠經過再移開不收（2026-12-28 起）。用滑鼠點了按鈕、或焦點被程式移過來（例如選單用滑鼠點選項關掉後）不會因為焦點出現；用 Esc、Enter 關掉選單、焦點回到按鈕時會出現。看得到時按 Esc 只收起提示，焦點留在按鈕上，外層的對話框不跟著關，再按一次才往外傳。停用的按鈕 Tab 停不到；載入中的停得到，也會出現',
     },
     {
       name: 'tooltipPos',

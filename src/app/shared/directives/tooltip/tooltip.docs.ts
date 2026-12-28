@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const tooltipDirectiveDoc: ComponentApi = {
   id: 'tooltip-directive',
   selector: '[appTooltip]',
-  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears · [appTooltipIsTruncated] · [appTooltipHoverTarget]',
+  summary: '[appTooltip]="text" · appTooltipDirection: top|bottom|left|right · appTooltipStyle: default|warning|grey · appTooltipOnlyWhenTruncated · appTooltipWrap · appTooltipFocusTrigger: any|keyboard · appTooltipShowOnTap · appTooltipExclusive · appTooltipEscapeStops · [appTooltipFallbackPlacements] · appTooltipShowWhenTextAppears · [appTooltipIsTruncated] · [appTooltipHoverTarget] · appTooltipFocusWithin',
   props: [
     {
       name: 'appTooltip',
@@ -77,6 +77,12 @@ export const tooltipDirectiveDoc: ComponentApi = {
       desc: '滑過哪個元素算「滑過」。null 就是 host。給了之後滑進、滑出只看這個元素；提示照樣對著 host 定位，焦點照樣看 host。給提示對著一小段字、但整塊都該算滑過的使用端：例如下拉的全名提示對著文字，滑過選項整列、選取框整格（含箭頭與留白）都顯示（2026-12-23）。之後換成別的元素也跟著換；滑過顯示中換掉、滑鼠又不在新的元素上，提示關掉',
     },
     {
+      name: 'appTooltipFocusWithin',
+      type: 'boolean',
+      default: 'false',
+      desc: 'host 裡面的元素拿到焦點也算拿到焦點。沒開時只看 host 本身：focus、blur 不會冒泡，host 是外框、真正拿焦點的是裡面的按鈕時，用 Tab 移過去提示不會出現。開了之後焦點進到 host 裡面就照拿到焦點處理（appTooltipFocusTrigger、appTooltipShowWhenTextAppears、appTooltipEscapeStops 都照常），焦點在 host 裡面移動不算離開，移到 host 外面才關；滑鼠經過再移開也不關。畫面畫出來時決定，之後改不算。給提示非掛在外框不可的使用端：app-icon-btn 的提示掛在外框，停用的按鈕收不到滑鼠事件，停用時滑過的提示才顯示得出來（2026-12-28）',
+    },
+    {
       name: 'appTooltipShowWhenTextAppears',
       type: 'boolean',
       default: 'false',
@@ -104,7 +110,7 @@ export const tooltipDirectiveDoc: ComponentApi = {
     },
   ],
   usageNotes: [
-    'app-icon-btn 已內建 appTooltip：透過它的 tooltip 與 tooltipPos 兩個 input 設定；disabled 狀態下 tooltip 仍正常顯示，因為 appTooltip 綁在 app-icon-btn 的 wrapper div 上。',
+    'app-icon-btn 已內建 appTooltip：透過它的 tooltip 與 tooltipPos 兩個 input 設定；disabled 狀態下 tooltip 仍正常顯示，因為 appTooltip 綁在 app-icon-btn 的 wrapper div 上。焦點落在裡面的按鈕，所以它開了 appTooltipFocusWithin：用鍵盤移到按鈕上也會出現（2026-12-28 起；之前 Tab 移過去不會出現）。',
     '本體說的 tooltip「換行選項」在 Angular 是 appTooltipWrap：長字串（檔名、使用者自填標題）在 host 加上 [appTooltipWrap]="true"（2026-10-13 加回，選用、預設 false）。',
     { type: 'info', content: '觸控裝置（手機、平板，沒有滑鼠的裝置）上 tooltip 不會出現，電腦不論視窗多窄都照常顯示。判斷條件是 (hover: none) and (pointer: coarse)，跟 mendesky-web 判斷觸控裝置的條件一樣。只靠 tooltip 傳達的資訊，在觸控裝置上要另外找地方放。例外：開了 appTooltipShowOnTap 的（停用原因），觸控裝置上點一下就出現。' },
     '使用端要自己接 Esc 時看 isShown（唯讀，提示框現在開著、而且看得到沒有；排著要開、還沒開的不算，觸控裝置上被藏起來的也不算，這時 Esc 照常處理，2026-12-23）：例如 app-select 的選取框自己先處理 Esc，全名提示開著時第一次 Esc 只呼叫 onHide() 關提示，焦點留著、不往外傳（2026-12-22）。',

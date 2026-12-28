@@ -1,7 +1,13 @@
+<!-- 提示掛在外框不掛在按鈕：停用的按鈕收不到滑鼠事件，停用時滑過的提示靠外框才顯示得出來。
+     焦點落在裡面的按鈕，所以要 appTooltipFocusWithin，用鍵盤移過來才看得到提示。
+     跟 app-button 的停用原因、app-select 的完整名稱一樣：只有用鍵盤移來才因為焦點顯示，看得到時第一次 Esc 只關提示 -->
 <div class="icon-btn-wrap"
      [class.icon-btn-wrap--loading]="busy"
      [appTooltip]="displayTooltip"
      [appTooltipDirection]="resolvedTooltipDir"
+     [appTooltipFocusWithin]="true"
+     appTooltipFocusTrigger="keyboard"
+     [appTooltipEscapeStops]="true"
      (click)="onWrapClick($event)">
   <button
     class="icon-btn"

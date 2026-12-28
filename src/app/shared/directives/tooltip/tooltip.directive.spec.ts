@@ -1,4 +1,5 @@
-import { Component, NgZone } from '@angular/core';
+import { Component, Injector, NgZone, afterNextRender } from '@angular/core';
+import { provideAnimations } from '@angular/platform-browser/animations';
 import { ApplicationRef } from '@angular/core';
 import { TestBed, ComponentFixture, fakeAsync, tick } from '@angular/core/testing';
 import { TooltipDirective } from './tooltip.directive';
@@ -1063,4 +1064,233 @@ describe('TooltipDirective — appTooltipHoverTarget', () => {
     tick(300);
     expect(shown()).toBeFalse();
   }));
+});
+
+/**
+ * appTooltipFocusWithin（2026-12-28）：host 裡面的東西拿到焦點也算。
+ * 給 host 是外框、真正拿焦點的是裡面那顆按鈕的使用端（#icon-btn：提示掛在外框，停用的按鈕收不到滑鼠事件，停用時的提示才顯示得出來）。
+ * focus、blur 不會冒泡，掛在外框上收不到裡面按鈕的；開了這個改聽 focusin、focusout，焦點在 host 裡面移動不算離開
+ */
+
+/**
+ * 把焦點移到 to（null＝移走）。CI 視窗沒焦點時瀏覽器不發焦點事件，這時照瀏覽器的順序手動補發
+ * （blur、focusout 帶要拿到焦點的元素；focus、focusin 帶剛失去焦點的元素），測試才不會因此失準
+ */
+function moveFocus(to: HTMLElement | null): void {
+  const from = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  const real = document.hasFocus();
+  if (to) to.focus();
+  else from?.blur();
+  if (real) return;
+  if (from) {
+    from.dispatchEvent(new FocusEvent('blur', { relatedTarget: to }));
+    from.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }));
+  }
+  if (to && document.activeElement === to) {
+    to.dispatchEvent(new FocusEvent('focus', { relatedTarget: from }));
+    to.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: from }));
+  }
+}
+
+@Component({
+  standalone: true,
+  imports: [TooltipDirective],
+  template: `
+    <div class="host" [appTooltip]="text" [appTooltipFocusWithin]="within" [appTooltipFocusTrigger]="trigger"
+      [appTooltipEscapeStops]="esc" [appTooltipShowWhenTextAppears]="appears">
+      <button class="in1" type="button">一</button>
+      <button class="in2" type="button">二</button>
+    </div>
+    <button class="out" type="button">外面</button>
+  `,
+})
+class FocusWithinHostComponent {
+  text = '說明';
+  within = true;
+  trigger: 'any' | 'keyboard' = 'any';
+  esc = false;
+  appears = false;
+}
+
+describe('TooltipDirective — appTooltipFocusWithin', () => {
+  let fixture: ComponentFixture<FocusWithinHostComponent>;
+  const el = (sel: string) => fixture.nativeElement.querySelector(sel) as HTMLElement;
+  const shown = () => document.querySelector('app-tooltip-portal') !== null;
+  const pointer = () => document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  const keyboard = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+  /** 每次重新建：appTooltipFocusWithin 在畫面畫出來時決定聽哪種焦點事件 */
+  function render(patch: Partial<FocusWithinHostComponent> = {}): void {
+    fixture = TestBed.createComponent(FocusWithinHostComponent);
+    Object.assign(fixture.componentInstance, patch);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [FocusWithinHostComponent] }).compileComponents();
+  });
+
+  afterEach(() => {
+    moveFocus(null);
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  it('沒開（預設）：裡面的按鈕拿到焦點不顯示（原本的行為不變）', fakeAsync(() => {
+    render({ within: false });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).toBeFalse();
+  }));
+
+  it('開了：裡面的按鈕拿到焦點就顯示；焦點移到 host 外面就關', fakeAsync(() => {
+    render();
+    pointer();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).withContext('裡面拿到焦點').toBeTrue();
+    moveFocus(el('.out'));
+    tick();
+    expect(shown()).withContext('移到外面').toBeFalse();
+  }));
+
+  it('開了＋keyboard：最後一次操作是滑鼠不顯示；是鍵盤才顯示', fakeAsync(() => {
+    render({ trigger: 'keyboard' });
+    pointer();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).withContext('滑鼠').toBeFalse();
+    moveFocus(el('.out'));
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).withContext('鍵盤').toBeTrue();
+  }));
+
+  it('焦點在 host 裡面移動（一 → 二）：不算離開，提示留著、不重排', fakeAsync(() => {
+    render();
+    moveFocus(el('.in1'));
+    tick(300);
+    const before = document.querySelector('app-tooltip-portal');
+    expect(before).not.toBeNull();
+    moveFocus(el('.in2'));
+    tick(300);
+    expect(document.querySelector('app-tooltip-portal')).withContext('同一個提示框').toBe(before);
+  }));
+
+  it('焦點離開到視窗外（relatedTarget 是 null）：關', fakeAsync(() => {
+    render();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).toBeTrue();
+    moveFocus(null);
+    tick();
+    expect(shown()).toBeFalse();
+  }));
+
+  it('焦點讓它出現的：滑鼠經過再移開不關（焦點還在 host 裡面）', fakeAsync(() => {
+    render();
+    moveFocus(el('.in1'));
+    tick(300);
+    el('.host').dispatchEvent(new MouseEvent('mouseenter'));
+    el('.host').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    expect(shown()).toBeTrue();
+  }));
+
+  it('appTooltipShowWhenTextAppears：焦點在裡面的按鈕上時字才出現，接著顯示', fakeAsync(() => {
+    render({ text: '', appears: true, trigger: 'keyboard' });
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(shown()).toBeFalse();
+    fixture.componentInstance.text = '說明';
+    fixture.detectChanges();
+    tick(300);
+    expect(shown()).toBeTrue();
+  }));
+
+  it('appTooltipEscapeStops：焦點在裡面的按鈕上按 Esc，只關提示框、不往外傳', fakeAsync(() => {
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    document.addEventListener('keydown', onDoc);
+    try {
+      render({ esc: true });
+      moveFocus(el('.in1'));
+      tick(300);
+      expect(shown()).toBeTrue();
+      el('.in1').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(shown()).toBeFalse();
+      expect(outer).toBe(0);
+    } finally {
+      document.removeEventListener('keydown', onDoc);
+    }
+  }));
+});
+
+/**
+ * 使用端開了 Angular 動畫（provideAnimations）：元素的移除不會馬上做，排到這一輪畫面更新結束時才一起做。
+ * 焦點若在畫面更新「之後」才被移走（例：對話框打開、內容畫好後把焦點放到第一顆按鈕），
+ * 這時關掉提示，移除就會排到下一輪；之後沒有任何操作，提示框就一直留在畫面上，蓋在對話框上面。
+ * 平台用鍵盤在「版本更新」圖示按鈕上按 Enter 打開對話框時實際出現（2026-12-28 臨時 server 實測）。
+ * DS 的範例網站沒開動畫，所以只在這裡用 provideAnimations 重現
+ */
+describe('TooltipDirective — 使用端開了 Angular 動畫', () => {
+  let fixture: ComponentFixture<FocusWithinHostComponent>;
+  const el = (sel: string) => fixture.nativeElement.querySelector(sel) as HTMLElement;
+  const portals = () => document.querySelectorAll('app-tooltip-portal').length;
+  const keyboard = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [FocusWithinHostComponent],
+      providers: [provideAnimations()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(FocusWithinHostComponent);
+    fixture.componentInstance.trigger = 'keyboard';
+    document.body.appendChild(fixture.nativeElement);
+    // 掛到 ApplicationRef 上，跟真的 app 一樣由 tick 更新畫面（動畫引擎在每輪更新的最後才做排著的移除）
+    TestBed.inject(ApplicationRef).attachView(fixture.componentRef.hostView);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    moveFocus(null);
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-tooltip-portal').forEach((n) => n.remove());
+  });
+
+  function showByKeyboard(): void {
+    keyboard();
+    moveFocus(el('.in1'));
+    tick(300);
+    expect(portals()).withContext('先用鍵盤讓它出現').toBe(1);
+  }
+
+  it('對照：焦點平常移走，接著的那一輪畫面更新把提示框拿掉', fakeAsync(() => {
+    showByKeyboard();
+    moveFocus(el('.out'));
+    // 真的 app 裡，焦點事件結束後 Angular 會自己跑一輪更新；測試環境不會，這裡手動跑
+    TestBed.inject(ApplicationRef).tick();
+    expect(portals()).toBe(0);
+  }));
+
+  // 不用 fakeAsync：假時鐘下 Angular 的更新排程會留計時器、手動清又會巢狀呼叫 tick。這裡在 tick 回來的當下就檢查，不等下一輪
+  it('焦點在畫面更新之後才移走：提示框在這一輪結束時就從畫面拿掉，不留到下一次操作', async () => {
+    keyboard();
+    moveFocus(el('.in1'));
+    await new Promise((r) => setTimeout(r, 350));
+    expect(portals()).withContext('先用鍵盤讓它出現').toBe(1);
+    const out = el('.out');
+    afterNextRender(() => moveFocus(out), { injector: TestBed.inject(Injector) });
+    // 這一輪更新的最後才移走焦點；之後沒有下一輪
+    TestBed.inject(ApplicationRef).tick();
+    expect(document.activeElement).withContext('焦點真的移走了').toBe(out);
+    expect(portals()).toBe(0);
+  });
 });

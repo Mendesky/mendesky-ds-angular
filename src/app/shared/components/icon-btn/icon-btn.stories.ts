@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
-import { IconBtnComponent, IconComponent } from '../../../../index';
+import { IconBtnComponent, IconComponent, ActionMenuComponent, MenuItemComponent } from '../../../../index';
 
 const meta: Meta<IconBtnComponent> = {
   title: '互動元件/Icon Button',
@@ -438,5 +438,45 @@ export const Loading: Story = {
       </div>
     `,
     moduleMetadata: { imports: [IconBtnComponent, IconComponent] },
+  }),
+};
+
+/**
+ * 用鍵盤移到時的提示（2026-12-28）：Tab 移到圖示按鈕，0.3 秒後出現提示；滑鼠點了不會因為焦點出現。
+ * 停用的 Tab 跳過（滑過照常出現），載入中的停得到。「更多選項」打開選單，用 Esc 關掉、焦點回到按鈕時會出現提示。
+ * scripts/check-icon-btn-tooltip.mjs 用這一頁在真的 Chromium、WebKit、Firefox 上量（看 data-ib 標記）
+ */
+export const KeyboardTooltip: Story = {
+  name: '用鍵盤移到時的提示',
+  render: () => ({
+    template: `
+      <div style="display:flex;gap:16px;align-items:center;padding:72px 24px 200px;">
+        <button type="button" data-ib-before>前一個</button>
+        <app-icon-btn data-ib="plain" propClass="Normal" size="24" ariaLabel="新增" tooltip="新增" shortcutHint="N">
+          <app-icon name="Plus" size="24"></app-icon>
+        </app-icon-btn>
+        <app-icon-btn data-ib="disabled" propClass="Normal" size="24" ariaLabel="刪除" tooltip="刪除" [disabled]="true">
+          <app-icon name="Trash" size="24"></app-icon>
+        </app-icon-btn>
+        <app-icon-btn data-ib="loading" propClass="Normal" size="24" ariaLabel="列印" tooltip="產生 PDF 中…" [loading]="true">
+          <app-icon name="Print-Fax" size="24"></app-icon>
+        </app-icon-btn>
+        <div style="position:relative;display:inline-block;">
+          <app-icon-btn data-ib="menu" propClass="Normal" size="24" ariaLabel="更多選項" tooltip="更多選項"
+            ariaHaspopup="menu" [ariaExpanded]="open" (btnClick)="open = !open">
+            <app-icon name="More" size="24"></app-icon>
+          </app-icon-btn>
+          @if (open) {
+            <app-action-menu ariaLabel="更多選項" (closeMenu)="open = false">
+              <app-menu-item data-ib-item label="複製" (itemClick)="open = false"></app-menu-item>
+              <app-menu-item label="重新命名" (itemClick)="open = false"></app-menu-item>
+            </app-action-menu>
+          }
+        </div>
+        <button type="button" data-ib-after>後一個</button>
+      </div>
+    `,
+    props: { open: false },
+    moduleMetadata: { imports: [IconBtnComponent, IconComponent, ActionMenuComponent, MenuItemComponent] },
   }),
 };

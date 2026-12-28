@@ -110,6 +110,14 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   @Input() appTooltipHoverTarget: HTMLElement | null = null;
 
+  /**
+   * host 裡面的東西拿到焦點也算（opt-in）。沒開時只看 host 本身的 focus、blur（不會冒泡，裡面的元素拿到焦點 host 收不到）。
+   * 開了改聽 focusin、focusout：host 裡面任何元素拿到焦點就照「拿到焦點」處理，焦點在 host 裡面移動不算離開，移到 host 外面才關。
+   * 給提示掛在外框、焦點落在裡面那顆按鈕的使用端：#icon-btn 的提示掛在外框，停用的按鈕收不到滑鼠事件，停用時的提示才顯示得出來（2026-12-28）。
+   * 畫面畫出來時決定聽哪一種，之後改不算
+   */
+  @Input() appTooltipFocusWithin = false;
+
   /** 換掉滑過的元素：拿掉舊的滑進、滑出監聽，掛到新的上（ngOnInit 設好；zone 外執行） */
   private _bindHover: ((target: HTMLElement) => void) | null = null;
   private _unbindHover: (() => void) | null = null;
@@ -183,15 +191,25 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     // 滑進、拿到焦點：有字，而且（只在截斷時顯示的）真的被截斷，才會排顯示。截斷在 zone 外量：
     // 下拉的選項、選取框一律掛著有字的提示，沒被切掉的滑進滑出也回到 zone 的話，每一下都跑整頁變更偵測（2026-12-23 第一輪審查 H）
     const wouldShow = () => active() || (!!this.text && (!this.appTooltipOnlyWhenTruncated || this._isTruncated()));
+    // 聽哪一種焦點事件：預設只看 host 本身（focus、blur 不冒泡）；appTooltipFocusWithin 改聽會冒泡的 focusin、focusout
+    const within = this.appTooltipFocusWithin;
+    const focusType = within ? 'focusin' : 'focus';
+    const blurType = within ? 'focusout' : 'blur';
+    // 焦點在 host 裡面移動（例：裡面兩顆按鈕之間）：前一個的 focusout 不算離開，後一個的 focusin 也不算新拿到焦點（焦點怎麼來的照第一次記的）。
+    // relatedTarget：focusout 是要拿到焦點的元素，focusin 是剛失去焦點的元素；兩種都在 host 裡面＝在裡面移動。只有 focusWithin 會收到裡面的事件
+    const movedWithin = (e: Event): boolean => {
+      const other = (e as FocusEvent).relatedTarget;
+      return within && other instanceof Node && host.contains(other);
+    };
     this.zone.runOutsideAngular(() => {
       // 焦點怎麼來的、失焦清掉「焦點讓它出現」：每次都做，不看有沒有字（不回到 zone，不跑變更偵測）。掛在下面那組之前，onFocus 讀得到這次的值
-      const focusIn = () => { this._focusFromKeyboard = lastInputModality() === 'keyboard'; };
-      const focusOut = () => { this._focusActive = false; };
-      host.addEventListener('focus', focusIn);
-      host.addEventListener('blur', focusOut);
+      const focusIn = (e: Event) => { if (!movedWithin(e)) this._focusFromKeyboard = lastInputModality() === 'keyboard'; };
+      const focusOut = (e: Event) => { if (!movedWithin(e)) this._focusActive = false; };
+      host.addEventListener(focusType, focusIn);
+      host.addEventListener(blurType, focusOut);
       this.destroyRef.onDestroy(() => {
-        host.removeEventListener('focus', focusIn);
-        host.removeEventListener('blur', focusOut);
+        host.removeEventListener(focusType, focusIn);
+        host.removeEventListener(blurType, focusOut);
       });
       this._bindHover = (target) => {
         this._unbindHover?.();
@@ -203,8 +221,8 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
       };
       this._bindHover(this.appTooltipHoverTarget ?? host);
       offs.push(
-        listen('focus', () => this.onFocus(), wouldShow),
-        listen('blur', () => this._onBlur(), active),
+        listen(focusType, (e) => { if (!movedWithin(e)) this.onFocus(); }, wouldShow),
+        listen(blurType, (e) => { if (!movedWithin(e)) this._onBlur(); }, active),
         listen<PointerEvent>('pointerup', (e) => this.onPointerUp(e), () => this.appTooltipShowOnTap && !!this.text),
         listen<KeyboardEvent>('keydown', (e) => this._onKeydown(e), () => this.appTooltipEscapeStops && this._portalRef !== null),
       );
@@ -278,7 +296,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
    */
   private _showIfAlreadyThere(): void {
     const host = this.el.nativeElement as HTMLElement;
-    if (document.activeElement === host && (this.appTooltipFocusTrigger === 'any' || this._focusFromKeyboard)) {
+    if (this._hasFocus() && (this.appTooltipFocusTrigger === 'any' || this._focusFromKeyboard)) {
       this.onFocus();
       return;
     }
@@ -322,7 +340,7 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
 
   /** 滑鼠移開：焦點還在 host 上（而且是焦點讓它出現的條件成立）就留著，等失焦才關 */
   private _onMouseLeave(): void {
-    if (this._focusActive && document.activeElement === this.el.nativeElement) return;
+    if (this._focusActive && this._hasFocus()) return;
     this._hide();
   }
 
@@ -344,6 +362,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     if (!this.appTooltipEscapeStops || event.key !== 'Escape' || !this.isShown) return;
     event.stopPropagation();
     this._hide();
+  }
+
+  /** 焦點在不在 host 上：appTooltipFocusWithin 時 host 裡面的元素有焦點也算 */
+  private _hasFocus(): boolean {
+    const host = this.el.nativeElement as HTMLElement;
+    const active = document.activeElement;
+    return active === host || (this.appTooltipFocusWithin && active instanceof Node && host.contains(active));
   }
 
   private _isTruncated(): boolean {
@@ -458,8 +483,13 @@ export class TooltipDirective implements OnInit, AfterViewInit, OnChanges {
     if (openExclusive === this) openExclusive = null;
     this._unlistenFocusAway();
     if (!this._portalRef) return;
+    const portalEl = this._portalRef.location.nativeElement as HTMLElement;
     this.appRef.detachView(this._portalRef.hostView);
     this._portalRef.destroy();
+    // 自己掛到 body 上的，自己拿掉。使用端開了 Angular 動畫時，destroy 的移除排到這一輪畫面更新結束才做；
+    // 焦點若在更新之後才移走（對話框畫好後把焦點放進去），就排到下一輪，之後沒操作就一直留著、蓋在對話框上（2026-12-28 平台實測）。
+    // 動畫引擎輪到它時發現已經不在畫面上，就不再動它
+    portalEl.remove();
     this._portalRef = null;
     this._overlayRef = null;
   }
