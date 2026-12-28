@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@an
 import { ButtonGroupColor, ButtonGroupComponent, ButtonGroupOption } from './button-group.component';
 import { ActionMenuComponent } from '../action-menu/action-menu.component';
 import { MenuItemComponent } from '../menu-item/menu-item.component';
+import { finishAnimations } from '../../testing/animations';
 
 /**
  * app-button-group 契約（2026-11-20，原型 https://claude.ai/artifact/9Qq2vZe7n7VFwFFZfJ8V6m 白底建議 1＋下載建議 1）：
@@ -946,8 +947,8 @@ describe('ButtonGroupComponent', () => {
       await click(trigger());
       expect(menuHost.toggles).toEqual([true]);
       expect(menu()).withContext('選單打開').not.toBeNull();
-      // 選單打開有 150ms 的縮放動畫，等它跑完再量位置
-      await new Promise((r) => setTimeout(r, 200));
+      // 選單打開有 150ms 的縮放動畫：直接跳到終點再量位置，不等時間（見 finishAnimations 的說明）
+      finishAnimations();
       const b = trigger().getBoundingClientRect();
       const m = menu()!.getBoundingClientRect();
       // 下方放不下時定位服務會翻到上方（測試頁面裡按鈕的位置會受前面的測試影響），兩種都算貼著這顆
