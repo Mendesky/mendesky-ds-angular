@@ -22,6 +22,16 @@ export interface TabItem {
   tags?: TabTag[];
   /** 名稱前面的小標籤（選填），同 tags 的畫法；報讀照畫面順序，先念這些再念名稱。沒給或空陣列不留位置 */
   prefixTags?: TabTag[];
+  /**
+   * 不參加平分（選填）：layout="equal" 時這顆照內容寬，其餘的平分剩下的寬度。
+   * 只在 equal 有作用；預設 layout 本來就照內容寬
+   */
+  contentWidth?: boolean;
+  /**
+   * 這顆後面畫一條分隔線（選填），把前後兩群頁籤分開。線不是頁籤：方向鍵、Home、End 不會停在線上，報讀軟體不念。
+   * 最後一顆設了不畫；停用的頁籤後面照畫
+   */
+  dividerAfter?: boolean;
 }
 
 /** 頁籤名稱後面的一個小標籤 */
@@ -36,6 +46,9 @@ export interface TabTag {
 
 /** 頁籤外觀：底線（預設）或膠囊 */
 export type TabsAppearance = 'underline' | 'pill';
+
+/** 頁籤寬度：content（預設）照內容寬、靠左；equal 撐滿元件本身的寬度，頁籤平分 */
+export type TabsLayout = 'content' | 'equal';
 
 let nextId = 0;
 
@@ -69,6 +82,8 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   /** 上次捲進畫面的選中頁籤（位置＋value）；沒變就不再捲，免得把使用者自己捲的位置拉回去 */
   private revealedKey: string | null = null;
   private needsReveal = false;
+  /** 輸入改了（頁籤、寬度模式、分隔線）：畫面更新完重新判斷箭頭。見 ngAfterViewChecked */
+  private needsMeasure = false;
   /**
    * 上一次自動捲動之後，使用者有沒有自己捲過；捲過就不因為大小改變再捲。
    * 只由真的使用者輸入設（滾輪、觸控板、手指或筆按下、滑鼠中鍵、按箭頭），不從捲動位置的差推論：
@@ -105,6 +120,13 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
    * 兩種外觀的鍵盤、報讀、捲動行為一樣
    */
   @Input() appearance: TabsAppearance = 'underline';
+  /**
+   * 頁籤寬度：content（預設）照內容寬、靠左，膠囊托盤跟著內容寬；
+   * equal 撐滿元件本身的寬度（膠囊托盤也撐滿），頁籤平分寬度、文字置中，尾端的自訂內容靠右。
+   * 元件本身跟一般的 block 一樣：放進 flex 外層時多寬由使用端決定，見說明檔的使用說明。
+   * 放不下時每顆退回內容寬、頁籤列左右捲動，跟 content 一樣
+   */
+  @Input() layout: TabsLayout = 'content';
 
   /** 選中另一個頁籤時觸發（點擊、Enter、空白鍵、方向鍵、Home、End）；點已選中的頁籤不觸發 */
   @Output() valueChange = new EventEmitter<string | number>();
@@ -120,6 +142,7 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   @ViewChild('arrowRight') private arrowRightRef?: ElementRef<HTMLElement>;
 
   ngOnChanges(): void {
+    this.needsMeasure = true;
     const i = this.items.findIndex(t => t.value === this.value);
     const key = i < 0 ? null : `${i}:${typeof this.value}:${this.value}`;
     if (key === this.revealedKey) return;
@@ -209,9 +232,17 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
 
   /** 畫面更新完才量得到新頁籤的位置，所以在這裡捲 */
   ngAfterViewChecked(): void {
-    if (!this.needsReveal) return;
-    this.needsReveal = false;
-    this.revealSelected();
+    if (this.needsReveal) {
+      this.needsReveal = false;
+      this.revealSelected();
+    }
+    // 頁籤列和頁籤的大小沒變、但放不下的量變了時，大小監聽不會發：例如切換 layout 時全圓角前置標籤那顆只換左內距
+    // （內容區寬度不變），或只打開某顆的分隔線。所以輸入一改，畫面更新完就重新判斷一次
+    // 只重新判斷箭頭，不捲回選中的頁籤：只換了頁籤內容時，使用者捲到的位置要留著
+    if (this.needsMeasure) {
+      this.needsMeasure = false;
+      this.updateArrows();
+    }
   }
 
   /**
