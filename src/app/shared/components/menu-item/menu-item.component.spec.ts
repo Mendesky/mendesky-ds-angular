@@ -407,8 +407,8 @@ describe('MenuItemComponent', () => {
         expect(getComputedStyle(btn('panel')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
         fixture.componentInstance.panelOpen = true;
         fixture.detectChanges();
-        // 底色與字色有 0.15s 的轉場，等它跑完再量
-        await new Promise((r) => setTimeout(r, 250));
+        // 底色與字色有 0.15s 的轉場：直接跳到終點再量，不等時間（見 finishAnimations 的說明）
+        finishAnimations();
         const style = getComputedStyle(btn('panel'));
         expect(style.backgroundColor).toBe(OPTION_COLORS.hover);
         expect(style.color).toBe(OPTION_COLORS.textOnFill);
