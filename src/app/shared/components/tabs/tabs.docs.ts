@@ -38,7 +38,7 @@ export const tabsDoc: ComponentApi = {
       name: 'layout',
       type: "'content' | 'equal'",
       default: "'content'",
-      desc: '頁籤寬度。content 是每顆照內容寬、靠左，膠囊托盤也跟著內容寬。equal 是撐滿外層（膠囊托盤也撐滿），頁籤平分寬度、文字置中，尾端的自訂內容靠右；設了 contentWidth 的那顆照內容寬，其他平分剩下的。外層變窄時，平分後比文字窄的那顆照內容寬；全部照內容寬還放不下，就跟 content 一樣左右捲動。兩種外觀都適用。',
+      desc: '頁籤寬度。content 是每顆照內容寬、靠左，膠囊托盤也跟著內容寬。equal 是撐滿元件本身的寬度（膠囊托盤也撐滿；元件放進 flex 外層時多寬由使用端決定，見使用說明），頁籤平分寬度、文字置中，尾端的自訂內容靠右；設了 contentWidth 的那顆照內容寬，其他平分剩下的。外層變窄時，平分後比文字窄的那顆照內容寬；全部照內容寬還放不下，就跟 content 一樣左右捲動。兩種外觀都適用。',
     },
     {
       name: '(valueChange)',
@@ -116,7 +116,7 @@ groups: TabItem[] = [
   ],
   usageNotes: [
     'TabItem、小標籤的型別 TabTag、外觀的型別 TabsAppearance、寬度的型別 TabsLayout、狀態標記的型別 StatusMark 都從 @mendesky/ds-angular 匯出。',
-    'layout="equal" 平分的是元件本身（app-tabs）的寬度。元件本身跟一般的 block 一樣：外層是 block 或 grid 時自己撐滿，外層的內距、元件的左右外距都照算。放進 flex 外層時，元件多寬由使用端決定，跟放一個 div 一樣：左右排要佔剩下的寬度，給元件 flex: 1 1 0 和 min-width: 0（旁邊有會換行的長文字時，那段文字也要設寬度或 flex: none，不然它會把元件擠窄）；上下排、外層設了 align-items: center 時，給元件 align-self: stretch。元件不會自己伸長高度。',
+    'layout="equal" 平分的是元件本身（app-tabs）的寬度。元件本身跟一般的 block 一樣：外層是 block 或 grid 時自己撐滿，外層的內距、元件的左右外距都照算。放進 flex 外層時，元件多寬由使用端決定，跟放一個 div 一樣：左右排要佔剩下的寬度，給元件 flex: 1 1 0 和 min-width: 0（旁邊有會換行的長文字時，那段文字也要設寬度，不然它會把元件擠窄；不要給它 flex: none，它會變成一行不縮，把元件擠到 0）；上下排、外層的 align-items 不是 stretch（例如 center、flex-start）時，給元件 align-self: stretch。grid 外層設了 justify-items 或 place-items（例如 center、start）時，給元件 justify-self: stretch。外層本身照內容寬的時候（例如 absolute 沒設左右、float、沒設寬的表格儲存格），元件也只有內容寬。元件不會自己伸長高度。',
     {
       type: 'warn',
       content: '膠囊托盤的陰影往下延伸約 26px。外層設了 overflow: hidden 之類會裁切的樣式時，托盤下方要留這麼多空間，不然陰影會被切成一條直線。放不下時浮出的箭頭也有落影，往上約 6px、往下約 10px；底線外觀放在會裁切的外層裡時，上下也要留這麼多。',

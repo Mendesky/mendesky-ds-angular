@@ -47,7 +47,7 @@ export interface TabTag {
 /** 頁籤外觀：底線（預設）或膠囊 */
 export type TabsAppearance = 'underline' | 'pill';
 
-/** 頁籤寬度：content（預設）照內容寬、靠左；equal 撐滿外層，頁籤平分寬度 */
+/** 頁籤寬度：content（預設）照內容寬、靠左；equal 撐滿元件本身的寬度，頁籤平分 */
 export type TabsLayout = 'content' | 'equal';
 
 let nextId = 0;
@@ -122,7 +122,8 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   @Input() appearance: TabsAppearance = 'underline';
   /**
    * 頁籤寬度：content（預設）照內容寬、靠左，膠囊托盤跟著內容寬；
-   * equal 撐滿外層（膠囊托盤也撐滿），頁籤平分寬度、文字置中，尾端的自訂內容靠右。
+   * equal 撐滿元件本身的寬度（膠囊托盤也撐滿），頁籤平分寬度、文字置中，尾端的自訂內容靠右。
+   * 元件本身跟一般的 block 一樣：放進 flex 外層時多寬由使用端決定，見說明檔的使用說明。
    * 放不下時每顆退回內容寬、頁籤列左右捲動，跟 content 一樣
    */
   @Input() layout: TabsLayout = 'content';

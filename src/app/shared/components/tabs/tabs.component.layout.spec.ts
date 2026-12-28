@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TabItem, TabsAppearance, TabsComponent, TabsLayout } from './tabs.component';
 
 /**
- * app-tabs 2026-12-28：layout="equal"（撐滿外層、頁籤平分）、TabItem 的 contentWidth（這顆不參加平分）與
+ * app-tabs 2026-12-28：layout="equal"（撐滿元件本身的寬度、頁籤平分）、TabItem 的 contentWidth（這顆不參加平分）與
  * dividerAfter（這顆後面畫分隔線）。
  *
  * 寬度只斷言關係（一樣寬、不小於內容寬、線離兩邊各 6px），不寫死像素：頁籤的內距、字型之後改了，這裡不用跟著改。

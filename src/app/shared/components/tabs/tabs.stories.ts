@@ -19,7 +19,7 @@ const meta: Meta<TabsComponent> = {
     ariaLabel: { control: 'text', description: '頁籤列的名稱（必填）' },
     panelId: { control: 'text', description: '內容外框的 id；給了每個頁籤用 aria-controls 指向它', table: { defaultValue: { summary: "''" } } },
     appearance: { control: 'inline-radio', options: ['underline', 'pill'], description: '外觀：underline 底線（預設）、pill 膠囊', table: { defaultValue: { summary: "'underline'" } } },
-    layout: { control: 'inline-radio', options: ['content', 'equal'], description: '頁籤寬度：content 照內容寬（預設）、equal 撐滿外層並平分', table: { defaultValue: { summary: "'content'" } } },
+    layout: { control: 'inline-radio', options: ['content', 'equal'], description: '頁籤寬度：content 照內容寬（預設）、equal 撐滿元件本身的寬度並平分', table: { defaultValue: { summary: "'content'" } } },
     valueChange: { action: 'valueChange' },
   },
 };
@@ -188,7 +188,7 @@ export const PillOverflow: Story = {
   }),
 };
 
-// ── 撐滿平分＋分隔線：托盤撐滿外層，頁籤平分寬度；「全部」照內容寬（contentWidth），後面畫一條線（dividerAfter）。
+// ── 撐滿平分＋分隔線：托盤撐滿元件本身的寬度（範例的外層是一般的 block，元件跟著撐滿），頁籤平分寬度；「全部」照內容寬（contentWidth），後面畫一條線（dividerAfter）。
 // 外層變窄時，比文字窄的那顆照內容寬；全部照內容寬還放不下，就左右捲動。scripts/check-tabs-equal.mjs 在這個範例量 ──
 const EQUAL_ITEMS: TabItem[] = [
   { value: 'all', label: '全部', contentWidth: true, dividerAfter: true },
