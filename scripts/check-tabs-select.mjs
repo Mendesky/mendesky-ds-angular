@@ -5,7 +5,9 @@
 // 這裡在「膠囊＋前置標籤（灰底）」範例逐項量：
 //   選中那顆拖曳 → 有反白、不切換；沒選中那顆拖曳 → 沒有反白、切到那顆；
 //   點沒選中那顆 → 切換，焦點在那顆（WebKit 點原生按鈕不給焦點，換成 span 後要給），滑鼠點的不畫焦點框；
-//   選中那顆點兩下選一個詞、點三下選整顆，都不切換；從選中那顆按下、拖到頁籤列外放開，不切換；
+//   選中那顆點兩下選一個詞、點三下選一整段（名稱），都不切換；
+//   沒選中那顆點兩下、點三下 → 切過去、沒有反白（第一下切過去後，後面幾下落在可以反白的頁籤上）；
+//   從沒選中那顆按下、拖到頁籤列外放開 → 沒有反白、不切換；
 //   從前置標籤的字拖到頁籤右緣，反白的字有前置標籤與名稱、沒有報讀用的逗號（Chromium 另外真的複製、讀剪貼簿）；
 //   方向鍵、Home、End 換頁籤後焦點還在頁籤上；空白鍵、Enter 不捲頁面。
 //
@@ -82,6 +84,13 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
     await page.evaluate(() => getSelection()?.removeAllRanges());
     await page.mouse.click(5, 450);
   };
+  /** 先點第 1 顆選回來，再清掉反白：每一格從「第 1 顆選中、沒有反白」開始 */
+  const fromFirst = async (page) => {
+    await reset(page);
+    const b = await nameBox(page, 0);
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await reset(page);
+  };
 
   const browsers = [['Chromium', chromium], ['WebKit', webkit]];
   if (withFirefox) browsers.push(['Firefox', firefox]);
@@ -112,7 +121,7 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
         if (s.focus !== 2) return `焦點不在第 3 顆（${s.focus < 0 ? '不在頁籤上' : `在第 ${s.focus + 1} 顆`}）`;
         return s.focusVisible ? '滑鼠點的也畫了焦點框' : '';
       });
-      await cell(`${bname}・選中那顆點兩下選一個詞、點三下選整顆，都不切換`, async () => {
+      await cell(`${bname}・選中那顆點兩下選一個詞、點三下選一整段（名稱），都不切換`, async () => {
         await reset(p);
         const b0 = await nameBox(p, 0);
         await p.mouse.click(b0.x + b0.width / 2, b0.y + b0.height / 2);
@@ -126,21 +135,39 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
         const three = await state(p);
         if (two.selected !== 0 || three.selected !== 0) return `切換了（點兩下後第 ${two.selected + 1} 顆、點三下後第 ${three.selected + 1} 顆）`;
         if (!two.inTab || !two.text) return '點兩下沒有選到字';
-        return three.inTab && three.text.length >= two.text.length ? '' : `點三下選到「${three.text}」，應該是整顆`;
+        // 點三下選的是一段：前置標籤是 inline-flex，自成一段，所以點在名稱上只選到名稱（三家實測一樣）
+        const name = (await p.locator('app-tabs [role="tab"]').nth(0).locator('.tabs__label').textContent()).trim();
+        return three.inTab && three.text.includes(name) ? '' : `點三下選到「${three.text}」，應該有整個名稱「${name}」`;
       });
-      await cell(`${bname}・從選中那顆按下、拖到頁籤列外放開：不切換`, async () => {
-        await reset(p);
-        const b = await nameBox(p, 0);
+      // 使用者 12-28：沒選中的點了就是切換、不能反白。連點時第一下已經切過去，後面幾下落在「已經選中、可以反白」的頁籤上，
+      // 元件要擋掉，不然點兩下會選到一個詞
+      await cell(`${bname}・沒選中那顆點兩下、點三下：切過去，沒有反白`, async () => {
+        const out = [];
+        for (const [n, label, target] of [[2, '點兩下', 1], [3, '點三下', 2]]) {
+          await fromFirst(p);
+          const b = await nameBox(p, target);
+          await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { clickCount: n });
+          const s = await state(p);
+          if (s.selected !== target) out.push(`${label}後選中第 ${s.selected + 1} 顆，應該切到第 ${target + 1} 顆`);
+          else if (s.text) out.push(`${label}反白了「${s.text}」`);
+        }
+        return out.join('；');
+      });
+      await cell(`${bname}・從沒選中那顆按下、拖到頁籤列外放開：沒有反白、不切換`, async () => {
+        await fromFirst(p);
+        const b = await nameBox(p, 1);
         const y = b.y + b.height / 2;
         await p.mouse.move(b.x + 2, y);
         await p.mouse.down();
         await p.mouse.move(b.x + 2, y + 120, { steps: 6 });
         await p.mouse.up();
         const s = await state(p);
+        // 只看頁籤裡：WebKit 從不能反白的地方按下、拖到頁面上別的字，會選到那些字（頁籤外面，跟元件無關）
+        if (s.inTab) return `頁籤裡反白了「${s.text}」`;
         return s.selected === 0 ? '' : `切到了第 ${s.selected + 1} 顆`;
       });
       await cell(`${bname}・從前置標籤拖到頁籤右緣：反白有前置標籤與名稱，沒有報讀用的逗號${bname === 'Chromium' ? '（真的複製、讀剪貼簿）' : ''}`, async () => {
-        await reset(p);
+        await fromFirst(p);
         const tab = p.locator('app-tabs [role="tab"]').nth(0);
         const t = await tab.boundingBox();
         const lb = await tab.locator('app-label .label__text').first().boundingBox();
@@ -199,7 +226,7 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
 }
 
 /** 每個瀏覽器量的格數 */
-export const PER_BROWSER = 8;
+export const PER_BROWSER = 9;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);

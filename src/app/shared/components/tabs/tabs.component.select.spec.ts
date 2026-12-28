@@ -164,7 +164,8 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
         render({ appearance, items: [{ value: 'a', label: 'Tab one' }, { value: 'b', label: 'Tab two' }] });
         const plain = tabs().map(t => ({ w: t.getBoundingClientRect().width, fw: css(t).fontWeight }));
         Object.assign(el.style, { fontWeight: '700', letterSpacing: '3px', wordSpacing: '6px', textAlign: 'right',
-          textTransform: 'uppercase', textIndent: '20px', fontStyle: 'italic', textShadow: '1px 1px red' });
+          textTransform: 'uppercase', textIndent: '20px', fontStyle: 'italic', textShadow: '1px 1px red',
+          fontVariant: 'small-caps', fontFeatureSettings: '"smcp" 1', fontStretch: 'condensed', fontKerning: 'none' });
         fixture.detectChanges();
         tabs().forEach((t, i) => {
           expect(t.getBoundingClientRect().width).withContext(`${appearance} 第 ${i + 1} 顆寬度`).toBeCloseTo(plain[i].w, 1);
@@ -172,6 +173,10 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
           expect(css(t).fontStyle).toBe('normal');
           expect(css(t).textTransform).toBe('none');
           expect(css(t).textShadow).toBe('none');
+          expect(css(t).fontVariantCaps).toBe('normal');
+          expect(css(t).fontFeatureSettings).toBe('normal');
+          expect(css(t).fontStretch).toBe('100%');
+          expect(css(t).fontKerning).toBe('auto');
         });
       }
     });
@@ -208,6 +213,15 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       expect(userSelect(tabs()[1])).toBe('text');
     });
 
+    it('底線外觀也一樣：選中的 user-select: text、游標 auto；沒選中的 none、手指；停用的 none', () => {
+      render({ appearance: 'underline' });
+      expect(userSelect(tabs()[0])).toBe('text');
+      expect(css(tabs()[0]).cursor).toBe('auto');
+      expect(userSelect(tabs()[1])).toBe('none');
+      expect(css(tabs()[1]).cursor).toBe('pointer');
+      expect(userSelect(tabs()[2])).toBe('none');
+    });
+
     it('報讀用的看不見的逗號不能反白，複製出來沒有逗號', () => {
       render({
         value: 'a',
@@ -230,6 +244,8 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       const t = tabs()[0];
       const range = document.createRange();
       range.selectNodeContents(t.querySelector('.tabs__label')!);
+      // 先清掉：隨機順序下，前面的 spec 檔可能留著反白，addRange 會被忽略或接到舊的反白後面
+      window.getSelection()!.removeAllRanges();
       window.getSelection()!.addRange(range);
       t.click();
       fixture.detectChanges();
@@ -237,10 +253,31 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       expect(window.getSelection()!.toString()).toBe('第一組');
     });
 
+    it('沒選中的頁籤連點：第一下切過去，同一串後面幾下擋掉預設（不選字）；本來就選中的照常可以點兩下選字', () => {
+      const down = (t: HTMLElement, detail: number) => {
+        const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail });
+        t.dispatchEvent(ev);
+        fixture.detectChanges();
+        return ev.defaultPrevented;
+      };
+      expect(down(tabs()[1], 1)).withContext('第一下不擋：要讓焦點過去').toBeFalse();
+      tabs()[1].click();
+      fixture.detectChanges();
+      expect(host.value).toBe('b');
+      expect(down(tabs()[1], 2)).withContext('第二下').toBeTrue();
+      expect(down(tabs()[1], 3)).withContext('第三下').toBeTrue();
+      expect(down(tabs()[1], 1)).withContext('新的一串從選中的這顆開始').toBeFalse();
+      expect(down(tabs()[1], 2)).withContext('本來就選中：點兩下照常選字').toBeFalse();
+      expect(down(tabs()[0], 1)).toBeFalse();
+      expect(down(tabs()[3], 2)).withContext('連點的後幾下落在另一顆：不是同一顆，不擋').toBeFalse();
+    });
+
     it('換到別顆後，原本那顆裡還留著反白的字：點它照樣切回去（不能反白的頁籤點了就是切換）', () => {
       const range = document.createRange();
       range.selectNodeContents(tabs()[0].querySelector('.tabs__label')!);
+      window.getSelection()!.removeAllRanges();
       window.getSelection()!.addRange(range);
+      expect(window.getSelection()!.toString()).withContext('前提：原本那顆裡有反白的字').toBe('第一組');
       host.value = 'b';
       fixture.detectChanges();
       tabs()[0].click();
@@ -305,23 +342,70 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
         .toBeCloseTo(parseFloat(css(t).paddingLeft), 1);
     });
 
-    it('停用頁籤裡前面、後面的標籤都變淡 50%；平常、選中的不變', () => {
-      const op = (i: number) => Array.from(tabs()[i].querySelectorAll('app-label')).map(n => css(n).opacity);
-      expect(op(4)).toEqual(['0.5', '0.5']);
-      expect(op(0)).toEqual(['1']);
-      expect(op(1)).toEqual(['1', '1']);
+    for (const appearance of ['pill', 'underline'] as const) {
+      it(`停用頁籤裡前面、後面的標籤都變淡 50%；平常、選中的不變（${appearance === 'pill' ? '膠囊' : '底線'}外觀）`, () => {
+        render({ items, value: 'a', appearance });
+        const op = (i: number) => Array.from(tabs()[i].querySelectorAll('app-label')).map(n => css(n).opacity);
+        expect(op(4)).toEqual(['0.5', '0.5']);
+        expect(op(0)).toEqual(['1']);
+        expect(op(1)).toEqual(['1', '1']);
+      });
+    }
+
+    it('同心內距只看第一個前置標籤：第一個方角、第二個全圓角時照一般內距', () => {
+      render({ items: [{ value: 'a', label: '甲', prefixTags: [{ text: '90000001', color: 'White' }, { text: '90000002', color: 'White', shape: 'round' }] }], value: null });
+      const t = tabs()[0];
+      expect(t.classList).not.toContain('tabs__tab--lead-round');
+      expect(t.querySelector('.label')!.getBoundingClientRect().left - t.getBoundingClientRect().left)
+        .toBeCloseTo(parseFloat(css(t).borderLeftWidth) + parseFloat(css(t).paddingLeft), 1);
+      expect(parseFloat(css(t).paddingLeft)).toBe(12);
     });
 
-    it('選中＋鍵盤焦點：前面是全圓角標籤時白框往內 2px（不黏在白標籤上）；前面是方角或沒有標籤時往內 4px', () => {
+    it('選中＋鍵盤焦點：前面是全圓角標籤時框畫在頁籤外面、留 1px、calmblue/70（12-28 審查）；前面是方角或沒有標籤時白框往內 4px', () => {
       tabs()[0].focus();
-      expect(css(tabs()[0]).outlineOffset).toBe('-2px');
-      expect(css(tabs()[0]).outlineColor).toBe('rgb(255, 255, 255)');
+      expect(css(tabs()[0]).outlineOffset).toBe('1px');
+      expect(css(tabs()[0]).outlineColor).toBe('rgb(41, 128, 171)');
+      expect(css(tabs()[0]).outlineWidth).toBe('2px');
       render({ items, value: 'c' });
       tabs()[2].focus();
       expect(css(tabs()[2]).outlineOffset).toBe('-4px');
       render({ items, value: 'd' });
       tabs()[3].focus();
       expect(css(tabs()[3]).outlineOffset).toBe('-4px');
+    });
+
+    it('選中＋全圓角前置標籤的焦點框：伸出頁籤 3px，不碰到隔壁頁籤、不超出頁籤列內距；白底、#e7e7e7、#f3f4f7 對托盤都 ≥ 3:1', () => {
+      for (const [bg, want] of [['#ffffff', 4.4], ['#e7e7e7', 3.63], ['#f3f4f7', 4.04]] as const) {
+        render({ items, value: 'a', bg });
+        const t = tabs()[0];
+        t.focus();
+        const reach = parseFloat(css(t).outlineOffset) + parseFloat(css(t).outlineWidth);
+        const r = t.getBoundingClientRect();
+        const next = tabs()[1].getBoundingClientRect();
+        const list = el.querySelector('.tabs__list') as HTMLElement;
+        const lr = list.getBoundingClientRect();
+        expect(r.right + reach).withContext('不碰到隔壁').toBeLessThan(next.left);
+        expect(r.left - reach).withContext('左邊在頁籤列裡（不被裁）').toBeGreaterThanOrEqual(lr.left);
+        expect(r.top - reach).withContext('上面在頁籤列裡').toBeGreaterThanOrEqual(lr.top);
+        const page = parse(bg.replace(/#(..)(..)(..)/, (_, x, y, z) => `${parseInt(x, 16)},${parseInt(y, 16)},${parseInt(z, 16)}`));
+        const tray = over(parse(css(el.querySelector('.tabs')!).backgroundColor), page);
+        const k = ratio(parse(css(t).outlineColor), tray);
+        expect(k).withContext(bg).toBeGreaterThanOrEqual(3);
+        expect(+k.toFixed(2)).withContext(bg).toBeCloseTo(want, 1);
+      }
+    });
+
+    it('強制色彩：選中＋全圓角前置標籤的焦點框用 CanvasText（框在托盤上；Karma 不在強制色彩模式，查規則本身）', () => {
+      const rules: CSSStyleRule[] = [];
+      tabs()[0].focus();
+      const walk = (list: CSSRuleList, media: string) => {
+        for (const r of Array.from(list)) {
+          if (r instanceof CSSMediaRule) walk(r.cssRules, r.conditionText);
+          else if (r instanceof CSSStyleRule && media.includes('forced-colors: active') && r.selectorText.includes('lead-round') && tabs()[0].matches(r.selectorText)) rules.push(r);
+        }
+      };
+      for (const sh of Array.from(document.styleSheets)) { try { walk(sh.cssRules, ''); } catch { /* 跨網域 */ } }
+      expect(rules.some(r => r.style.outlineColor.toLowerCase() === 'canvastext')).toBeTrue();
     });
 
     it('有前置標籤時底座高度不變（46px，字級 14px）', () => {
@@ -332,7 +416,7 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
   describe('灰底也過 WCAG（使用者 12-28 選焦點框 B、淺灰字 A）', () => {
     const tagged: TabItem[] = [
       { value: 'a', label: '選中', tags: [{ text: '草稿', color: 'LightWhite' }] },
-      { value: 'b', label: '可以點', tags: [{ text: '草稿', color: 'LightWhite' }, { text: '已封存', color: 'White' }] },
+      { value: 'b', label: '可以點', tags: [{ text: '草稿', color: 'LightWhite' }, { text: '已封存', color: 'White', shape: 'round' }] },
       { value: 'c', label: '停用', disabled: true, tags: [{ text: '未定', color: 'LightWhite' }] },
     ];
     const tagText = (i: number, k = 0) => css(tabs()[i].querySelectorAll('.label__text')[k]).color;
@@ -365,7 +449,9 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
         expect(+ringRatio.toFixed(2)).toBeCloseTo(ring, 1);
         expect(ratio(parse(css(tabs()[1]).color), tray)).withContext('名稱').toBeGreaterThanOrEqual(4.5);
         expect(ratio(parse(tagText(1)), tray)).withContext('LightWhite 標籤字').toBeGreaterThanOrEqual(4.5);
-        const whiteBg = parse(css(tabs()[1].querySelectorAll('.label')[1]).backgroundColor);
+        const whiteLabel = tabs()[1].querySelectorAll('.label')[1];
+        expect(css(whiteLabel).borderTopLeftRadius).withContext('量的是全圓角的 White 標籤').toBe('999px');
+        const whiteBg = parse(css(whiteLabel).backgroundColor);
         expect(ratio(parse(tagText(1, 1)), whiteBg)).withContext('White 標籤字對自己的白底').toBeGreaterThanOrEqual(4.5);
       });
     }

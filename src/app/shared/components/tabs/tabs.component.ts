@@ -106,12 +106,14 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
    */
   @Input() appearance: TabsAppearance = 'underline';
 
-  /** 選中另一個頁籤時觸發（點擊、方向鍵、Home、End）；點已選中的頁籤不觸發 */
+  /** 選中另一個頁籤時觸發（點擊、Enter、空白鍵、方向鍵、Home、End）；點已選中的頁籤不觸發 */
   @Output() valueChange = new EventEmitter<string | number>();
 
   @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLElement>>;
   /** 空白鍵在哪一顆按下；放開時還在同一顆才選（同原生按鈕）。失焦就清掉：按住時離開，放開不算 */
   private spaceDown = -1;
+  /** 連點的第一下按在哪一顆沒選中的頁籤上（-1＝沒有），見 onMousedown */
+  private pressedUnselected = -1;
   @ViewChild('list') private listRef?: ElementRef<HTMLElement>;
   @ViewChild('viewport') private viewportRef?: ElementRef<HTMLElement>;
   @ViewChild('arrowLeft') private arrowLeftRef?: ElementRef<HTMLElement>;
@@ -309,6 +311,20 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
 
   onBlur(): void {
     this.spaceDown = -1;
+  }
+
+  /**
+   * 連點時擋掉反白。使用者 12-28：沒選中的頁籤點了就是切換、不能反白。
+   * 連點的第一下就切過去了，後面幾下（點兩下、點三下）落在「已經選中、可以反白」的同一顆上，瀏覽器會選一個詞或一整段。
+   * 第一下按在沒選中的頁籤上時記下來，同一串連點後面幾下按在同一顆就擋掉預設（不開始反白）。
+   * 本來就選中的頁籤照常可以點兩下選詞、點三下選一段。
+   */
+  onMousedown(event: MouseEvent, index: number): void {
+    if (event.detail <= 1) {
+      this.pressedUnselected = this.items[index]?.value === this.value ? -1 : index;
+      return;
+    }
+    if (this.pressedUnselected === index) event.preventDefault();
   }
 
   private revealSelected(): void {

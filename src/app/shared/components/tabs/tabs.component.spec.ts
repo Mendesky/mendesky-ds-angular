@@ -670,9 +670,10 @@ describe('TabsComponent', () => {
         expect(css(tabs()[0].querySelector('.label__text')!).color).toBe('rgb(147, 147, 147)');
       });
 
-      it('最長名稱加兩個標籤、放在 240px 寬：頁籤不截字、不換行，頁籤列左右捲動，托盤不超出', () => {
-        const two = [{ text: '標籤甲', color: 'LightWhite' as const }, { text: '標籤乙', color: 'Golden' as const }];
-        host.items = Array.from({ length: 4 }, (_, i) => ({ value: i, label: `名稱很長的第 ${i + 1} 組資料`, tags: two }));
+      it('最長名稱加全圓角前置標籤、兩個後置標籤，放在 240px 寬：頁籤不截字、不換行，頁籤列左右捲動，托盤不超出', () => {
+        const two = [{ text: '標籤甲', color: 'LightWhite' as const }, { text: '標籤乙', color: 'Golden' as const, shape: 'round' as const }];
+        const pre = [{ text: '90000001', color: 'White' as const, shape: 'round' as const }];
+        host.items = Array.from({ length: 4 }, (_, i) => ({ value: i, label: `名稱很長的第 ${i + 1} 組資料`, prefixTags: pre, tags: two }));
         host.value = 0;
         el.style.width = '240px';
         fixture.detectChanges();

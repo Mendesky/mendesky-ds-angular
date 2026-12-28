@@ -142,6 +142,10 @@
   text-indent: 0;
   text-shadow: none;
   text-align: center;
+  font-variant: normal;
+  font-feature-settings: normal;
+  font-stretch: normal;
+  font-kerning: auto;
   // 預設不能反白：點了就是切換。選中的那顆（點了本來就沒事）才開
   -webkit-user-select: none;
   user-select: none;
@@ -324,9 +328,13 @@
       outline-offset: -4px;
     }
 
-    // 前面是全圓角的白標籤時往內 4px 會貼著標籤、左邊黏成一片白；改往內 2px，中間留 2px 深灰
+    // 第一個前置小標籤是全圓角時，標籤離外緣只有 4px：白框往內 4px 會貼著標籤（白標籤、GreyOutline 的白框黏成一片），
+    // 往內 2px 白框又落在頁籤最外圈、外面就是淺色托盤，看起來像深灰膠囊縮了一圈（12-28 審查）。
+    // 改畫在頁籤外面、留 1px 縫，用跟沒選中一樣的 calmblue/70：框對托盤白底 4.40、#F3F4F7 4.04、#E7E7E7 3.63。
+    // 頁籤之間 4px，框伸出去 3px，不碰到隔壁；頁籤列有 8px 內距，不被裁
     &.tabs__tab--lead-round:focus-visible {
-      outline-offset: -2px;
+      outline-color: var(--color\/calmblue\/70, #2980ab);
+      outline-offset: 1px;
     }
   }
 
@@ -346,6 +354,11 @@
 
       &:focus-visible {
         outline-color: HighlightText;
+      }
+
+      // 框在頁籤外面、畫在托盤上：用托盤上的字色
+      &.tabs__tab--lead-round:focus-visible {
+        outline-color: CanvasText;
       }
     }
   }

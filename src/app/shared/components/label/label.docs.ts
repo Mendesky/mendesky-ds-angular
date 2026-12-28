@@ -21,7 +21,7 @@ export const labelDoc: ComponentApi = {
       name: 'shape',
       type: "'default' | 'round'",
       default: "'default'",
-      desc: '外框形狀。default 是圓角 4px。round 是全圓角（膠囊形），左右內距至少 8px，字不會貼到圓弧：XS、XXS 從 4px 加到 8px，S、M 本來就是 8px，L 維持 12px；上下內距不變。有框的顏色（White、GreyOutline 等）框也跟著變全圓角。',
+      desc: '外框形狀。default 是圓角 4px。round 是全圓角（膠囊形），左右內距至少 8px，字不會貼到圓弧：XS、XXS 從 4px 加到 8px，S、M 本來就是 8px，L 維持 12px；上下內距不變。有框的顏色（White、GreyOutline 等）框也跟著變全圓角。全圓角給一行的短標籤用：開 wrap 折成三行以上時，第一行和最後一行的字會壓到圓弧，會折行的標籤用 default。',
     },
     {
       name: 'text',

@@ -22,7 +22,9 @@
 
 .label--round.label--xs,
 .label--round.label--xxs {
-  padding-inline: 8px;
+  /* 跟上面尺寸同樣用左右兩個屬性寫，不混用 padding-inline，誰蓋誰一眼看得出 */
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 /* XXS：縮小字體（12px + medium），優先級高於 color text class */
