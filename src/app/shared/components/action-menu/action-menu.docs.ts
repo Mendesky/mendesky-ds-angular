@@ -93,7 +93,7 @@ export const actionMenuDoc: ComponentApi = {
       name: 'variant',
       type: "'menu' | 'panel'",
       default: "'menu'",
-      description: '外框內距。menu（預設）是 5px，給放 app-menu-item 或一排按鈕當選項的選單用。panel 是 --spacing/sm（12px），給把選單當面板外框、裡面自己排版的用，例如篩選面板、通知面板：裡面的標題、按鈕組、輸入框、分隔線不用再自己補內距，第一塊是標題還是按鈕組，離外框都是 12px。只改內距，關閉時機、焦點、角色照其他設定；篩選面板通常也要設 autoCloseOnAction="false"。內距算在寬度裡：寫在外框上的 width、min-width 指的是外框，改成 panel 不用跟著改，外框不會變寬。放 app-menu-item 的選單不要用 panel：選項離外框太遠，跟其他選單不一致。',
+      description: '外框內距。menu（預設）是 5px，給放 app-menu-item 或一排按鈕當選項的選單用。panel 是 --spacing/sm（12px），給把選單當面板外框、裡面自己排版的用，例如篩選面板、通知面板：裡面的標題、按鈕組、輸入框、分隔線不用再自己補內距，第一塊是標題還是按鈕組，離外框都是 12px。只改內距，關閉時機、焦點、角色照其他設定；篩選面板通常也要設 autoCloseOnAction="false"。內距算在寬度裡（border-box）：寫了 width，或內容窄、外框停在最小寬度時，改成 panel 外框寬度不變；沒寫 width、外框跟著內容變寬時，panel 比 menu 寬 14px（左右各多 7px），裡面原本自己補的內距拿掉就扯平。當選單用的（放 app-menu-item，或一排 app-button 當選項）不要用 panel：選項離外框太遠，跟其他選單不一致。',
     },
     {
       name: '(closeMenu)',

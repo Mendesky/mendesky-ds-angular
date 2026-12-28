@@ -10,7 +10,7 @@ import { OPTION_COLORS, emulateStateCascade } from '../../testing/state-cascade'
  * 量的是外框內緣（扣掉框線）到第一塊、最後一塊內容的距離，用 getBoundingClientRect 相減，不比對樣式字串。
  * 內容用有框線的方塊：看得到的邊就是元素的邊。
  */
-type Content = 'blocks' | 'title-first' | 'group-first' | 'menu-items' | 'ghost' | 'empty';
+type Content = 'blocks' | 'title-first' | 'group-first' | 'menu-items' | 'ghost' | 'empty' | 'wide';
 
 @Component({
   standalone: true,
@@ -18,6 +18,7 @@ type Content = 'blocks' | 'title-first' | 'group-first' | 'menu-items' | 'ghost'
   styles: [`
     .blk { display: block; height: 24px; border: 1px solid #888; }
     .blk--group { height: 36px; }
+    .blk--wide { width: 250px; }
     .title { display: block; font-size: 11px; line-height: 16px; }
   `],
   template: `
@@ -42,6 +43,10 @@ type Content = 'blocks' | 'title-first' | 'group-first' | 'menu-items' | 'ghost'
               <app-menu-item data-testid="first" label="第一項"></app-menu-item>
               <app-menu-item data-testid="last" label="第二項"></app-menu-item>
             }
+            @case ('wide') {
+              <div class="blk blk--wide" data-testid="first"></div>
+              <div class="blk blk--wide" data-testid="last"></div>
+            }
             @case ('ghost') {
               <app-button data-testid="first" variant="ghost" size="S" text="選項一"></app-button>
               <app-button data-testid="last" variant="ghost" size="S" text="選項二"></app-button>
@@ -53,21 +58,48 @@ type Content = 'blocks' | 'title-first' | 'group-first' | 'menu-items' | 'ghost'
   `,
 })
 class PanelHostComponent {
-  variant: 'menu' | 'panel' = 'menu';
+  variant: 'menu' | 'panel' = 'panel';
   content: Content = 'blocks';
   loading = false;
   width: string | null = null;
 }
 
-describe('ActionMenuComponent — variant：選單與面板的外框內距', () => {
-  let fixture: ComponentFixture<PanelHostComponent>;
+/** 完全不寫 variant：量的是元件自己的預設值（上面的宿主一律綁 [variant]，量不到預設） */
+@Component({
+  standalone: true,
+  imports: [ActionMenuComponent],
+  styles: [`.blk { display: block; height: 24px; border: 1px solid #888; }`],
+  template: `
+    <div class="anchor-container">
+      <app-action-menu ariaLabel="範例">
+        <div class="blk" data-testid="first"></div>
+        <div class="blk" data-testid="last"></div>
+      </app-action-menu>
+    </div>
+  `,
+})
+class DefaultVariantHostComponent {}
 
-  function render(variant: 'menu' | 'panel' | undefined, content: Content, extra: Partial<PanelHostComponent> = {}) {
-    fixture = TestBed.createComponent(PanelHostComponent);
+describe('ActionMenuComponent — variant：選單與面板的外框內距', () => {
+  let fixture: ComponentFixture<unknown>;
+
+  function render(variant: 'menu' | 'panel', content: Content, extra: Partial<PanelHostComponent> = {}) {
+    const f = TestBed.createComponent(PanelHostComponent);
+    fixture = f;
+    document.body.appendChild(f.nativeElement as HTMLElement);
+    f.componentInstance.variant = variant;
+    f.componentInstance.content = content;
+    Object.assign(f.componentInstance, extra);
+    return settle();
+  }
+
+  function renderDefault() {
+    fixture = TestBed.createComponent(DefaultVariantHostComponent);
     document.body.appendChild(fixture.nativeElement as HTMLElement);
-    if (variant) fixture.componentInstance.variant = variant;
-    fixture.componentInstance.content = content;
-    Object.assign(fixture.componentInstance, extra);
+    return settle();
+  }
+
+  function settle() {
     fixture.detectChanges();
     const host = document.querySelector('app-action-menu') as HTMLElement;
     // 打開的動畫從 0.9 倍放大：播完才量，不然量到的是縮小中的尺寸
@@ -108,7 +140,7 @@ describe('ActionMenuComponent — variant：選單與面板的外框內距', () 
   });
 
   it('沒設 variant：外框四邊內距 5px（跟加這個設定之前一樣）', () => {
-    const host = render(undefined, 'blocks');
+    const host = renderDefault();
     expect(gaps(host, q('first'), q('last'))).toEqual({ top: 5, bottom: 5, left: 5, right: 5 });
   });
 
@@ -132,10 +164,9 @@ describe('ActionMenuComponent — variant：選單與面板的外框內距', () 
     expect(gaps(host, q('first'), q('last')).top).toBe(12);
   });
 
-  it('variant="panel"：放 app-menu-item 也是 12px，外框照樣是選單（role="menu"）', () => {
+  it('variant 不改選單模式：放 app-menu-item 時外框照樣是 role="menu"（說明檔寫明當選單用的不要設 panel）', () => {
     const host = render('panel', 'menu-items');
     fixture.detectChanges();
-    expect(gaps(host, q('first'), q('last'))).toEqual({ top: 12, bottom: 12, left: 12, right: 12 });
     expect(host.getAttribute('role')).toBe('menu');
   });
 
@@ -153,7 +184,19 @@ describe('ActionMenuComponent — variant：選單與面板的外框內距', () 
     expect(gaps(host, rows[0], rows[rows.length - 1])).toEqual({ top: 12, bottom: 12, left: 12, right: 12 });
   });
 
-  it('使用端寫了寬度：menu 與 panel 的外框寬度一樣（內距算在寬度裡，外框不會變寬）', () => {
+  it('沒寫寬度、外框跟著內容變寬：panel 比 menu 寬 14px（左右各多 7px）', () => {
+    const menuHost = render('menu', 'wide');
+    const menuWidth = menuHost.getBoundingClientRect().width;
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-action-menu').forEach(el => el.remove());
+    const panelHost = render('panel', 'wide');
+    // 內容 250px：menu 250 + 5×2 + 框線 1×2 = 262；panel 250 + 12×2 + 2 = 276
+    expect(menuWidth).toBe(262);
+    expect(panelHost.getBoundingClientRect().width).toBe(276);
+  });
+
+  it('使用端寫了寬度：menu 與 panel 的外框寬度一樣（內距算在寬度裡）', () => {
     const menuHost = render('menu', 'blocks', { width: '360px' });
     const menuWidth = menuHost.getBoundingClientRect().width;
     fixture.destroy();

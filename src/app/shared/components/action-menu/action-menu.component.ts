@@ -104,8 +104,9 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
    * panel：--spacing/sm（12px），把選單當面板外框、裡面自己排版的用（篩選面板、通知面板）：
    * 裡面的標題、按鈕組、輸入框、分隔線不用再自己補內距，第一塊是什麼，離外框都是 12px。
    * 只改內距：關閉時機、焦點、角色照其他設定（篩選面板通常也要設 autoCloseOnAction="false"）。
-   * 內距算在寬度裡：使用端寫在外框上的寬度、最小寬度不用跟著改，外框不會變寬。
-   * 放 app-menu-item 的選單不要用 panel：選項離外框太遠，跟其他選單不一致
+   * 內距算在寬度裡（border-box）：寫了 width，或外框停在最小寬度時，外框寬度不變；
+   * 外框跟著內容變寬時，panel 比 menu 寬 14px（左右各多 7px）。
+   * 當選單用的（放 app-menu-item，或一排 app-button 當選項）不要用 panel：選項離外框太遠，跟其他選單不一致
    */
   @Input() variant: 'menu' | 'panel' = 'menu';
 

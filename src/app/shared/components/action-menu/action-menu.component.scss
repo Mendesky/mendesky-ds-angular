@@ -16,7 +16,7 @@
 }
 
 // 面板（variant="panel"）：把選單當面板外框、裡面自己排版時用。外框內距 --spacing/sm（12px），
-// 裡面的區塊不用自己補；第一塊是標題還是一排按鈕，離外框都一樣遠。內距算在寬度裡（border-box），外框不會變寬
+// 裡面的區塊不用自己補；第一塊是標題還是一排按鈕，離外框都一樣遠。內距算在寬度裡（border-box）：寫了 width 時外框寬度不變；外框跟著內容變寬時比 menu 寬 14px
 :host(.am-panel) {
   padding: var(--spacing\/sm, 12px);
 }
