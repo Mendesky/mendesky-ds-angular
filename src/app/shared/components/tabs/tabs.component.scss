@@ -394,6 +394,61 @@
   }
 }
 
+// ── 平分（layout="equal"，2026-12-28）──────────────────────────────────────────
+// 撐滿元件本身的寬度，頁籤 flex: 1 1 0 平分寬度。最小寬度不另外設：flex 項目預設不會小於內容寬，
+// 外層變窄時比文字窄的那顆自然停在內容寬、其他的繼續平分，全部都到內容寬還放不下才左右捲動。
+// 沒有切換點，寬度一點一點變，畫面不會跳。設了 contentWidth 的那顆不參加平分。
+// 平分的是元件本身的寬度。元件本身（:host）跟一般的 block 一樣，平分時不另外設寬高：block、grid 外層裡自己撐滿；
+// 放進 flex 外層時多寬由使用端決定（2026-12-29 #130 第 2 輪改：元件自己在 flex 外層裡伸長，要猜外層的方向、
+// align-items、display: contents、旁邊有沒有會換行的長文字，猜一種漏一種，第 1、2 輪各漏了幾種）
+
+.tabs--equal {
+  .tabs__viewport,
+  .tabs__list {
+    flex: 1 1 auto;
+  }
+
+  .tabs__tab {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .tabs__tab--content-width {
+    flex: 0 0 auto;
+  }
+}
+
+// 平分時第一個前置標籤是全圓角的頁籤，標籤和名稱一起置中、左內距改回 12px（使用者 12-28 選 A）。
+// 內距也要一樣：flex: 1 1 0 先扣掉內距才平分剩下的寬度，左內距 3px 的頁籤會比其他頁籤窄 9px。
+// 選中時的焦點框照舊畫在頁籤外面（outline 不佔版面，不影響平分）。
+// 設了 contentWidth 的那顆不參加平分、照內容寬，左內距照舊 3px，標籤跟頁籤的圓弧照樣同心。
+// 放不下、平分的頁籤退回內容寬時，左內距仍是 12px：樣式分不出「平分後剛好等於內容寬」和「退回內容寬」
+.tabs--pill.tabs--equal .tabs__tab--lead-round:not(.tabs__tab--content-width) {
+  padding-left: 12px;
+}
+
+// 膠囊托盤預設是 inline-flex（跟著內容寬），平分時改成撐滿
+.tabs--pill.tabs--equal {
+  display: flex;
+}
+
+// ── 分隔線（TabItem.dividerAfter，2026-12-28）──────────────────────────────────
+// 1px 灰線，離兩邊頁籤各 6px（頁籤列間距 4px＋左右外距 2px），尺寸照舊版平台公司頁籤的分隔線。
+// 顏色用 DS grey30（使用者 12-28 選定）；裝飾的分組，不受 WCAG 1.4.11 限制。
+// 用邊框畫、不用背景色：高對比模式會把背景色換掉、線就不見，邊框會換成系統的線條色。
+// 底線外觀上下各縮 8px，不碰到底下的灰線；膠囊外觀跟頁籤一樣高
+.tabs__divider {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 0;
+  margin: 8px 2px;
+  border-inline-start: 1px solid var(--border\/primary-dark, #d3d3d3);
+}
+
+.tabs--pill .tabs__divider {
+  margin-block: 0;
+}
+
 // 觸控裝置（沒有滑鼠：手機、平板，iPad 接觸控板也算）不出箭頭，只留漸淡提示後面還有。
 // 條件引用 styles/_touch.scss，跟滑過提示同一個。放在最後，蓋過上面兩種外觀的 --_fade
 @include touch.touch-only {
