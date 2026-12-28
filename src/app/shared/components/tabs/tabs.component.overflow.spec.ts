@@ -59,7 +59,7 @@ describe('TabsComponent 放不下時：箭頭、漸淡、滾輪', () => {
   let el: HTMLElement;
 
   const list = () => el.querySelector('.tabs__list') as HTMLElement;
-  const tabs = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const tabs = () => Array.from(el.querySelectorAll<HTMLElement>('[role="tab"]'));
   const arrowL = () => el.querySelector('.tabs__arrow--left') as HTMLElement;
   const arrowR = () => el.querySelector('.tabs__arrow--right') as HTMLElement;
   const btn = (a: HTMLElement) => a.querySelector('button') as HTMLButtonElement;

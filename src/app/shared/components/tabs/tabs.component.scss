@@ -130,6 +130,25 @@
   color: var(--text\/body, #686868);
   white-space: nowrap;
   cursor: pointer;
+  // 頁籤是 span（2026-12-28 從原生 button 改）：原生按鈕不繼承外層的字型樣式，這裡寫死成一樣，
+  // 外層粗體、字距、靠右、全大寫時頁籤不跟著變
+  box-sizing: border-box;
+  margin: 0;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+  text-indent: 0;
+  text-shadow: none;
+  text-align: center;
+  font-variant: normal;
+  font-feature-settings: normal;
+  font-stretch: normal;
+  font-kerning: auto;
+  // 預設不能反白：點了就是切換。選中的那顆（點了本來就沒事）才開
+  -webkit-user-select: none;
+  user-select: none;
   transition: color 150ms cubic-bezier(0, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0, 0, 0.2, 1);
 
   &:hover:not(.tabs__tab--disabled):not(.tabs__tab--selected) {
@@ -145,6 +164,10 @@
     color: var(--color\/calmblue\/80, #1a6489);
     font-weight: 600;
     box-shadow: inset 0 -2px 0 var(--color\/calmblue\/80, #1a6489);
+    // 選中的字可以反白複製（點了本來就沒事）；游標 auto：滑到字上瀏覽器顯示 I 字形，告訴使用者字可以選
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: auto;
   }
 
   &--disabled {
@@ -153,6 +176,9 @@
   }
 
   @media (forced-colors: active) {
+    // 原生按鈕在高對比模式用 ButtonText；span 預設是 CanvasText，寫死成跟原本一樣
+    color: ButtonText;
+
     &--selected {
       box-shadow: none;
       border-bottom: 2px solid Highlight;
@@ -175,8 +201,21 @@
   color: currentColor;
 }
 
-// 看不見、報讀軟體念得到
+// 小標籤的外層不留行高：預設是行內元素，會照頁籤的字級撐出一行（14px × 1.5），標籤在行裡的上下位置
+// 跟字型的上下緣有關，差半 px。改成 inline-flex，外層就是標籤本身，在頁籤裡上下置中（全圓角前置標籤離上緣剛好 4px）
+.tabs__tab app-label {
+  display: inline-flex;
+}
+
+// 停用的頁籤：前面、後面的小標籤一起變淡（每種顏色都適用；停用的元件不受對比下限限制）
+.tabs__tab--disabled app-label {
+  opacity: 0.5;
+}
+
+// 看不見、報讀軟體念得到。反白複製時不帶進去
 .tabs__sr {
+  -webkit-user-select: none;
+  user-select: none;
   position: absolute;
   width: 1px;
   height: 1px;
@@ -203,6 +242,8 @@
 // 瀏覽器會把上下也算成 auto 一起裁，滑過的陰影（往下 10px）要在頁籤列裡面有空間。最尾 2px 仍會被切，實測看不出。
 // 底座高度：頁籤 28px＋上下內距 16px＋框 2px＝46px（字級 14px 時）
 .tabs--pill {
+  // 選中頁籤反白時的字色。選中的頁籤把 --text/title 換成白字，這裡在外層先取原本的標題色，傳進頁籤裡用
+  --_selection-ink: var(--text\/title, #1c1c2e);
   // 頁籤列有 8px 內距，箭頭離邊緣 8px、跟頁籤同一條中線
   --_arrow-inset: 8px;
   --_arrow-lift: 0px;
@@ -247,6 +288,25 @@
       border-color: var(--border\/white, #ffffff);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
+
+    // 沒選中的鍵盤焦點框用 calmblue/70（使用者 12-28 選定）。托盤只有 10% 白，底色會透上來：
+    // #3a9ccd 在灰底 #e7e7e7 上只有 2.54:1，calmblue/70 有 3.63:1（白底 4.40）。到 #d0d0d0 剛好 3:1
+    &:focus-visible:not(.tabs__tab--selected) {
+      outline-color: var(--color\/calmblue\/70, #2980ab);
+    }
+  }
+
+  // 第一個前置小標籤是全圓角：頁籤左內距縮到標籤離頁籤外緣左、上都是 4px（另有 1px 透明框），兩個圓弧同心
+  .tabs__tab--lead-round {
+    padding-left: 3px;
+  }
+
+  // 可以點的頁籤：LightWhite 標籤的淺灰字（讀 --text/body-light）改讀內文色（使用者 12-28 選定）。
+  // 沒選中時內文色是 #686868：淺灰字在托盤上任何底色都不到 4.5:1（白底 3.07、灰底 2.53），改完白底 5.57、灰底 4.59。
+  // 選中時下面把內文色設成白色，這裡讀到的也是白色，不用另外排除。
+  // 停用的不改：停用不受對比下限限制，而且要比較淡才看得出不能點
+  .tabs__tab:not(.tabs__tab--disabled) {
+    --text\/body-light: var(--text\/body, #686868);
   }
 
   // 選中：深灰底白字（使用者 12-21 選第 1 款，跟按鈕組選中的中性色同一個；白字 5.57:1）。
@@ -269,6 +329,24 @@
       outline-color: var(--border\/white, #ffffff);
       outline-offset: -4px;
     }
+
+    // 第一個前置小標籤是全圓角時，標籤離外緣只有 4px：白框往內 4px 會貼著標籤（白標籤、GreyOutline 的白框黏成一片），
+    // 往內 2px 白框又落在頁籤最外圈、外面就是淺色托盤，看起來像深灰膠囊縮了一圈（12-28 審查）。
+    // 改畫在頁籤外面、留 1px 縫，用跟沒選中一樣的 calmblue/70：框對托盤白底 4.40、#F3F4F7 4.04、#E7E7E7 3.63。
+    // 頁籤之間 4px，框伸出去 3px，不碰到隔壁；頁籤列有 8px 內距，不被裁
+    &.tabs__tab--lead-round:focus-visible {
+      outline-color: var(--color\/calmblue\/70, #2980ab);
+      outline-offset: 1px;
+    }
+  }
+
+  // 選中頁籤裡的字反白（使用者 12-28 選 B）：預設的反白是半透明藍疊在深灰上，白字只有 2.9:1。
+  // 改成 DS 淺藍 calmblue/20 配標題色。前置、後置標籤的字也在頁籤裡，一起換（標籤在自己的元件裡，所以用 ::ng-deep）。
+  // 底色寫成 99% 不透明：完全不透明的反白底，Safari 會自動調淡成灰色（白底實測 3.13:1）
+  .tabs__tab--selected::selection,
+  .tabs__tab--selected ::ng-deep *::selection {
+    background: color-mix(in srgb, var(--color\/calmblue\/20, #c7ecff) 99%, transparent);
+    color: var(--_selection-ink);
   }
 
   @media (forced-colors: active) {
@@ -288,6 +366,19 @@
       &:focus-visible {
         outline-color: HighlightText;
       }
+
+      // 框在頁籤外面、畫在托盤上：用托盤上的字色
+      &.tabs__tab--lead-round:focus-visible {
+        outline-color: CanvasText;
+      }
+    }
+
+    // 強制色彩模式下反白改用系統色，跟著使用者的高對比主題走，不用上面寫死的淺藍。
+    // 選中的頁籤設了 forced-color-adjust: none，瀏覽器不會替它換顏色，所以這裡要自己寫
+    .tabs__tab--selected::selection,
+    .tabs__tab--selected ::ng-deep *::selection {
+      background: Canvas;
+      color: CanvasText;
     }
   }
 

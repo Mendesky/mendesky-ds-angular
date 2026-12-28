@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const labelDoc: ComponentApi = {
   id: 'label',
   selector: 'app-label',
-  summary: 'color: White|GreyOutline|Grey70|Grey80|SoftBlue|Salmon|Golden|SeaGreen|Red|Purple|GreenOutline|Kanban×5 等（完整值域見 props）· size: XXS|XS|S|M|L · text · [showLeftIcon] leftIconName（指定左側 app-icon，覆蓋內建打勾）· [wrap] 長文字折行 / [truncate] 單行省略',
+  summary: 'color: White|GreyOutline|Grey70|Grey80|SoftBlue|Salmon|Golden|SeaGreen|Red|Purple|GreenOutline|Kanban×5 等（完整值域見 props）· size: XXS|XS|S|M|L · shape: default|round（全圓角） · text · [showLeftIcon] leftIconName（指定左側 app-icon，覆蓋內建打勾）· [wrap] 長文字折行 / [truncate] 單行省略',
   props: [
     {
       name: 'color',
@@ -16,6 +16,12 @@ export const labelDoc: ComponentApi = {
       type: 'LabelSize',
       default: "'L'",
       desc: 'XXS（12px/500，欄位 badge 用）| XS | S | M | L',
+    },
+    {
+      name: 'shape',
+      type: "'default' | 'round'",
+      default: "'default'",
+      desc: '外框形狀。default 是圓角 4px。round 是全圓角（膠囊形），左右內距至少 8px，字不會貼到圓弧：XS、XXS 從 4px 加到 8px，S、M 本來就是 8px，L 維持 12px；上下內距不變。有框的顏色（White、GreyOutline 等）框也跟著變全圓角。全圓角給一行的短標籤用：開 wrap 折成三行以上時，第一行和最後一行的字會壓到圓弧，會折行的標籤用 default。',
     },
     {
       name: 'text',
@@ -68,6 +74,10 @@ export const labelDoc: ComponentApi = {
   size="M"
   text="已發布"
 ></app-label>`,
+    },
+    {
+      label: '全圓角',
+      code: `<app-label color="White" size="XXS" shape="round" text="10000001"></app-label>`,
     },
   ],
 };

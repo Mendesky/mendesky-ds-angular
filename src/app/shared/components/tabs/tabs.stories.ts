@@ -14,7 +14,7 @@ const meta: Meta<TabsComponent> = {
   component: TabsComponent,
   tags: ['autodocs'],
   argTypes: {
-    items: { control: 'object', description: '頁籤：{ value, label, disabled?, status?: { label }, tags?: { text, color }[] }（必填）' },
+    items: { control: 'object', description: '頁籤：{ value, label, disabled?, status?: { label }, tags?: TabTag[], prefixTags?: TabTag[] }；TabTag 是 { text, color, shape?: \'default\' | \'round\' }（必填）' },
     value: { control: 'text', description: '選中的頁籤的 value；null＝都沒選中', table: { defaultValue: { summary: 'null' } } },
     ariaLabel: { control: 'text', description: '頁籤列的名稱（必填）' },
     panelId: { control: 'text', description: '內容外框的 id；給了每個頁籤用 aria-controls 指向它', table: { defaultValue: { summary: "''" } } },
@@ -142,6 +142,29 @@ export const PillWithTags: Story = {
   render: (args) => ({
     props: args,
     template: `<div style="${PILL_FRAME}">${interactive('', '[appearance]="appearance"')}</div>`,
+  }),
+};
+
+// ── 膠囊＋前置標籤：名稱前面接全圓角白標籤（跟頁籤的圓角同心），後面接淺灰標籤；放在灰底 #E7E7E7 上也過 WCAG。
+// 選中那顆的字可以反白複製；可以點、沒選中的頁籤裡淺灰標籤字改深灰，停用的維持淺灰再變淡 ──
+const GREY_FRAME = PILL_FRAME.replace('#EEF1F5', '#E7E7E7');
+
+export const PillWithPrefix: Story = {
+  name: '膠囊＋前置標籤（灰底）',
+  args: {
+    items: [
+      { value: 'a', label: '第一組', prefixTags: [{ text: '10000001', color: 'White', shape: 'round' }] },
+      { value: 'b', label: '第二組', prefixTags: [{ text: '10000002', color: 'White', shape: 'round' }], tags: [{ text: '草稿', color: 'LightWhite' }] },
+      { value: 'c', label: '第三組', prefixTags: [{ text: '10000003', color: 'White', shape: 'round' }], tags: [{ text: '已封存', color: 'White', shape: 'round' }] },
+      { value: 'd', label: '第四組', disabled: true, prefixTags: [{ text: '10000004', color: 'White', shape: 'round' }], tags: [{ text: '未定', color: 'LightWhite' }] },
+    ],
+    value: 'a',
+    ariaLabel: '資料分組',
+    appearance: 'pill',
+  },
+  render: (args) => ({
+    props: args,
+    template: `<div style="${GREY_FRAME}">${interactive('', '[appearance]="appearance"').replace('max-width:560px', 'max-width:760px')}</div>`,
   }),
 };
 
