@@ -40,18 +40,84 @@ class HostComponent {
   changes: Array<string | number> = [];
 }
 
-/** 沒綁 layout：用元件的預設值 */
+/** 沒綁 layout：用元件的預設值。同一排右邊另有一個按鈕 */
 @Component({
   standalone: true,
   imports: [TabsComponent],
   template: `
-    <div style="width:600px;display:flex;font-size:14px">
+    <div style="width:600px;display:flex;gap:8px;font-size:14px">
       <app-tabs ariaLabel="資料分組" appearance="pill" value="a"
-        [items]="[{ value: 'a', label: '全部' }, { value: 'b', label: '北區' }]"></app-tabs>
+        [items]="[{ value: 'a', label: '全部' }, { value: 'b', label: '北區' }, { value: 'c', label: '中區資料' }]"></app-tabs>
+      <button type="button" class="sib">新增資料</button>
     </div>
   `,
 })
 class DefaultHostComponent {}
+
+/** 沒綁 layout、外層是一般的 block：元件撐滿整列（block 本來就這樣），托盤要照舊跟著內容寬 */
+@Component({
+  standalone: true,
+  imports: [TabsComponent],
+  template: `
+    <div style="width:600px;font-size:14px">
+      <app-tabs ariaLabel="資料分組" appearance="pill" value="a"
+        [items]="[{ value: 'a', label: '全部' }, { value: 'b', label: '北區' }, { value: 'c', label: '中區資料' }]"></app-tabs>
+    </div>
+  `,
+})
+class DefaultBlockHostComponent {}
+
+/** layout="equal" 放進各種外層：上下排的 flex、左右排加別的東西、可換行的列、block 加左右外距 */
+@Component({
+  standalone: true,
+  imports: [TabsComponent],
+  template: `
+    @switch (mode) {
+      @case ('column') {
+        <div class="outer" style="width:600px;height:400px;display:flex;flex-direction:column">
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items"></app-tabs>
+          <div class="content" style="flex:1">內容</div>
+        </div>
+      }
+      @case ('row') {
+        <div class="outer" style="width:600px;display:flex;gap:8px;align-items:center">
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items"></app-tabs>
+          <button type="button" class="sib">新增資料</button>
+        </div>
+      }
+      @case ('wrap') {
+        <div class="outer" style="width:600px;display:flex;flex-wrap:wrap;gap:8px">
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items"></app-tabs>
+          <button type="button" class="sib">新增資料</button>
+        </div>
+      }
+      @case ('block') {
+        <div class="outer" style="width:600px">
+          <app-tabs ariaLabel="資料分組" appearance="pill" layout="equal" value="a" [items]="items" style="margin:0 24px"></app-tabs>
+        </div>
+      }
+    }
+  `,
+})
+class ContainerHostComponent {
+  mode: 'column' | 'row' | 'wrap' | 'block' = 'column';
+  items: TabItem[] = [
+    { value: 'a', label: '全部' },
+    { value: 'b', label: '北區' },
+    { value: 'c', label: '中區' },
+  ];
+}
+
+/** 元素照內容的寬度：暫時拿掉 flex，量完還原 */
+const maxContentWidth = (n: HTMLElement) => {
+  const flex = n.style.flex, width = n.style.width;
+  n.style.flex = 'none';
+  n.style.width = 'max-content';
+  const w = n.getBoundingClientRect().width;
+  n.style.flex = flex;
+  n.style.width = width;
+  return w;
+};
 
 const raf = () => new Promise<void>(r => requestAnimationFrame(() => r()));
 
@@ -108,6 +174,32 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
         expect(root.querySelector('app-tabs')!.classList.contains('tabs-host--equal')).toBeFalse();
         expect(root.querySelector('.tabs__divider')).toBeNull();
         expect(root.querySelector('.tabs')!.getBoundingClientRect().width).withContext('托盤照內容寬，不撐滿 600px 的外層').toBeLessThan(400);
+        // 平分的樣式沒有漏到預設：每顆頁籤、元件本身、同一排的按鈕都照自己的內容寬
+        root.querySelectorAll<HTMLElement>('[role="tab"]').forEach((t, i) =>
+          expect(Math.abs(t.getBoundingClientRect().width - maxContentWidth(t))).withContext(`第 ${i + 1} 顆照內容寬`).toBeLessThan(0.5));
+        const appTabs = root.querySelector<HTMLElement>('app-tabs')!;
+        expect(Math.abs(appTabs.getBoundingClientRect().width - root.querySelector('.tabs')!.getBoundingClientRect().width))
+          .withContext('元件跟托盤一樣寬，不佔掉剩下的寬度').toBeLessThan(0.5);
+        const sib = root.querySelector<HTMLElement>('.sib')!;
+        expect(Math.abs(sib.getBoundingClientRect().width - maxContentWidth(sib))).withContext('同一排的按鈕照內容寬').toBeLessThan(0.5);
+      } finally {
+        f.destroy();
+        root.remove();
+      }
+    });
+  });
+
+  describe('沒設定新的輸入、外層是一般的 block', () => {
+    it('膠囊托盤、每顆頁籤照內容寬，不撐滿 600px', () => {
+      const f = TestBed.createComponent(DefaultBlockHostComponent);
+      const root: HTMLElement = f.nativeElement;
+      document.body.appendChild(root);
+      f.detectChanges();
+      try {
+        const trayEl = root.querySelector<HTMLElement>('.tabs')!;
+        expect(trayEl.getBoundingClientRect().width).withContext('托盤照內容寬').toBeLessThan(400);
+        root.querySelectorAll<HTMLElement>('[role="tab"]').forEach((t, i) =>
+          expect(Math.abs(t.getBoundingClientRect().width - maxContentWidth(t))).withContext(`第 ${i + 1} 顆照內容寬`).toBeLessThan(0.5));
       } finally {
         f.destroy();
         root.remove();
@@ -267,6 +359,117 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
     });
   });
 
+  describe('layout="equal" 放進各種外層（第 1 輪審查）', () => {
+    let cf: ComponentFixture<ContainerHostComponent> | undefined;
+    const mount = (mode: ContainerHostComponent['mode']) => {
+      cf = TestBed.createComponent(ContainerHostComponent);
+      cf.componentInstance.mode = mode;
+      const root: HTMLElement = cf.nativeElement;
+      root.style.display = 'block';
+      root.style.fontSize = '14px';
+      document.body.appendChild(root);
+      cf.detectChanges();
+      const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+      return { outer: q('.outer'), appTabs: q('app-tabs'), tray: q('.tabs'), sib: q('.sib'), content: q('.content') };
+    };
+    afterEach(() => {
+      const root = cf?.nativeElement as HTMLElement | undefined;
+      cf?.destroy();
+      cf = undefined;
+      root?.remove();
+    });
+
+    it('上下排的 flex 外層（固定高、下面的內容區 flex: 1）：元件高度照自己，不跟內容區平分高度；寬度撐滿', () => {
+      const { appTabs, tray, content } = mount('column');
+      expect(Math.abs(box(appTabs).height - box(tray).height)).withContext(`元件 ${box(appTabs).height}px、托盤 ${box(tray).height}px`).toBeLessThan(1);
+      expect(Math.abs(box(content).top - box(appTabs).bottom)).withContext('內容區緊接在頁籤下面').toBeLessThan(0.5);
+      expect(box(tray).width).toBeCloseTo(600, 0);
+    });
+
+    it('外層畫好之後才從左右排改成上下排（例如窄螢幕）：元件跟著改，不被撐高', async () => {
+      const { outer, appTabs, tray } = mount('row');
+      outer.querySelector('.sib')!.remove();
+      outer.style.cssText = 'width:600px;height:400px;display:flex;flex-direction:column';
+      const content = document.createElement('div');
+      content.style.flex = '1';
+      outer.appendChild(content);
+      // 這一個畫面大小監聽發、下一個畫面才改 class，再下一個畫面量
+      await raf();
+      await raf();
+      await raf();
+      expect(Math.abs(box(appTabs).height - box(tray).height)).withContext(`元件 ${box(appTabs).height}px、托盤 ${box(tray).height}px`).toBeLessThan(1);
+    });
+
+    it('左右排的 flex 外層、同一排還有按鈕：按鈕照內容寬，元件佔剩下的寬度', () => {
+      const { outer, tray, sib } = mount('row');
+      expect(Math.abs(box(sib).width - maxContentWidth(sib))).withContext('按鈕沒被擠窄').toBeLessThan(0.5);
+      expect(Math.abs(box(tray).width - (box(outer).width - 8 - box(sib).width))).withContext('托盤＝整列－間距－按鈕').toBeLessThan(0.5);
+    });
+
+    it('可換行的列：元件和按鈕在同一行，按鈕沒被擠到下一行', () => {
+      const { appTabs, sib } = mount('wrap');
+      expect(box(sib).top).withContext('同一行').toBeLessThan(box(appTabs).bottom);
+      expect(Math.abs(box(sib).width - maxContentWidth(sib))).toBeLessThan(0.5);
+    });
+
+    it('一般的 block 外層、元件左右各 24px 外距：撐滿外層的內容寬，不凸出去', () => {
+      const { outer, appTabs, tray } = mount('block');
+      expect(box(appTabs).left - box(outer).left).toBeCloseTo(24, 0);
+      expect(box(outer).right - box(appTabs).right).withContext('右邊也留 24px').toBeCloseTo(24, 0);
+      expect(box(tray).width).toBeCloseTo(552, 0);
+    });
+  });
+
+  describe('layout="equal" 放不下時（第 1 輪審查）', () => {
+    it('contentWidth 那顆放不下時照樣照內容寬，其他不小於內容寬，頁籤列可以左右捲', async () => {
+      const items: TabItem[] = Array.from({ length: 6 }, (_, i) => ({ value: i, label: `第 ${i + 1} 組資料`, contentWidth: i === 0 }));
+      const natural = contentWidths({ items });
+      render({ items, value: 0, width: 300 });
+      await raf();
+      const w = widths();
+      expect(Math.abs(w[0] - natural[0])).withContext('contentWidth 那顆').toBeLessThan(0.5);
+      w.forEach((n, i) => expect(n).withContext(`第 ${i + 1} 顆`).toBeGreaterThan(natural[i] - 0.5));
+      expect(list().classList.contains('is-more-r')).toBeTrue();
+    });
+
+    it('剛好放得下時才打開某顆的分隔線：頁籤大小都沒變，也要重新判斷、出現右側漸淡和箭頭', async () => {
+      const items: TabItem[] = [
+        { value: 'a', label: '全部' },
+        { value: 'b', label: '北區資料' },
+        { value: 'c', label: '中區資料' },
+      ];
+      render({ items, layout: 'content', width: 2000 });
+      const natural = box(tray()).width;
+      // 平分時托盤＝外框；外框剛好等於內容寬，每顆頁籤都停在內容寬，沒有多的寬度可以讓出來
+      render({ items, width: natural });
+      await raf();
+      await raf();
+      expect(list().classList.contains('is-more-r')).withContext('一開始放得下').toBeFalse();
+      const before = widths();
+      host.items = items.map((t, i) => (i === 0 ? { ...t, dividerAfter: true } : t));
+      fixture!.detectChanges();
+      await raf();
+      await raf();
+      widths().forEach((w, i) => expect(Math.abs(w - before[i])).withContext(`第 ${i + 1} 顆大小沒變`).toBeLessThan(0.01));
+      expect(list().scrollWidth).withContext('多了分隔線，放不下了').toBeGreaterThan(list().clientWidth + 1);
+      expect(list().classList.contains('is-more-r')).withContext('右側漸淡').toBeTrue();
+      expect(el.querySelector('.tabs__arrow.is-on')).withContext('右側箭頭').not.toBeNull();
+    });
+
+    it('contentWidth 那顆的全圓角前置標籤照舊貼左緣（左內距比右內距小）', () => {
+      render({
+        items: [
+          { value: 'a', label: '全部', prefixTags: [{ text: '10000001', color: 'White', shape: 'round' }], contentWidth: true, dividerAfter: true },
+          { value: 'b', label: '北區', prefixTags: [{ text: '10000002', color: 'White', shape: 'round' }] },
+        ],
+        width: 900,
+      });
+      const [first, second] = tabs().map(t => getComputedStyle(t));
+      expect(parseFloat(first.paddingLeft)).withContext('contentWidth 那顆').toBeLessThan(parseFloat(first.paddingRight));
+      expect(second.paddingLeft).withContext('平分的那顆').toBe(second.paddingRight);
+    });
+  });
+
   describe('分隔線 dividerAfter', () => {
     const grouped = (): TabItem[] => [
       { value: 'a', label: '全部', dividerAfter: true },
@@ -325,8 +528,10 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
 
     it('點線：選中不變', () => {
       render({ items: grouped(), value: 'b' });
+      el.scrollIntoView({ block: 'center' });
       const d = box(dividers()[0]);
       const hit = document.elementFromPoint(d.left + d.width / 2, d.top + d.height / 2) as HTMLElement;
+      expect(hit).withContext('點到的是分隔線').toBe(dividers()[0]);
       hit.click();
       fixture!.detectChanges();
       expect(host.changes).toEqual([]);
@@ -347,6 +552,16 @@ describe('TabsComponent — 撐滿平分、不參加平分、分隔線（2026-12
       const reach = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
       expect(reach).withContext('框伸出頁籤（b5 #127 第 1 輪）').toBeGreaterThan(0);
       expect(box(t).right + reach).withContext('框的外緣在線的左邊').toBeLessThan(box(dividers()[0]).left);
+    });
+
+    it('預設寬度（不平分）加分隔線：一樣畫在兩顆中間、離兩邊各 6px，托盤照內容寬', () => {
+      render({ items: grouped(), layout: 'content', width: 600 });
+      expect(dividers().length).toBe(1);
+      const d = box(dividers()[0]);
+      expect(d.left - box(tabs()[0]).right).toBeCloseTo(6, 0);
+      expect(box(tabs()[1]).left - d.right).toBeCloseTo(6, 0);
+      expect(box(tray()).width).withContext('不撐滿').toBeLessThan(400);
+      expect(el.querySelector('.tabs--equal')).toBeNull();
     });
 
     it('最後一顆設了不畫', () => {

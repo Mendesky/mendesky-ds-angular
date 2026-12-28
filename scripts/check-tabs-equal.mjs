@@ -8,7 +8,8 @@
 //   夠寬時托盤撐滿外框、平分的頁籤一樣寬，「全部」照內容寬；換字型後重算、還是平分；
 //   觸控裝置沒有箭頭、照樣平分；頁籤列在報讀軟體看來只有頁籤（分隔線不念）；
 //   真的鍵盤按右方向鍵從「全部」到下一顆、不停在線上；真的滑鼠點線，選中不變；
-//   分隔線離兩邊頁籤各 6px，底線外觀上下各縮 8px；強制色彩（只有 Chromium 模擬得到）下線照樣看得到。
+//   分隔線離兩邊頁籤各 6px，底線外觀上下各縮 8px；強制色彩（只有 Chromium 模擬得到）下線換成系統的文字色；
+//   底線外觀也從 1140px 每次縮 1px；外層換成上下排的 flex 時元件高度照自己、左右排加按鈕時按鈕不被擠窄。
 //
 // 自己驗自己：--break '<css>' 在量之前加樣式；--break-js '<js>' 在頁面載入後執行一段程式。
 // 本機另外量 Firefox：加 --firefox（CI 只裝 Chromium、WebKit）。
@@ -36,11 +37,13 @@ const sweep = (page) => page.evaluate(([from, to]) => {
   for (let w = from; w >= to; w--) {
     frame.style.width = `${w}px`;
     const f = frame.getBoundingClientRect();
+    const fs = getComputedStyle(frame);
     const t = tray.getBoundingClientRect();
     steps.push({
       w,
       widths: tabs.map((x) => x.getBoundingClientRect().width),
-      overflowRight: t.right - f.right,
+      // 比外框的內容區右緣，不比外框外緣：外框有右內距，托盤超出內容區、還沒碰到外緣也算撐破
+      overflowRight: t.right - (f.right - parseFloat(fs.paddingRight) - parseFloat(fs.borderRightWidth)),
       // 頁籤被壓到比內容窄時，名稱不會在自己的框裡被切，而是凸出頁籤外緣：量頁籤的內容有沒有超出頁籤
       clipped: tabs.filter((x) => x.scrollWidth > x.clientWidth + 0.5).length,
       scrolls: list.scrollWidth > list.clientWidth + 1,
@@ -205,7 +208,61 @@ export async function checkTabsEqual(dir, { breakCss = '', breakJs = '', withFir
       });
       await p.context().close();
 
+      // 外層換成上下排的 flex（固定高、下面的內容區 flex: 1）、左右排加一顆按鈕：WebKit、Firefox 對 max-height: max-content 的支援要實際量
+      const c = await open(browser, STORY_PILL);
+      await cell(`${bname}・膠囊：放進上下排的 flex 外層高度照自己；左右排加按鈕時按鈕不被擠窄`, async () => {
+        const r = await c.evaluate(async () => {
+          const frames = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(ok))));
+          // 範例裡元件外面還包著別的東西（下方的說明區），另外做一個只放元件的外層，把元件搬進去量
+          const appTabs = document.querySelector('.tabs-equal-frame app-tabs');
+          const frame = document.createElement('div');
+          appTabs.before(frame);
+          frame.appendChild(appTabs);
+          const tray = () => appTabs.querySelector('.tabs').getBoundingClientRect();
+          frame.style.cssText = 'display:flex;flex-direction:column;height:500px;width:800px';
+          const content = document.createElement('div');
+          content.style.flex = '1';
+          frame.appendChild(content);
+          // 元件要等大小監聽發過、量完外層的方向
+          await frames();
+          const column = { host: appTabs.getBoundingClientRect().height, tray: tray().height, gap: content.getBoundingClientRect().top - appTabs.getBoundingClientRect().bottom };
+          content.remove();
+          frame.style.cssText = 'display:flex;flex-direction:row;width:800px;gap:8px;align-items:center';
+          const btn = document.createElement('button');
+          btn.textContent = '新增資料';
+          frame.appendChild(btn);
+          await frames();
+          const squeezed = btn.getBoundingClientRect().width;
+          btn.style.flex = 'none';
+          const natural = btn.getBoundingClientRect().width;
+          const sameRow = btn.getBoundingClientRect().top < appTabs.getBoundingClientRect().bottom;
+          return { column, squeezed, natural, sameRow };
+        });
+        if (Math.abs(r.column.host - r.column.tray) > 1) return `上下排：元件高 ${r.column.host.toFixed(1)}px，托盤高 ${r.column.tray.toFixed(1)}px`;
+        if (Math.abs(r.column.gap) > 0.5) return `上下排：內容區離元件 ${r.column.gap.toFixed(1)}px`;
+        if (Math.abs(r.squeezed - r.natural) > 0.5) return `左右排：按鈕被擠到 ${r.squeezed.toFixed(1)}px，內容寬 ${r.natural.toFixed(1)}px`;
+        return r.sameRow ? '' : '左右排：按鈕被擠到下一行';
+      });
+      await c.context().close();
+
       const u = await open(browser, STORY_UNDERLINE);
+      await cell(`${bname}・底線：外框每次縮 1px（${SWEEP_FROM}→${SWEEP_TO}），寬度不跳、托盤不撐破、內容不凸出頁籤`, async () => {
+        const st = await sweep(u);
+        for (let i = 1; i < st.length; i++) {
+          const jump = Math.max(...st[i].widths.map((w, k) => Math.abs(w - st[i - 1].widths[k])));
+          if (jump > 1) return `外框 ${st[i - 1].w}→${st[i].w}px 時有頁籤寬度變了 ${jump.toFixed(2)}px`;
+        }
+        const out = st.find((x) => x.overflowRight > 0.5);
+        if (out) return `外框 ${out.w}px 時托盤超出外框 ${out.overflowRight.toFixed(2)}px`;
+        const cut = st.find((x) => x.clipped > 0);
+        if (cut) return `外框 ${cut.w}px 時有 ${cut.clipped} 顆頁籤的內容凸出頁籤`;
+        return st.some((x) => x.scrolls) ? '' : `縮到 ${SWEEP_TO}px 都沒有捲動，範例的頁籤太少`;
+      });
+      await u.reload();
+      await u.waitForSelector('app-tabs [role="tab"]');
+      await u.evaluate(() => document.fonts.ready);
+      if (breakCss) await u.addStyleTag({ content: breakCss });
+      if (breakJs) await u.evaluate(breakJs);
       await cell(`${bname}・底線：平分的頁籤一樣寬、尾端按鈕貼著右緣，分隔線上下各縮 8px、離兩邊 6px`, async () => {
         const m = await measureWide(u);
         const spread = Math.max(...m.rest) - Math.min(...m.rest);
@@ -237,15 +294,22 @@ export async function checkTabsEqual(dir, { breakCss = '', breakJs = '', withFir
 
       if (bname === 'Chromium') {
         const f = await open(browser, STORY_PILL, { forcedColors: 'active' });
-        await cell(`${bname}・強制色彩：分隔線照樣看得到（邊框換成系統色，不是透明、跟底色不同）`, async () => {
+        await cell(`${bname}・強制色彩：分隔線照樣看得到（邊框換成系統的文字色 CanvasText，跟底色 Canvas 不同）`, async () => {
           const r = await f.evaluate(() => {
             const d = document.querySelector('app-tabs .tabs__divider');
             const s = getComputedStyle(d);
-            return { color: s.borderLeftColor, width: s.borderLeftWidth, bg: getComputedStyle(document.body).backgroundColor };
+            // 系統色要實際算出來：放一個用 CanvasText、Canvas 的元素量它的顏色
+            const probe = document.createElement('span');
+            probe.style.cssText = 'color:CanvasText;background-color:Canvas';
+            document.body.appendChild(probe);
+            const ps = getComputedStyle(probe);
+            const sys = { text: ps.color, canvas: ps.backgroundColor };
+            probe.remove();
+            return { color: s.borderLeftColor, width: s.borderLeftWidth, style: s.borderLeftStyle, sys };
           });
-          if (r.width !== '1px') return `邊框寬 ${r.width}`;
-          if (/rgba\(0, 0, 0, 0\)|transparent/.test(r.color)) return '邊框是透明的';
-          return r.color === r.bg ? `邊框跟底色同色（${r.color}）` : '';
+          if (r.width !== '1px' || r.style !== 'solid') return `邊框是 ${r.style} ${r.width}`;
+          if (r.sys.text === r.sys.canvas) return `量不出系統色（CanvasText、Canvas 都是 ${r.sys.text}）`;
+          return r.color === r.sys.text ? '' : `邊框是 ${r.color}，不是系統的文字色 ${r.sys.text}`;
         });
         await f.context().close();
       }
@@ -258,7 +322,7 @@ export async function checkTabsEqual(dir, { breakCss = '', breakJs = '', withFir
 }
 
 /** 每個瀏覽器量的格數（Chromium 多一格強制色彩） */
-export const PER_BROWSER = 10;
+export const PER_BROWSER = 12;
 export const CHROMIUM_EXTRA = 1;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
