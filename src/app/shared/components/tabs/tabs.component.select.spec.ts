@@ -608,7 +608,7 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       expect(rgba(sel(tabs()[0].querySelector('.tabs__label')!).backgroundColor)).withContext('底線選中').toEqual(def);
     });
 
-    it('強制色彩：選中頁籤是 Highlight 底，反白改 Canvas 底、CanvasText 字（不然跟頁籤同色看不見；模擬層疊後量）', () => {
+    it('強制色彩：反白改用系統色 Canvas 底、CanvasText 字，不用寫死的淺藍（選中的頁籤設了 forced-color-adjust: none，不設會照樣是淺藍；模擬層疊後量）', () => {
       const before = css(tabs()[0]).outlineColor + css(tabs()[0]).color;
       withForcedColors(() => {
         const label = tabs()[0].querySelector('.tabs__label')!;
