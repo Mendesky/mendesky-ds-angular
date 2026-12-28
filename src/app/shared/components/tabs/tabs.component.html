@@ -1,7 +1,7 @@
 <div class="tabs" [class.tabs--pill]="appearance === 'pill'" [class.tabs--equal]="layout === 'equal'">
   <!-- 可視區：頁籤列左右捲動，兩顆箭頭疊在它上面、不跟著捲。箭頭只給滑鼠用：不在 Tab 順序、報讀不念 -->
   <div class="tabs__viewport" #viewport>
-    <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel" (focusin)="onFocusIn($event)">
+    <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel" (focusin)="onFocusIn($event)" (mousedown)="onListMousedown($event)">
       @for (tab of items; track tab.value; let i = $index, last = $last) {
         <!-- span 不是 button：按鈕裡的字瀏覽器不讓人反白。全部用同一種元素，換選中時元素不變、焦點不會掉 -->
         <span
@@ -17,7 +17,6 @@
           [attr.aria-disabled]="tab.disabled ? 'true' : null"
           [attr.aria-controls]="panelId || null"
           [attr.tabindex]="i === focusableIndex ? 0 : -1"
-          (mousedown)="onMousedown($event, i)"
           (click)="select(i)"
           (keydown)="onKeydown($event, i)"
           (keyup)="onKeyup($event, i)"

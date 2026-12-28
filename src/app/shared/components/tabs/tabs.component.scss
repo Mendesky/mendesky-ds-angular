@@ -242,6 +242,8 @@
 // 瀏覽器會把上下也算成 auto 一起裁，滑過的陰影（往下 10px）要在頁籤列裡面有空間。最尾 2px 仍會被切，實測看不出。
 // 底座高度：頁籤 28px＋上下內距 16px＋框 2px＝46px（字級 14px 時）
 .tabs--pill {
+  // 選中頁籤反白時的字色。選中的頁籤把 --text/title 換成白字，這裡在外層先取原本的標題色，傳進頁籤裡用
+  --_selection-ink: var(--text\/title, #1c1c2e);
   // 頁籤列有 8px 內距，箭頭離邊緣 8px、跟頁籤同一條中線
   --_arrow-inset: 8px;
   --_arrow-lift: 0px;
@@ -338,6 +340,15 @@
     }
   }
 
+  // 選中頁籤裡的字反白（使用者 12-28 選 B）：預設的反白是半透明藍疊在深灰上，白字只有 2.9:1。
+  // 改成 DS 淺藍 calmblue/20 配標題色。前置、後置標籤的字也在頁籤裡，一起換（標籤在自己的元件裡，所以用 ::ng-deep）。
+  // 底色寫成 99% 不透明：完全不透明的反白底，Safari 會自動調淡成灰色（白底實測 3.13:1）
+  .tabs__tab--selected::selection,
+  .tabs__tab--selected ::ng-deep *::selection {
+    background: color-mix(in srgb, var(--color\/calmblue\/20, #c7ecff) 99%, transparent);
+    color: var(--_selection-ink);
+  }
+
   @media (forced-colors: active) {
     border-color: CanvasText;
 
@@ -360,6 +371,13 @@
       &.tabs__tab--lead-round:focus-visible {
         outline-color: CanvasText;
       }
+    }
+
+    // 選中的頁籤是 Highlight 底，系統預設的反白也是 Highlight，反白會看不見；改用跟頁面一樣的 Canvas 底、CanvasText 字
+    .tabs__tab--selected::selection,
+    .tabs__tab--selected ::ng-deep *::selection {
+      background: Canvas;
+      color: CanvasText;
     }
   }
 

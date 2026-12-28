@@ -1,8 +1,9 @@
-import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import { TooltipPortalDirection } from '../../directives/tooltip/tooltip-portal.component';
 import { SpinnerComponent, SpinnerSize } from '../spinner/spinner.component';
+import { MENU_CONTEXT } from '../action-menu/menu-context';
 
 /** 圖示尺寸 — 對應 Figma IconBtn size 參數 */
 export type IconBtnSize = '12' | '16-' | '16' | '24' | '32' | '36' | '48';
@@ -38,6 +39,12 @@ export type IconBtnAriaHaspopup = 'menu';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IconBtnComponent {
+  /**
+   * 寫在 app-action-menu 的內容裡（同一個範本，包在 div、@for 裡也算；同 app-menu-item 找選單的規則）：提示看得到時按 Esc 照選單直接關，不先只關提示。
+   * 跟 app-menu-item 一樣（它的停用原因不攔 Esc）；例：富文字「文字顏色」選單裡的色票（2026-12-28 審查 4）
+   */
+  protected readonly inMenu = inject(MENU_CONTEXT, { optional: true, host: true }) !== null;
+
   /** 圖示尺寸（對應 Figma size 參數） */
   @Input() size: IconBtnSize = '24';
 

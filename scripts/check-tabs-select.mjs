@@ -7,6 +7,9 @@
 //   點沒選中那顆 → 切換，焦點在那顆（WebKit 點原生按鈕不給焦點，換成 span 後要給），滑鼠點的不畫焦點框；
 //   選中那顆點兩下選一個詞、點三下選一整段（名稱），都不切換；
 //   沒選中那顆點兩下、點三下 → 切過去、沒有反白（第一下切過去後，後面幾下落在可以反白的頁籤上）；
+//   同一串連點跨到隔壁（第一下第 2 顆、後兩下第 3 顆）→ 切到第 3 顆、沒有反白；
+//   選中那顆反白時，名稱、前置標籤都是 calmblue/20 淺藍底、字對反白底 ≥ 4.5:1（從截圖像素量：Safari 會把不透明的反白底調淡；
+//   Chrome 讓小標籤沿用頁籤的反白顏色，Safari、Firefox 不會，小標籤要另外設，只有實際畫面量得到）；
 //   從沒選中那顆按下、拖到頁籤列外放開 → 沒有反白、不切換；
 //   從前置標籤的字拖到頁籤右緣，反白的字有前置標籤與名稱、沒有報讀用的逗號（Chromium 另外真的複製、讀剪貼簿）；
 //   方向鍵、Home、End 換頁籤後焦點還在頁籤上；空白鍵、Enter 不捲頁面。
@@ -84,6 +87,41 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
     await page.evaluate(() => getSelection()?.removeAllRanges());
     await page.mouse.click(5, 450);
   };
+  /** 從截圖量一塊區域的底色（最多的顏色）與字色（佔 0.5% 以上、跟底色對比最高的顏色） */
+  const measure = async (page, box) => {
+    const buf = await page.screenshot({ clip: box });
+    return page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [img.width, img.height];
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      const count = new Map();
+      for (let i = 0; i < d.length; i += 4) {
+        const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+        count.set(k, (count.get(k) ?? 0) + 1);
+      }
+      const sorted = [...count.entries()].sort((a, b) => b[1] - a[1]);
+      const lum = (k) => {
+        const f = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f((k >> 16) & 255) + 0.7152 * f((k >> 8) & 255) + 0.0722 * f(k & 255);
+      };
+      const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((m, n) => n - m); return (h + 0.05) / (l + 0.05); };
+      const bg = sorted[0][0];
+      let best = 1;
+      let fg = bg;
+      for (const [k, n] of sorted) {
+        if (n < (d.length / 4) * 0.005) break;
+        const r = ratio(k, bg);
+        if (r > best) { best = r; fg = k; }
+      }
+      const hex = (k) => `#${k.toString(16).padStart(6, '0')}`;
+      return { bg: hex(bg), fg: hex(fg), ratio: Math.round(best * 100) / 100 };
+    }, buf.toString('base64'));
+  };
   /** 先點第 1 顆選回來，再清掉反白：每一格從「第 1 顆選中、沒有反白」開始 */
   const fromFirst = async (page) => {
     await reset(page);
@@ -151,6 +189,47 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
           if (s.selected !== target) out.push(`${label}後選中第 ${s.selected + 1} 顆，應該切到第 ${target + 1} 顆`);
           else if (s.text) out.push(`${label}反白了「${s.text}」`);
         }
+        return out.join('；');
+      });
+      // 12-28 第二輪審查：第一下按第 2 顆（切過去），同一串後兩下按第 3 顆。第二下切到第 3 顆，第三下落在已經選中的第 3 顆上
+      await cell(`${bname}・同一串連點跨到隔壁（第 2 顆一下、第 3 顆兩下）：切到第 3 顆，沒有反白`, async () => {
+        await fromFirst(p);
+        const at = async (i, clickCount) => {
+          const b = await nameBox(p, i);
+          await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+          await p.mouse.down({ clickCount });
+          await p.mouse.up({ clickCount });
+        };
+        await at(1, 1);
+        await at(2, 2);
+        await at(2, 3);
+        const s = await state(p);
+        if (s.selected !== 2) return `選中的是第 ${s.selected + 1} 顆，應該切到第 3 顆`;
+        return s.text ? `反白了「${s.text}」` : '';
+      });
+      // 使用者 12-28 選 B：選中的膠囊頁籤反白用淺藍底、標題色字
+      await cell(`${bname}・選中那顆反白：名稱、前置標籤都是淺藍底，字對反白底 ≥ 4.5:1`, async () => {
+        await fromFirst(p);
+        const tab = p.locator('app-tabs [role="tab"]').nth(0);
+        await p.evaluate(() => {
+          const t = document.querySelectorAll('app-tabs [role="tab"]')[0];
+          const r = document.createRange();
+          r.selectNodeContents(t);
+          getSelection().removeAllRanges();
+          getSelection().addRange(r);
+        });
+        await p.mouse.move(5, 450);
+        const out = [];
+        for (const [what, loc] of [['名稱', tab.locator('.tabs__label')], ['前置標籤', tab.locator('app-label .label__text').first()]]) {
+          const box = await loc.boundingBox();
+          if (!box) { out.push(`${what}：找不到`); continue; }
+          const m = await measure(p, box);
+          // 底色要是 calmblue/20 疊 99% 在下面的底上（約 #c6eafd）：只看對比的話，瀏覽器預設的反白疊在白標籤上也可能過
+          const [r, g, b] = [1, 3, 5].map((i) => parseInt(m.bg.slice(i, i + 2), 16));
+          const near = Math.max(Math.abs(r - 198), Math.abs(g - 234), Math.abs(b - 253)) <= 6;
+          if (!near || m.ratio < 4.5) out.push(`${what}：反白底 ${m.bg}（應該約 #c6eafd）、字 ${m.fg}，${m.ratio}:1`);
+        }
+        await reset(p);
         return out.join('；');
       });
       await cell(`${bname}・從沒選中那顆按下、拖到頁籤列外放開：沒有反白、不切換`, async () => {
@@ -226,7 +305,7 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
 }
 
 /** 每個瀏覽器量的格數 */
-export const PER_BROWSER = 9;
+export const PER_BROWSER = 11;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);

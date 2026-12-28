@@ -43,6 +43,65 @@ const ratio = (a: number[], b: number[]) => {
   const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
   return (x + 0.05) / (y + 0.05);
 };
+/** 任何 CSS 顏色字串（rgb()、color(srgb …)、系統色）換成 [r, g, b, a]：交給 canvas 解析，不自己 parse 各種寫法 */
+const rgba = (c: string): number[] => {
+  const x = document.createElement('canvas').getContext('2d')!;
+  x.clearRect(0, 0, 1, 1);
+  x.fillStyle = c;
+  x.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = Array.from(x.getImageData(0, 0, 1, 1).data);
+  return a === 0 ? [0, 0, 0, 0] : [r, g, b, a / 255];
+};
+
+/**
+ * 系統色的代表色。沒開強制色彩時 ButtonText、CanvasText、HighlightText 都算成黑色，分不出用的是哪一個；
+ * 攤平強制色彩規則時把每個系統色換成不同的代表色，斷言時比對代表色
+ */
+const SYS: Record<string, string> = {
+  buttontext: 'rgb(1, 2, 3)', canvastext: 'rgb(4, 5, 6)', highlighttext: 'rgb(7, 8, 9)', highlight: 'rgb(10, 11, 12)',
+  canvas: 'rgb(13, 14, 15)', graytext: 'rgb(16, 17, 18)', buttonface: 'rgb(19, 20, 21)', buttonborder: 'rgb(22, 23, 24)',
+  linktext: 'rgb(25, 26, 27)', fieldtext: 'rgb(28, 29, 30)', field: 'rgb(31, 32, 33)', marktext: 'rgb(34, 35, 36)', mark: 'rgb(37, 38, 39)',
+  selecteditemtext: 'rgb(40, 41, 42)', selecteditem: 'rgb(43, 44, 45)',
+};
+const SYS_WORD = new RegExp(`(?<![\\w-])(${Object.keys(SYS).join('|')})(?![\\w-])`, 'gi');
+/** 只換宣告值裡的系統色，不動選擇器 */
+const sentinel = (css: string) => css.replace(/:([^;{}]*)/g, (_, v: string) => `:${v.replace(SYS_WORD, k => SYS[k.toLowerCase()])}`);
+
+/**
+ * 模擬強制色彩模式的層疊：Karma 不在強制色彩模式，把每張樣式表裡 @media (forced-colors: active) 的規則攤平、
+ * 照原本的順序放回去（系統色換成代表色），停用原本的樣式表，量完還原。量的是層疊後的結果，不只查規則存在
+ */
+const withForcedColors = (fn: () => void) => {
+  const sheets = Array.from(document.styleSheets);
+  const off: CSSStyleSheet[] = [];
+  let text = '';
+  for (const sh of sheets) {
+    let rules: CSSRuleList;
+    try { rules = sh.cssRules; } catch { continue; }
+    for (const r of Array.from(rules)) {
+      if (r instanceof CSSImportRule) continue;
+      text += r instanceof CSSMediaRule && r.conditionText.includes('forced-colors: active')
+        ? Array.from(r.cssRules).map(x => x.cssText).join('\n') : r.cssText;
+      text += '\n';
+    }
+    if (!sh.disabled) { sh.disabled = true; off.push(sh); }
+  }
+  const flat = new CSSStyleSheet();
+  // adoptedStyleSheets 讀出來是活的清單，要先複製一份，不然還原時攤平的樣式表還留在裡面
+  const before = [...document.adoptedStyleSheets];
+  try {
+    // 換樣式表時字色會走 150ms 轉場，馬上量會量到轉場起點的舊顏色：攤平的樣式表裡關掉轉場
+    flat.replaceSync(`${sentinel(text)}\n*, *::before, *::after { transition: none !important; }`);
+    document.adoptedStyleSheets = [...before, flat];
+    fn();
+  } finally {
+    document.adoptedStyleSheets = before;
+    off.forEach(sh => (sh.disabled = false));
+    // 換回來時字色又會從代表色轉場回去：直接跑完，後面的量測與測試看到的就是還原後的顏色
+    document.getAnimations().forEach(x => x.finish());
+  }
+};
+
 /** 半透明色 over 疊在 under 上 */
 const over = (top: number[], under: number[]) => {
   const a = top[3] ?? 1;
@@ -161,11 +220,12 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
 
     it('不繼承外層字型：外層粗體、字距、靠右、全大寫、縮排時，頁籤字重、寬度跟一般外層一樣', () => {
       for (const appearance of ['underline', 'pill'] as const) {
-        render({ appearance, items: [{ value: 'a', label: 'Tab one' }, { value: 'b', label: 'Tab two' }] });
+        render({ appearance, items: [{ value: 'a', label: 'Tab 1010' }, { value: 'b', label: 'Tab 2468' }] });
         const plain = tabs().map(t => ({ w: t.getBoundingClientRect().width, fw: css(t).fontWeight }));
         Object.assign(el.style, { fontWeight: '700', letterSpacing: '3px', wordSpacing: '6px', textAlign: 'right',
           textTransform: 'uppercase', textIndent: '20px', fontStyle: 'italic', textShadow: '1px 1px red',
-          fontVariant: 'small-caps', fontFeatureSettings: '"smcp" 1', fontStretch: 'condensed', fontKerning: 'none' });
+          fontVariant: 'small-caps oldstyle-nums slashed-zero', fontFeatureSettings: '"smcp" 1, "onum" 1, "tnum" 1, "zero" 1',
+          fontStretch: 'condensed', fontKerning: 'none' });
         fixture.detectChanges();
         tabs().forEach((t, i) => {
           expect(t.getBoundingClientRect().width).withContext(`${appearance} 第 ${i + 1} 顆寬度`).toBeCloseTo(plain[i].w, 1);
@@ -174,6 +234,7 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
           expect(css(t).textTransform).toBe('none');
           expect(css(t).textShadow).toBe('none');
           expect(css(t).fontVariantCaps).toBe('normal');
+          expect(css(t).fontVariantNumeric).withContext('數字的字形（舊式、零加斜線）').toBe('normal');
           expect(css(t).fontFeatureSettings).toBe('normal');
           expect(css(t).fontStretch).toBe('100%');
           expect(css(t).fontKerning).toBe('auto');
@@ -181,16 +242,14 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       }
     });
 
-    it('強制色彩：頁籤字色寫死 ButtonText，跟原生按鈕一樣（Karma 不在強制色彩模式，查規則本身）', () => {
-      const rules: CSSStyleRule[] = [];
-      const walk = (list: CSSRuleList, media: string) => {
-        for (const r of Array.from(list)) {
-          if (r instanceof CSSMediaRule) walk(r.cssRules, r.conditionText);
-          else if (r instanceof CSSStyleRule && media.includes('forced-colors: active') && tabs()[1].matches(r.selectorText)) rules.push(r);
-        }
-      };
-      for (const s of Array.from(document.styleSheets)) { try { walk(s.cssRules, ''); } catch { /* 跨網域 */ } }
-      expect(rules.some(r => r.style.color.toLowerCase() === 'buttontext')).toBeTrue();
+    it('強制色彩：頁籤字色是 ButtonText，跟原生按鈕一樣（模擬強制色彩的層疊後量）', () => {
+      const want = rgba(SYS['buttontext']);
+      for (const appearance of ['underline', 'pill'] as const) {
+        render({ appearance, items: [{ value: 'a', label: '第一組' }, { value: 'b', label: '第二組' }, { value: 'c', label: '第三組' }] });
+        const before = css(tabs()[1]).color;
+        withForcedColors(() => expect(rgba(css(tabs()[1]).color)).withContext(`${appearance} 沒選中`).toEqual(want));
+        expect(css(tabs()[1]).color).withContext('量完還原').toBe(before);
+      }
     });
   });
 
@@ -270,6 +329,37 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       expect(down(tabs()[1], 2)).withContext('本來就選中：點兩下照常選字').toBeFalse();
       expect(down(tabs()[0], 1)).toBeFalse();
       expect(down(tabs()[3], 2)).withContext('連點的後幾下落在另一顆：不是同一顆，不擋').toBeFalse();
+    });
+
+    it('連點的第一下按在頁籤之間的空隙：上一串記下的那顆清掉，選中的頁籤照常點兩下選字（12-28 第二輪審查 N1）', () => {
+      const down = (t: HTMLElement, detail: number) => {
+        const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail });
+        t.dispatchEvent(ev);
+        fixture.detectChanges();
+        return ev.defaultPrevented;
+      };
+      down(tabs()[1], 1);
+      tabs()[1].click();
+      fixture.detectChanges();
+      expect(down(tabs()[1], 2)).withContext('前提：上一串記下第 2 顆').toBeTrue();
+      const list = el.querySelector('.tabs__list') as HTMLElement;
+      expect(down(list, 1)).withContext('第一下在空隙').toBeFalse();
+      expect(down(tabs()[1], 2)).withContext('第二下在選中的第 2 顆：不擋，照常選字').toBeFalse();
+    });
+
+    it('同一串連點跨到隔壁：第一下第 2 顆、後兩下第 3 顆，第三下擋掉（12-28 第二輪審查 N2）', () => {
+      render({ items: [{ value: 'a', label: '第一組' }, { value: 'b', label: '第二組' }, { value: 'c', label: '第三組' }] });
+      const press = (i: number, detail: number) => {
+        const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail });
+        tabs()[i].dispatchEvent(ev);
+        tabs()[i].click();
+        fixture.detectChanges();
+        return ev.defaultPrevented;
+      };
+      expect(press(1, 1)).toBeFalse();
+      expect(press(2, 2)).withContext('第二下落在沒選中的第 3 顆：不用擋，它還不能反白').toBeFalse();
+      expect(host.value).toBe('c');
+      expect(press(2, 3)).withContext('第三下落在剛切過去的第 3 顆').toBeTrue();
     });
 
     it('換到別顆後，原本那顆裡還留著反白的字：點它照樣切回去（不能反白的頁籤點了就是切換）', () => {
@@ -395,17 +485,30 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       }
     });
 
-    it('強制色彩：選中＋全圓角前置標籤的焦點框用 CanvasText（框在托盤上；Karma 不在強制色彩模式，查規則本身）', () => {
-      const rules: CSSStyleRule[] = [];
+    it('最後一顆選中＋全圓角前置標籤：焦點框伸出去 3px，右邊還在頁籤列裡（不被裁）', () => {
+      render({ items: [...items.slice(0, 4), { value: 'f', label: '最後', prefixTags: [{ text: '90000006', color: 'White', shape: 'round' }] }], value: 'f' });
+      const t = tabs()[4];
+      t.focus();
+      const reach = parseFloat(css(t).outlineOffset) + parseFloat(css(t).outlineWidth);
+      expect(reach).withContext('前提：框畫在外面').toBe(3);
+      const lr = (el.querySelector('.tabs__list') as HTMLElement).getBoundingClientRect();
+      const vr = (el.querySelector('.tabs__viewport') as HTMLElement).getBoundingClientRect();
+      const r = t.getBoundingClientRect();
+      expect(r.right + reach).withContext('右邊在頁籤列裡').toBeLessThanOrEqual(lr.right);
+      expect(r.right + reach).withContext('右邊在可視區裡').toBeLessThanOrEqual(vr.right);
+      expect(r.bottom + reach).withContext('下面在頁籤列裡').toBeLessThanOrEqual(lr.bottom);
+    });
+
+    it('強制色彩：選中＋全圓角前置標籤的焦點框是 CanvasText（框在托盤上；模擬強制色彩的層疊後量）', () => {
       tabs()[0].focus();
-      const walk = (list: CSSRuleList, media: string) => {
-        for (const r of Array.from(list)) {
-          if (r instanceof CSSMediaRule) walk(r.cssRules, r.conditionText);
-          else if (r instanceof CSSStyleRule && media.includes('forced-colors: active') && r.selectorText.includes('lead-round') && tabs()[0].matches(r.selectorText)) rules.push(r);
-        }
-      };
-      for (const sh of Array.from(document.styleSheets)) { try { walk(sh.cssRules, ''); } catch { /* 跨網域 */ } }
-      expect(rules.some(r => r.style.outlineColor.toLowerCase() === 'canvastext')).toBeTrue();
+      withForcedColors(() => {
+        expect(rgba(css(tabs()[0]).outlineColor)).withContext('全圓角：托盤上的字色').toEqual(rgba(SYS['canvastext']));
+      });
+      render({ items, value: 'c' });
+      tabs()[2].focus();
+      withForcedColors(() => {
+        expect(rgba(css(tabs()[2]).outlineColor)).withContext('方角：頁籤裡的 HighlightText').toEqual(rgba(SYS['highlighttext']));
+      });
     });
 
     it('有前置標籤時底座高度不變（46px，字級 14px）', () => {
@@ -455,5 +558,65 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
         expect(ratio(parse(tagText(1, 1)), whiteBg)).withContext('White 標籤字對自己的白底').toBeGreaterThanOrEqual(4.5);
       });
     }
+  });
+
+  describe('選中頁籤的反白顏色（使用者 12-28 選 B）', () => {
+    const items: TabItem[] = [
+      { value: 'a', label: '晨光', prefixTags: [{ text: '90000001', color: 'White', shape: 'round' }], tags: [{ text: '草稿', color: 'LightWhite', shape: 'round' }] },
+      { value: 'b', label: '青松', prefixTags: [{ text: '90000002', color: 'White' }] },
+    ];
+    const sel = (n: Element) => getComputedStyle(n, '::selection');
+    const CALM20 = [199, 236, 255];
+    const TITLE = [28, 28, 46];
+    beforeEach(() => render({ items, value: 'a' }));
+
+    // Chrome 讓裡面的元素沿用外層的反白顏色，拿掉小標籤那條規則這裡照樣過；Safari、Firefox 不會沿用，
+    // 小標籤的反白在 scripts/check-tabs-select.mjs 用 WebKit、Firefox 的實際畫面量
+    it('膠囊選中那顆：名稱、前置標籤、後置標籤的字反白都是 calmblue/20 底、標題色字', () => {
+      const t = tabs()[0];
+      for (const [what, n] of [
+        ['名稱', t.querySelector('.tabs__label')!],
+        ['前置標籤', t.querySelectorAll('app-label .label__text')[0]],
+        ['後置標籤', t.querySelectorAll('app-label .label__text')[1]],
+      ] as const) {
+        const bg = rgba(sel(n).backgroundColor);
+        expect(bg.slice(0, 3).map(Math.round)).withContext(`${what} 反白底`).toEqual(CALM20);
+        expect(rgba(sel(n).color).slice(0, 3)).withContext(`${what} 反白字（不是選中頁籤換掉的白字）`).toEqual(TITLE);
+      }
+    });
+
+    it('反白底 99% 不透明：完全不透明的反白底 Safari 會調淡成灰；也不能太透明（疊在深灰上會變暗）', () => {
+      const a = rgba(sel(tabs()[0].querySelector('.tabs__label')!).backgroundColor)[3];
+      expect(a).toBeLessThan(1);
+      expect(a).toBeGreaterThanOrEqual(0.98);
+    });
+
+    it('對比：名稱疊在深灰頁籤上、標籤字疊在白標籤上，反白後都 ≥ 4.5:1', () => {
+      const t = tabs()[0];
+      const label = t.querySelector('.tabs__label')!;
+      const visible = over(rgba(sel(label).backgroundColor), rgba(css(t).backgroundColor));
+      expect(ratio(rgba(sel(label).color), visible)).withContext('名稱').toBeGreaterThanOrEqual(4.5);
+      const tag = t.querySelector('app-label .label__text')!;
+      const tagBg = rgba(css(t.querySelector('app-label .label')!).backgroundColor);
+      expect(ratio(rgba(sel(tag).color), over(rgba(sel(tag).backgroundColor), tagBg))).withContext('前置標籤').toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('只改膠囊選中那顆：沒選中的膠囊頁籤、底線外觀選中的頁籤都是瀏覽器預設', () => {
+      const def = rgba(sel(document.body).backgroundColor);
+      expect(rgba(sel(tabs()[1].querySelector('.tabs__label')!).backgroundColor)).withContext('沒選中').toEqual(def);
+      render({ items, value: 'a', appearance: 'underline' });
+      expect(rgba(sel(tabs()[0].querySelector('.tabs__label')!).backgroundColor)).withContext('底線選中').toEqual(def);
+    });
+
+    it('強制色彩：選中頁籤是 Highlight 底，反白改 Canvas 底、CanvasText 字（不然跟頁籤同色看不見；模擬層疊後量）', () => {
+      const before = css(tabs()[0]).outlineColor + css(tabs()[0]).color;
+      withForcedColors(() => {
+        const label = tabs()[0].querySelector('.tabs__label')!;
+        expect(rgba(sel(label).backgroundColor)).toEqual(rgba(SYS['canvas']));
+        expect(rgba(sel(label).color)).toEqual(rgba(SYS['canvastext']));
+      });
+      expect(css(tabs()[0]).outlineColor + css(tabs()[0]).color).withContext('量完還原：攤平的樣式表不能留下來').toBe(before);
+      expect(document.adoptedStyleSheets.length).withContext('量完還原').toBe(0);
+    });
   });
 });
