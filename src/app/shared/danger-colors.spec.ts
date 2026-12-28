@@ -107,8 +107,11 @@ describe('危險色改深紅：逐狀態的顏色與對比', () => {
         expect(s.backgroundColor).withContext(`${ctx} 底`).toBe(bg);
         expect(s.color).withContext(`${ctx} 字`).toBe(WHITE);
         expect(contrast(s.color, s.backgroundColor)).withContext(`${ctx} 對比`).toBeGreaterThanOrEqual(4.5);
-        // 放進去的內容：圖示、說明、快速鍵提示都跟著按鈕的白字
-        for (const part of Array.from(btn(id).querySelectorAll<HTMLElement>('.btn__text, .btn__desc, app-icon, kbd'))) {
+        // 放進去的內容：圖示、說明、快速鍵提示都跟著按鈕的白字。先確認每種內容真的找到了，不然選擇器寫錯時一格都沒量也會過
+        const parts = Array.from(btn(id).querySelectorAll<HTMLElement>('.btn__text, .btn__desc, app-icon, .btn__key'));
+        const want = { filled: ['.btn__text', 'app-icon'], 'filled-desc': ['.btn__text', '.btn__desc'], 'filled-key': ['.btn__text', '.btn__key'] }[id]!;
+        for (const sel of want) expect(btn(id).querySelector(sel)).withContext(`${ctx} 找得到 ${sel}`).not.toBeNull();
+        for (const part of parts) {
           expect(contrast(getComputedStyle(part).color, s.backgroundColor)).withContext(`${ctx} ${part.className || part.tagName}`).toBeGreaterThanOrEqual(4.5);
         }
       }
@@ -129,6 +132,8 @@ describe('危險色改深紅：逐狀態的顏色與對比', () => {
       for (const [states, bg] of [[['st-hover'], RED_90], [['st-active'], RED_100], [['st-hover', 'st-active'], RED_100]] as Array<[string[], string]>) {
         const s = set(btn(id), states);
         expect([s.backgroundColor, s.color]).withContext(`${id} ${states.join('+')}`).toEqual([bg, WHITE]);
+        const want = { ghost: ['.btn__text', 'app-icon'], 'ghost-desc': ['.btn__text', '.btn__desc'] }[id]!;
+        for (const sel of want) expect(btn(id).querySelector(sel)).withContext(`${id} ${states.join('+')} 找得到 ${sel}`).not.toBeNull();
         for (const part of Array.from(btn(id).querySelectorAll<HTMLElement>('.btn__text, .btn__desc, app-icon'))) {
           expect(contrast(getComputedStyle(part).color, s.backgroundColor)).withContext(`${id} ${states.join('+')} ${part.className || part.tagName}`).toBeGreaterThanOrEqual(4.5);
         }
