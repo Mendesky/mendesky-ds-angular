@@ -6,7 +6,7 @@ import { IconComponent } from '../icon/icon.component';
 import { IconBtnComponent } from '../icon-btn/icon-btn.component';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
-import { LabelComponent, type LabelColor } from '../label/label.component';
+import { LabelComponent, type LabelColor, type LabelShape } from '../label/label.component';
 
 /** 一個頁籤 */
 export interface TabItem {
@@ -20,6 +20,8 @@ export interface TabItem {
   status?: StatusMark | null;
   /** 名稱後面的小標籤（選填），依序顯示成 XXS 的 app-label；文字算進頁籤名稱，報讀軟體一起念 */
   tags?: TabTag[];
+  /** 名稱前面的小標籤（選填），同 tags 的畫法；報讀照畫面順序，先念這些再念名稱。沒給或空陣列不留位置 */
+  prefixTags?: TabTag[];
 }
 
 /** 頁籤名稱後面的一個小標籤 */
@@ -28,6 +30,8 @@ export interface TabTag {
   text: string;
   /** 標籤顏色，同 app-label 的 color */
   color: LabelColor;
+  /** 外框形狀，同 app-label 的 shape：default（預設）圓角 4px；round 全圓角 */
+  shape?: LabelShape;
 }
 
 /** 頁籤外觀：底線（預設）或膠囊 */
@@ -38,7 +42,9 @@ let nextId = 0;
 /**
  * 頁籤：同一個區塊裡切換幾組內容。只負責頁籤列，下方的內容由使用端自己顯示。
  *
- * 頁籤列是 role="tablist"，每個頁籤是 role="tab" 的原生 button。用 roving tabindex：
+ * 頁籤列是 role="tablist"，每個頁籤是 span role="tab"（2026-12-28 從原生 button 改：按鈕裡的字瀏覽器不讓人反白，
+ * Safari 連 user-select 都不理）。原生按鈕做掉的 Enter、空白鍵由元件自己做。選中的那顆字可以反白，其他點了就是切換。
+ * 用 roving tabindex：
  * 只有選中的頁籤（沒有選中時是第一個沒停用的）在 Tab 順序裡，其他用左右方向鍵、Home、End 到，
  * 移過去就選中（自動啟用）。停用的頁籤會跳過。
  * 投影的內容放在 tablist 外面、最後一個頁籤右邊，例如「新增一組」按鈕。
@@ -103,7 +109,9 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   /** 選中另一個頁籤時觸發（點擊、方向鍵、Home、End）；點已選中的頁籤不觸發 */
   @Output() valueChange = new EventEmitter<string | number>();
 
-  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLElement>>;
+  /** 空白鍵在哪一顆按下；放開時還在同一顆才選（同原生按鈕）。失焦就清掉：按住時離開，放開不算 */
+  private spaceDown = -1;
   @ViewChild('list') private listRef?: ElementRef<HTMLElement>;
   @ViewChild('viewport') private viewportRef?: ElementRef<HTMLElement>;
   @ViewChild('arrowLeft') private arrowLeftRef?: ElementRef<HTMLElement>;
@@ -269,6 +277,17 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   onKeydown(event: KeyboardEvent, index: number): void {
     let target = -1;
     switch (event.key) {
+      // 原生按鈕的 Enter（按下就選）、空白鍵（放開才選、按下不捲頁面）換成自己做。
+      // 擋掉預設也讓外層看得出已經處理過：平台表單「Enter 換下一欄」只略過 button，靠 defaultPrevented 才不搶焦點。
+      // 按住不放的連發不重複選
+      case 'Enter':
+        event.preventDefault();
+        if (!event.repeat) this.select(index);
+        return;
+      case ' ':
+        event.preventDefault();
+        if (!event.repeat) this.spaceDown = index;
+        return;
       case 'ArrowRight': target = this.step(index, 1); break;
       case 'ArrowLeft': target = this.step(index, -1); break;
       case 'Home': target = this.step(-1, 1); break;
@@ -279,6 +298,17 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     if (target < 0 || target === index) return;
     this.tabBtns.get(target)?.nativeElement.focus();
     this.select(target);
+  }
+
+  onKeyup(event: KeyboardEvent, index: number): void {
+    if (event.key !== ' ') return;
+    const down = this.spaceDown;
+    this.spaceDown = -1;
+    if (down === index) this.select(index);
+  }
+
+  onBlur(): void {
+    this.spaceDown = -1;
   }
 
   private revealSelected(): void {

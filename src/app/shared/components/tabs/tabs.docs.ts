@@ -3,12 +3,12 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const tabsDoc: ComponentApi = {
   id: 'tabs',
   selector: 'app-tabs',
-  summary: 'items: TabItem[]（必填；{ value, label, disabled?, status?: { label }, tags?: { text, color }[] }）· [value] · ariaLabel（必填）· panelId · appearance（underline／pill）· (valueChange) · 最後一個頁籤右邊可投影按鈕',
+  summary: 'items: TabItem[]（必填；{ value, label, disabled?, status?: { label }, tags?: TabTag[], prefixTags?: TabTag[] }，TabTag＝{ text, color, shape? }）· [value] · ariaLabel（必填）· panelId · appearance（underline／pill）· (valueChange) · 最後一個頁籤右邊可投影按鈕',
   props: [
     {
       name: 'items',
       type: 'TabItem[]',
-      desc: '頁籤，依序由左到右。每一項是 { value, label, disabled?, status?, tags? }：value 是這個頁籤代表的值（字串或數字，不能重複）；label 是頁籤上的文字；disabled 為 true 時停用；status 是狀態標記 { label }，有值時文字右邊顯示紅色驚嘆號，滑過顯示 label，報讀軟體把 label 接在文字後面念；tags 是小標籤 { text, color }[]，依序接在文字右邊，顯示成 XXS 的 app-label（color 同 app-label 的 color），文字算進頁籤名稱。必填。',
+      desc: '頁籤，依序由左到右。每一項是 { value, label, disabled?, status?, tags?, prefixTags? }：value 是這個頁籤代表的值（字串或數字，不能重複）；label 是頁籤上的文字；disabled 為 true 時停用；status 是狀態標記 { label }，有值時文字右邊顯示紅色驚嘆號，滑過顯示 label，報讀軟體把 label 接在文字後面念；tags 是小標籤 { text, color, shape? }[]，依序接在文字右邊，顯示成 XXS 的 app-label（color、shape 同 app-label 的 color、shape），文字算進頁籤名稱；prefixTags 格式同 tags，依序畫在文字左邊，報讀軟體先念這些再念文字。沒給或空陣列時不留位置。停用的頁籤裡，前面、後面的小標籤都變淡 50%。必填。',
     },
     {
       name: 'value',
@@ -79,6 +79,14 @@ activeGroup = signal<string | number>('a');`,
 </app-tabs>`,
     },
     {
+      label: '膠囊外觀，名稱前面放全圓角的白標籤',
+      code: `groups: TabItem[] = [
+  { value: 'a', label: '第一組', prefixTags: [{ text: '10000001', color: 'White', shape: 'round' }] },
+  { value: 'b', label: '第二組', prefixTags: [{ text: '10000002', color: 'White', shape: 'round' }],
+    tags: [{ text: '草稿', color: 'LightWhite' }] },
+];`,
+    },
+    {
       label: '膠囊外觀，頁籤帶小標籤',
       code: `<app-tabs ariaLabel="資料分組" appearance="pill" [items]="groups" [value]="activeGroup()"
   (valueChange)="activeGroup.set($event)"></app-tabs>
@@ -96,7 +104,19 @@ groups: TabItem[] = [
       content: '膠囊托盤的陰影往下延伸約 26px。外層設了 overflow: hidden 之類會裁切的樣式時，托盤下方要留這麼多空間，不然陰影會被切成一條直線。放不下時浮出的箭頭也有落影，往上約 6px、往下約 10px；底線外觀放在會裁切的外層裡時，上下也要留這麼多。',
     },
     '尾端放什麼：膠囊外觀的尾端動作用 32px 圓形圖示按鈕（app-icon-btn size="16"、propClass="Normal"），跟放不下時浮出的箭頭同一種樣式、大一級；底線外觀用文字按鈕（app-button ghost）。',
-    '小標籤的顏色：透明底的 LightWhite、Transparent、GreyOutline 在膠囊選中的深灰底上會自動變白字。要有底色的標籤用 White（白底灰框），選中時也分得出標籤範圍。不要用 Grey80：它跟選中的深灰底同一個顏色，選中時看不出標籤。也不要用 Grey70：白字對比只有 4.12:1。',
+    '小標籤的顏色：透明底的 LightWhite、Transparent、GreyOutline 在膠囊選中的深灰底上會自動變白字。要有底色的標籤用 White（白底灰框），選中時也分得出標籤範圍。不要用 Grey80：它跟選中的深灰底同一個顏色，選中時看不出標籤。也不要用 Grey70：白字對比只有 4.12:1。名稱前面的標籤建議用 White，每個狀態對比都是 5.57:1。',
+    '膠囊外觀裡，可以點、沒選中的頁籤，LightWhite 標籤的字從淺灰 #939393 改成跟名稱一樣的 #686868：淺灰字在半透明托盤上不管什麼底色都不到 4.5:1。停用的頁籤維持淺灰再變淡，看得出不能點（停用的元件不受對比下限限制）；選中的頁籤照舊變白。底線外觀不變。',
+    '名稱前面第一個標籤是全圓角時（膠囊外觀），頁籤左內距縮成 3px，標籤離頁籤外緣左、上都是 4px，兩個圓弧同心。這時選中頁籤的白色焦點框改成往內 2px，不會貼著白標籤。',
+    {
+      type: 'warn',
+      content: '膠囊頁籤放在不比 #E4E4E4 深的底上。托盤只有 10% 的白，底色會透上來：沒選中的名稱 #686868 在 #E4E4E4 上剛好 4.5:1，再深就不到。#E7E7E7 剛好過（名稱 4.59:1、沒選中的焦點框 3.63:1）。沒選中的焦點框用 calmblue/70 #2980ab，比其他元件的焦點框深一階，要到 #D0D0D0 才降到 3:1。',
+    },
+    {
+      type: 'warn',
+      content: '每個頁籤是 span role="tab"，不是原生 button：按鈕裡的字瀏覽器不讓人反白，Safari 連 user-select 都不理。Enter（按下就選）、空白鍵（放開才選、按下不捲頁面）由元件自己處理，並擋掉預設行為；外層的 keydown 處理要略過頁籤時，看 event.defaultPrevented，不要只看是不是 button。用 button[role=tab] 或 HTMLButtonElement 的屬性找頁籤的程式要改。',
+    },
+    '選中那顆頁籤的字可以反白複製（滑到字上是 I 字形游標）；點它本來就不會切換。沒選中的頁籤不能反白，點一下就是切換：要複製它的字，先點過去再反白。複製出來不含報讀用的停頓逗號；名稱前面有標籤時，標籤和名稱之間會複製出一個換行。',
+    '用滑鼠點頁籤時，Safari 也會把焦點給頁籤（原生按鈕在 Safari 點了不給焦點），三種瀏覽器一致。',
     'selectedTabId 是元件上的唯讀屬性。用範本參考變數（例如 #groupTabs）取到元件，再把 groupTabs.selectedTabId 綁到內容外框的 aria-labelledby。都沒選中時是 null，aria-labelledby 就不輸出。',
     {
       type: 'warn',

@@ -235,6 +235,36 @@ describe('LabelComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(text.fontWeight).toBe('500');
   });
 
+  it('外框形狀：預設 shape 是 default（圓角 4px）；round 是全圓角 999px', () => {
+    expect(getComputedStyle(render().box).borderTopLeftRadius).toBe('4px');
+    expect(getComputedStyle(render({ shape: 'default' }).box).borderTopLeftRadius).toBe('4px');
+    for (const size of ['L', 'M', 'S', 'XS', 'XXS']) {
+      expect(getComputedStyle(render({ shape: 'round', size }).box).borderTopLeftRadius).withContext(size).toBe('999px');
+    }
+  });
+
+  it('全圓角的左右內距至少 8px，字不貼到圓弧；上下內距跟方角一樣', () => {
+    // 一畫完就把數字讀出來：computed style 是活的，之後再畫別的標籤時不一定還讀得到
+    const pad = (inputs: Record<string, unknown>) => {
+      const st = getComputedStyle(render(inputs).box);
+      return { l: parseFloat(st.paddingLeft), r: parseFloat(st.paddingRight), t: st.paddingTop };
+    };
+    for (const size of ['L', 'M', 'S', 'XS', 'XXS']) {
+      const sq = pad({ size });
+      const rd = pad({ size, shape: 'round' });
+      const want = Math.max(8, sq.l);
+      expect(rd.l).withContext(`${size} 左`).toBe(want);
+      expect(rd.r).withContext(`${size} 右`).toBe(want);
+      expect(rd.t).withContext(`${size} 上`).toBe(sq.t);
+    }
+  });
+
+  it('全圓角的有框標籤（White）框也是全圓角', () => {
+    const s = getComputedStyle(render({ shape: 'round', color: 'White' }).box);
+    expect(s.borderTopLeftRadius).toBe('999px');
+    expect(s.borderTopWidth).toBe('1px');
+  });
+
   it('預設文字是「Label」', () => {
     expect(render().box.querySelector('.label__text')!.textContent!.trim()).toBe('Label');
   });

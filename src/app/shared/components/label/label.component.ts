@@ -12,6 +12,9 @@ export type LabelColor =
 
 export type LabelSize = 'M' | 'S' | 'L' | 'XS' | 'XXS';
 
+/** 外框形狀：default＝圓角 4px；round＝全圓角 */
+export type LabelShape = 'default' | 'round';
+
 @Component({
   selector: 'app-label',
   standalone: true,
@@ -32,6 +35,8 @@ export class LabelComponent {
   @Input() truncate = false;
   /** 長文字折行：預設 chip 為 white-space:nowrap（短標籤正確行為）；自由文字內容設 true 讓 label 像外框一樣自動換行 */
   @Input() wrap = false;
+  /** 外框形狀：default 圓角 4px；round 全圓角（左右內距至少 8px，字不貼到圓弧） */
+  @Input() shape: LabelShape = 'default';
 
   private readonly COLOR_CSS: Record<LabelColor, string> = {
     LightWhite:  'label--light-white',
@@ -124,6 +129,7 @@ export class LabelComponent {
       [this.COLOR_CSS[this.color]]: true,
       'label--truncate': this.truncate,
       'label--wrap': this.wrap,
+      'label--round': this.shape === 'round',
     };
   }
 

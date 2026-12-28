@@ -105,3 +105,5 @@ jobs:
       - run: node scripts/check-select-truncate.mjs storybook-static
       # 勾選標籤群組：整組只停一次 Tab、方向鍵與 Home／End、停用的跳過、Tab 出去再回來停在原處、報讀名稱、390px 換行；Chromium＋WebKit 用真的鍵盤量
       - run: node scripts/check-chip-group-keys.mjs storybook-static
+      # 頁籤的字可以反白：選中那顆拖曳反白不切換、沒選中的拖曳切換、點了焦點在頁籤上、複製不帶報讀逗號、方向鍵後焦點還在、空白鍵不捲頁面；Chromium＋WebKit 用真的滑鼠、鍵盤量
+      - run: node scripts/check-tabs-select.mjs storybook-static

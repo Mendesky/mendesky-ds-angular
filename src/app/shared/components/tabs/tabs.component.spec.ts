@@ -4,7 +4,7 @@ import { TabItem, TabsAppearance, TabsComponent } from './tabs.component';
 
 /**
  * app-tabs 契約（2026-11-09）：
- * - 頁籤列 role="tablist"＋aria-label；每個頁籤是原生 button，role="tab"，aria-selected 標出選中。
+ * - 頁籤列 role="tablist"＋aria-label；每個頁籤是 span role="tab"（2026-12-28 從原生 button 改，讓選中的字可以反白），aria-selected 標出選中。
  * - roving tabindex：只有選中的頁籤（沒選中時是第一個沒停用的）tabindex=0，其他 -1。
  * - 左右方向鍵移到前後一個沒停用的頁籤並選中，頭尾繞回；Home、End 到第一個、最後一個沒停用的。
  * - 點擊選中；點已選中的、點停用的不發 valueChange。停用用 aria-disabled，不用原生 disabled。
@@ -42,7 +42,7 @@ describe('TabsComponent', () => {
   let host: HostComponent;
   let el: HTMLElement;
 
-  const tabs = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const tabs = () => Array.from(el.querySelectorAll<HTMLElement>('[role="tab"]'));
   const key = (target: HTMLElement, k: string) => {
     const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
     target.dispatchEvent(ev);
@@ -63,13 +63,14 @@ describe('TabsComponent', () => {
     document.querySelectorAll('app-tooltip-portal').forEach(n => n.remove());
   });
 
-  it('頁籤列是 tablist，有名稱；每個頁籤是 role="tab" 的原生 button', () => {
+  it('頁籤列是 tablist，有名稱；每個頁籤是 role="tab" 的 span（不是原生 button：按鈕裡的字 Safari 不讓人反白）', () => {
     const list = el.querySelector('[role="tablist"]')!;
     expect(list.getAttribute('aria-label')).toBe('資料分組');
     expect(tabs().length).toBe(4);
+    expect(el.querySelector('.tabs__list button')).withContext('頁籤列裡沒有原生 button').toBeNull();
     tabs().forEach(t => {
-      expect(t.tagName).toBe('BUTTON');
-      expect(t.getAttribute('type')).toBe('button');
+      expect(t.tagName).toBe('SPAN');
+      expect(t.hasAttribute('type')).toBeFalse();
     });
   });
 
@@ -127,7 +128,7 @@ describe('TabsComponent', () => {
   it('停用的頁籤：aria-disabled、沒有原生 disabled，點了不發', () => {
     const off = tabs()[2];
     expect(off.getAttribute('aria-disabled')).toBe('true');
-    expect(off.disabled).toBeFalse();
+    expect(off.hasAttribute('disabled')).toBeFalse();
     off.click();
     fixture.detectChanges();
     expect(host.changes).toEqual([]);
@@ -572,13 +573,13 @@ describe('TabsComponent', () => {
       expect(tabs()[3].getBoundingClientRect().left - box().left).withContext('左邊留 8px').toBeGreaterThanOrEqual(8 - 1);
     });
 
-    it('鍵盤焦點：選中的深灰頁籤白框、往內 4px（藍在深灰上不到 3:1）；未選中藍框', () => {
+    it('鍵盤焦點：選中的深灰頁籤白框、往內 4px（藍在深灰上不到 3:1）；未選中 calmblue/70 #2980ab 框（灰底也到 3:1）', () => {
       tabs()[0].focus();
       expect(tabs()[0].matches(':focus-visible')).withContext('程式聚焦算鍵盤焦點').toBeTrue();
       expect(css(tabs()[0]).outlineColor).toBe('rgb(255, 255, 255)');
       expect(css(tabs()[0]).outlineOffset).toBe('-4px');
       tabs()[1].focus();
-      expect(css(tabs()[1]).outlineColor).toBe('rgb(58, 156, 205)');
+      expect(css(tabs()[1]).outlineColor).toBe('rgb(41, 128, 171)');
       expect(css(tabs()[1]).outlineOffset).toBe('-2px');
     });
 
@@ -657,7 +658,7 @@ describe('TabsComponent', () => {
       it('選中的深灰頁籤：透明底標籤的字改白；有底色的標籤不變', () => {
         const text = (i: number, k: number) => css(tabs()[i].querySelectorAll('.label__text')[k]).color;
         expect(text(0, 0)).withContext('選中、透明底').toBe('rgb(255, 255, 255)');
-        expect(text(1, 0)).withContext('未選中、透明底').toBe('rgb(147, 147, 147)');
+        expect(text(1, 0)).withContext('未選中、可以點的 LightWhite 改深灰（淺灰在托盤上不到 4.5:1）').toBe('rgb(104, 104, 104)');
         expect(text(0, 1)).withContext('有底色的不跟著變').toBe(text(1, 1));
       });
 
