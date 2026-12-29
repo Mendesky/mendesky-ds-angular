@@ -24,6 +24,7 @@ const GHOST_OPTION_CLASSES = ['btn--ghost-primary', 'btn--ghost-danger', 'btn--g
   changeDetection: ChangeDetectionStrategy.OnPush,
   // 放在裡面的 app-menu-item 透過 MENU_CONTEXT 登記；有登記就是選單模式
   providers: [{ provide: MENU_CONTEXT, useExisting: forwardRef(() => ActionMenuComponent) }],
+  host: { '[class.am-panel]': "variant === 'panel'" },
 })
 export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy, MenuContext {
   private readonly el = inject(ElementRef<HTMLElement>);
@@ -97,6 +98,17 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
    * 算少了不會壞：內容比骨架高、這一側放不下時選單會換到另一側，只是內容回來時會換一次方向（見 loading）
    */
   @Input() loadingRows = 3;
+
+  /**
+   * 外框內距。menu（預設）：5px，放 app-menu-item 或一排按鈕當選項的選單用。
+   * panel：--spacing/sm（12px），把選單當面板外框、裡面自己排版的用（篩選面板、通知面板）：
+   * 裡面的標題、按鈕組、輸入框、分隔線不用再自己補內距，第一塊是什麼，離外框都是 12px。
+   * 只改內距：關閉時機、焦點、角色照其他設定（篩選面板通常也要設 autoCloseOnAction="false"）。
+   * 內距算在寬度裡（border-box）：寫了 width，或外框停在最小寬度時，外框寬度不變；
+   * 外框跟著內容變寬時，panel 比 menu 寬 14px（左右各多 7px）。
+   * 當選單用的（放 app-menu-item，或一排 app-button 當選項）不要用 panel：選項離外框太遠，跟其他選單不一致
+   */
+  @Input() variant: 'menu' | 'panel' = 'menu';
 
   /** 模板用：骨架列 */
   skeletonRows: number[] = [0, 1, 2];
