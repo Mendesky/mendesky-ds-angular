@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { ActionMenuComponent } from './action-menu.component';
 import { MenuItemComponent } from '../menu-item/menu-item.component';
+import { finishAnimations } from '../../testing/animations';
 
 /**
  * 選單打開時內容還在載入（例如使用者的權限還沒回來）：先顯示骨架列，內容回來再換上選項。
@@ -104,8 +105,7 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
   const skeletonRows = () => Array.from(document.querySelectorAll('[data-testid="action-menu-skeleton-row"]'));
   const items = () => Array.from(menu().querySelectorAll<HTMLElement>('app-menu-item button'));
   const trigger = () => document.querySelector('[data-testid="trigger"]') as HTMLElement;
-  /** 打開的縮放動畫（150ms）放完再量位置，getBoundingClientRect 才不是縮放中的大小 */
-  const ENTER_SETTLED_MS = 200;
+  // 打開的縮放動畫（150ms）、載入完成的高度補間（300ms）要量終點時，用 finishAnimations() 直接跳到終點，不等時間（見它的說明）
 
   async function openMenu(patch: Partial<LoadingMenuHostComponent> = {}): Promise<void> {
     fixture = TestBed.createComponent(LoadingMenuHostComponent);
@@ -225,7 +225,7 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
 
     it('高度從骨架補間到內容：300ms、var(--ease-enter)', async () => {
       await openMenu();
-      await wait(ENTER_SETTLED_MS);
+      finishAnimations(); // 打開的縮放動畫跳到終點
       const before = menu().offsetHeight;
       const animate = spyOn(Element.prototype, 'animate').and.callThrough();
 
@@ -238,8 +238,10 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
       expect(opts.duration).toBe(300);
       expect(opts.easing).toBe(easeEnter());
       expect(frames[0]['height']).toBe(`${before}px`);
-      // 補間第一幀量到的是起點高度；放完再量內容的最終高度
-      await wait(400);
+      // 補間第一幀量到的是起點高度；跳到終點再量內容的最終高度。
+      // 補間結束時元件才拿掉 overflow:hidden（onfinish）；跳到終點後，這個事件要等下一次畫畫面才送出
+      finishAnimations();
+      await nextFrame();
       expect(frames[1]['height']).toBe(`${menu().offsetHeight}px`);
       expect(menu().offsetHeight).toBeLessThan(before);
       expect(menu().style.overflow).withContext('補間時的 overflow:hidden 放完要拿掉').toBe('');
@@ -270,7 +272,7 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
   describe('邊界', () => {
     it('骨架和內容一樣高（列數＝項數）：不播高度補間', async () => {
       await openMenu({ rows: 3 });
-      await wait(200);
+      finishAnimations(); // 打開的縮放動畫跳到終點
       const animate = spyOn(Element.prototype, 'animate').and.callThrough();
       finishLoading();
       await Promise.resolve();
@@ -386,13 +388,14 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
     it('內容比骨架高（帶說明的「重試」、骨架只算 1 列）、下面放不下 → 換到上方，不蓋住觸發鈕', async () => {
       // 觸發鈕下方剩約 55px：1 列骨架（約 44px）放得下，帶說明的「重試」（約 70px）放不下
       await openMenu({ triggerTop: viewportHeight() - 76, rows: 1, failed: true });
-      await wait(ENTER_SETTLED_MS);
+      finishAnimations(); // 打開的縮放動畫跳到終點
       await nextFrame();
       const t = trigger().getBoundingClientRect();
       expect(menu().getBoundingClientRect().top).withContext('骨架時在下方').toBeGreaterThanOrEqual(t.bottom);
 
       finishLoading();
-      await wait(400);
+      await Promise.resolve(); // 元件在 microtask 裡開始高度補間
+      finishAnimations(); // 高度補間跳到終點；結束時重算位置（onfinish）要等下一次畫畫面
       await nextFrame();
       await nextFrame();
       const m = menu().getBoundingClientRect();
@@ -405,7 +408,7 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
     it('骨架放不下 → 打開時就在觸發鈕上方；內容變短、下面放得下了也不翻回下方', async () => {
       // 觸發鈕下方剩約 144px：6 列骨架（約 200px）放不下，3 個選項（約 110px）放得下
       await openMenu({ triggerTop: viewportHeight() - 170 });
-      await wait(ENTER_SETTLED_MS);
+      finishAnimations(); // 打開的縮放動畫跳到終點
       await nextFrame();
       let m = menu().getBoundingClientRect();
       const t = trigger().getBoundingClientRect();
@@ -413,7 +416,8 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
       expect(m.top).toBeGreaterThanOrEqual(0);
 
       finishLoading();
-      await wait(400);
+      await Promise.resolve(); // 元件在 microtask 裡開始高度補間
+      finishAnimations(); // 高度補間跳到終點；結束時重算位置（onfinish）要等下一次畫畫面
       await nextFrame();
       await nextFrame();
       m = menu().getBoundingClientRect();
@@ -423,7 +427,7 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
 
     it('高度補間的每一幀，選單下緣都貼著觸發鈕上緣（容許 1px）', async () => {
       await openMenu({ triggerTop: viewportHeight() - 60 });
-      await wait(ENTER_SETTLED_MS);
+      finishAnimations(); // 打開的縮放動畫跳到終點
       await nextFrame();
       const t = trigger().getBoundingClientRect();
 
@@ -449,7 +453,7 @@ describe('ActionMenuComponent — 載入中（loading／loadingRows）', () => {
 
     it('觸發鈕在畫面中間：往下開，上緣在觸發鈕下緣之下', async () => {
       await openMenu({ triggerTop: 120 });
-      await wait(ENTER_SETTLED_MS);
+      finishAnimations(); // 打開的縮放動畫跳到終點
       await nextFrame();
       const m = menu().getBoundingClientRect();
       expect(m.top).toBeGreaterThanOrEqual(trigger().getBoundingClientRect().bottom);
