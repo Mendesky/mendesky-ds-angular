@@ -8,7 +8,8 @@
 //   選中那顆點兩下選一個詞、點三下選一整段（名稱），都不切換；
 //   沒選中那顆點兩下、點三下 → 切過去、沒有反白（第一下切過去後，後面幾下落在可以反白的頁籤上）；
 //   同一串連點跨到隔壁（第一下第 2 顆、後兩下第 3 顆）→ 切到第 3 顆、沒有反白；
-//   頁籤列上的空白（兩顆沒選中之間的空隙、托盤內距、最後一顆右邊）點兩下 → 頁籤裡沒有反白、不切換（Firefox 會跳去選中那顆選一個詞，內距三家都會）；
+//   頁籤列上的空白（兩顆沒選中之間的空隙、托盤內距、最後一顆右邊，另外在撐滿平分範例點分隔線）點兩下 → 頁籤裡沒有反白、不切換
+//   （Firefox 會跳去選中那顆選一個詞，內距三家都會）；
 //   沒選中那顆按一下、第二下落在空隙、第三下回來 → 切過去、沒有反白；
 //   選中那顆反白時，名稱、前置標籤都是 calmblue/20 淺藍底、字對反白底 ≥ 4.5:1（從截圖像素量：Safari 會把不透明的反白底調淡；
 //   Chrome 讓小標籤沿用頁籤的反白顏色，Safari、Firefox 不會，小標籤要另外設，只有實際畫面量得到）；
@@ -26,6 +27,8 @@ import { chromium, webkit, firefox } from '@playwright/test';
 import { serve } from './check-button-colors.mjs';
 
 export const STORY = 'tabs--pill-with-prefix';
+/** 分隔線（TabItem.dividerAfter）只在這個範例：第 1 顆「全部」後面一條線，選中第 2 顆 */
+export const STORY_DIVIDER = 'tabs--pill-equal';
 
 /** 第 i 顆頁籤（從 0 算）的狀態：選中哪顆、焦點在哪、反白了什麼 */
 const state = (page) => page.evaluate(() => {
@@ -49,14 +52,14 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
   const failures = [];
   let cells = 0;
 
-  const open = async (browser, bname) => {
+  const open = async (browser, bname, story = STORY) => {
     const opts = { viewport: { width: 1100, height: 500 } };
     // 只有 Chromium 給讀寫剪貼簿的權限（WebKit、Firefox 的 Playwright 不支援這兩個權限名稱）
     if (bname === 'Chromium') opts.permissions = ['clipboard-read', 'clipboard-write'];
     const ctx = await browser.newContext(opts);
     const page = await ctx.newPage();
-    await page.goto(`${base}${STORY}`);
-    await page.waitForSelector('app-tabs [role="tab"] app-label', { timeout: 15000 });
+    await page.goto(`${base}${story}`);
+    await page.waitForSelector(story === STORY ? 'app-tabs [role="tab"] app-label' : 'app-tabs .tabs__divider', { timeout: 15000 });
     await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }' });
     // 頁面加高，量得到空白鍵有沒有捲頁面
     await page.addStyleTag({ content: '#storybook-root { padding-bottom: 2000px; }' });
@@ -235,7 +238,7 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
       });
       // 12-29：頁籤列本身沒設不能反白時，在空白處點兩下，瀏覽器會去找最近的詞。Firefox 跳去選中那顆選一個詞；
       // 膠囊的托盤內距緊貼選中的第 1 顆，三家都會選到它的字。拿掉 .tabs__list 的 user-select: none，內距三家紅、空隙與最後一顆右邊 Firefox 紅
-      await cell(`${bname}・頁籤列上的空白點兩下（空隙、托盤內距、最後一顆右邊）：頁籤裡沒有反白、不切換`, async () => {
+      await cell(`${bname}・頁籤列上的空白點兩下（空隙、托盤內距、最後一顆右邊、分隔線）：頁籤裡沒有反白、不切換`, async () => {
         const out = [];
         const g = await blanks(p);
         for (const [name, spot] of [['空隙', g.gap], ['托盤內距', g.pad], ['最後一顆右邊', g.after]]) {
@@ -246,6 +249,21 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
           const text = await selInTabs(p);
           if (s.selected !== 0) out.push(`${name}點兩下切到第 ${s.selected + 1} 顆`);
           else if (text) out.push(`${name}點兩下反白了「${text}」`);
+        }
+        // 分隔線（#130）也在頁籤列裡：撐滿平分範例，「全部」後面那條線，選中的是第 2 顆「北區」
+        const d = await open(browser, bname, STORY_DIVIDER);
+        try {
+          const box = await d.locator('app-tabs .tabs__divider').boundingBox();
+          if (!box) out.push('分隔線找不到');
+          else {
+            await d.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount: 2 });
+            const s = await state(d);
+            const text = await selInTabs(d);
+            if (s.selected !== 1) out.push(`分隔線點兩下切到第 ${s.selected + 1} 顆`);
+            else if (text) out.push(`分隔線點兩下反白了「${text}」`);
+          }
+        } finally {
+          await d.context().close();
         }
         return out.join('；');
       });
