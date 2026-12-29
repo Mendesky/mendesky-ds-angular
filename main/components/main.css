@@ -45,7 +45,8 @@
   --button\/success-dark-hover: #446b20;
   /* 成功綠按下：Green 85 疊 36% 黑。配白字對比 8.74:1 */
   --button\/success-darker-actived: #355319;
-  --button\/warning: #ff7373;
+  /* 警告紅（Color/Red/85），跟錯誤紅同值。配白字對比 4.66:1；原本的 #ff7373 配白字只有 2.64:1 */
+  --button\/warning: #c94848;
   /* 成功綠（Color/Green/85）。配白字對比 4.58:1；原本的 Green 70 #74ae3e 配白字只有 2.67:1 */
   --button\/success: #538227;
   --button\/success-light: #8fd053;
