@@ -378,7 +378,7 @@ describe('DialogComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(cancel.textContent).toContain('取消並關閉');
     expect(cancel.getBoundingClientRect().right).toBeLessThanOrEqual(confirm.getBoundingClientRect().left);
     expect(Math.abs(cancel.getBoundingClientRect().width - confirm.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
-    expect(css(confirm).backgroundColor).toBe('rgb(255, 115, 115)');
+    expect(css(confirm).backgroundColor).toBe('rgb(201, 72, 72)');
     // 只數按鈕列裡的圖示；標題列的圖示另外測
     const iconIn = (sel: string) => fixture.debugElement.query(By.css(`${sel} .dialog-actions`)).queryAll(By.directive(IconComponent));
     expect(iconIn('app-dialog.d1').map((d) => d.componentInstance.name)).withContext('照 confirmIcon 換').toEqual(['Alert-Info']);
