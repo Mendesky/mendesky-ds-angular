@@ -1,0 +1,234 @@
+/*
+ * 對比（白底／滑過 #f1f3f5）：
+ * 欄名、第二行、muted #686868 5.57／5.01；內文 #535353 7.69／6.92
+ * info #1a6489 6.46／5.81；warning #755c2c 6.32／5.68；error #a53b3b 6.35／5.71
+ * 焦點框 #3a9ccd 對白底 3.08（非文字 3:1）
+ * 格線 #e7e7e7 只是裝飾，欄和列靠對齊與間距分辨
+ */
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
+  font-size: 14px;
+  color: var(--color\/grey\/90, #535353);
+}
+
+.dt-frame {
+  --dt-row-h: 44px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  background: #ffffff;
+}
+
+.dt-frame--S { --dt-row-h: 36px; }
+.dt-frame--L { --dt-row-h: 52px; }
+
+@media (pointer: coarse) {
+  .dt-frame--S { --dt-row-h: 44px; }
+}
+
+/* 內容夠高才保留最矮高度，短表格不會多出空白 */
+.dt-frame--tall { min-height: 16rem; }
+
+.dt-scroller {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  /* 鍵盤移到的東西捲進來時，不被表頭和第一欄蓋住 */
+  scroll-padding-top: calc(var(--dt-row-h) * 2);
+  outline: none;
+}
+
+.dt {
+  width: 100%;
+  /* 不能用 collapse：固定的表頭和第一欄捲動時，合併的框線會留在原地 */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* ── 表頭 ── */
+.dt-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.dt-th {
+  --ds-sort-header-color: var(--text\/body, #686868);
+  --ds-sort-header-active-color: var(--color\/calmblue\/80, #1a6489);
+  box-sizing: border-box;
+  height: var(--dt-row-h);
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--border\/primary-dark, #d3d3d3);
+  background: #ffffff;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--text\/body, #686868);
+  vertical-align: middle;
+}
+
+.dt-th--band {
+  height: 32px;
+  text-align: center;
+  border-inline: 1px solid var(--border\/primary, #e7e7e7);
+}
+
+.dt-th--band + .dt-th--band { border-inline-start: 0; }
+
+/* 欄名只在指定的地方換行 */
+.dt-label-part {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* ── 列 ── */
+.dt-td {
+  box-sizing: border-box;
+  height: var(--dt-row-h);
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--border\/primary, #e7e7e7);
+  background: #ffffff;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.dt-row:hover > .dt-td { background: var(--color\/white\/20, #f1f3f5); }
+.dt-row--skeleton:hover > .dt-td { background: #ffffff; }
+
+.dt-align-start { text-align: start; }
+.dt-align-center { text-align: center; }
+.dt-align-end {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 第一欄固定 ── */
+.dt-frame--pin .dt-pin {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+
+.dt-frame--pin.dt-frame--scrolled .dt-pin { border-inline-end: 1px solid var(--border\/primary-dark, #d3d3d3); }
+
+/* ── 格子 ── */
+.dt-cell {
+  display: inline-block;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.dt-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 20px;
+}
+
+.dt-align-center .dt-line { justify-content: center; }
+.dt-align-end .dt-line { justify-content: flex-end; }
+
+/* 狀態名稱很短，不折行 */
+.dt-line--status { white-space: nowrap; }
+.dt-line app-status-dot { flex: none; }
+.dt-text { min-width: 0; }
+
+.dt-text--clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-text--clip:focus-visible {
+  outline: 2px solid var(--button\/action, #3a9ccd);
+  outline-offset: -2px;
+}
+
+.dt-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text\/body, #686868);
+}
+
+.dt-tone-muted { color: var(--text\/body, #686868); }
+.dt-tone-info { color: var(--color\/calmblue\/80, #1a6489); }
+.dt-tone-warning { color: var(--color\/gold\/90, #755c2c); }
+.dt-tone-error { color: var(--color\/red\/90, #a53b3b); }
+
+/* ── 載入中 ── */
+.dt-bar {
+  display: block;
+  width: 70%;
+  min-width: 32px;
+  height: 14px;
+  border-radius: var(--radious\/sm, 4px);
+}
+
+/* ── 右緣漸淡、焦點框：疊在捲動區上面，不擋滑鼠 ── */
+.dt-fade,
+.dt-ring {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  display: none;
+}
+
+.dt-fade {
+  top: 0;
+  bottom: var(--dt-scrollbar-x, 0);
+  inset-inline-end: var(--dt-scrollbar-y, 0);
+  width: 24px;
+  background: linear-gradient(to right, rgba(62, 62, 62, 0), rgba(62, 62, 62, 0.12));
+}
+
+.dt-frame--more .dt-fade { display: block; }
+
+.dt-ring {
+  inset: 0;
+  border: 2px solid var(--button\/action, #3a9ccd);
+}
+
+.dt-scroller:focus-visible ~ .dt-ring { display: block; }
+
+@media (forced-colors: active) {
+  .dt-frame--more .dt-fade { display: none; }
+  .dt-ring { border-color: Highlight; }
+}
+
+/* ── 空的、失敗、圖例 ── */
+.dt-message {
+  flex: none;
+  padding: 32px 16px;
+  background: #ffffff;
+}
+
+.dt-legend {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  background: #ffffff;
+  font-size: 12px;
+  color: var(--text\/body, #686868);
+}
+
+/* 只給報讀軟體 */
+.dt-sr {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

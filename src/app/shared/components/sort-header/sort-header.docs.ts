@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const sortHeaderDoc: ComponentApi = {
   id: 'sort-header',
   selector: 'app-sort-header',
-  summary: 'label · key · [sort]: SortState | null · align: start|center|end · leftIcon · [tabIndex] · (sortChange)',
+  summary: 'label · key · [sort]: SortState | null · align: start|center|end · leftIcon · labelBreaks · [tabIndex] · (sortChange)',
   props: [
     {
       name: 'label',
@@ -34,6 +34,12 @@ export const sortHeaderDoc: ComponentApi = {
       type: 'string',
       default: "''",
       desc: '欄名前面的圖示名稱（app-icon 的 name）。12px、跟著文字色、報讀軟體不念。空字串＝不放',
+    },
+    {
+      name: 'labelBreaks',
+      type: 'readonly string[]',
+      default: '[]',
+      desc: "欄名可以換行的地方，例如 ['預計', '收件日']，接起來要等於 label。空的＝固定一行",
     },
     {
       name: 'tabIndex',
