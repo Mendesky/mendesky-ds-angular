@@ -6,6 +6,7 @@ import { moveInArray, reorderMessage } from '@mendesky/ds';
 import { ReorderHandleAppearance, ReorderHandleComponent, ReorderMoveEvent } from './reorder-handle.component';
 import { ReorderStatusComponent } from '../reorder-status/reorder-status.component';
 import { CollapsibleComponent } from '../collapsible/collapsible.component';
+import { finishAnimations } from '../../testing/animations';
 
 /**
  * app-reorder-handle 契約（DS-16，原型 https://claude.ai/artifact/S4UF64mPpTWSRzG8b8FScN 第 5 版）：
@@ -20,8 +21,14 @@ import { CollapsibleComponent } from '../collapsible/collapsible.component';
  * - 選單打開時，打開它的那顆握把加一層按下的底色（預設灰底、圖示變深；反白與綠色外觀 16% 白色淡底），關掉後恢復。
  * 全部從真的 DOM 查。
  */
-/** 等握把的底色、顏色轉場（150ms）跑完再量 */
-const settle = () => new Promise<void>(r => setTimeout(r, 200));
+/**
+ * 握把的底色、顏色有 150ms 轉場：直接跳到終點再量，不等時間（見 finishAnimations 的說明）。
+ * 先等一幀：選單排在下一幀的事（焦點移進選單、記住開啟的按鈕）先跑完，量到的才是畫面上真的會出現的狀態
+ */
+const settle = async (): Promise<void> => {
+  await new Promise<void>(r => requestAnimationFrame(() => r()));
+  finishAnimations();
+};
 
 interface Item { id: string; name: string }
 

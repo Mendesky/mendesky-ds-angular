@@ -19,7 +19,7 @@
 //   停用：灰底 #e7e7e7、灰字 #d3d3d3，提示跟著灰字、一樣是 2 框，不要求對比。
 //   強制色彩：每種外觀的平常、停用都量，框線對比 ≥ 3、提示字對比 ≥ 4.5（停用不要求字的對比）。
 //   雙行模式（13 種外觀）：平常、滑過、按下（滑鼠）、按下（鍵盤空白鍵）。
-//     字色：平常是深色標題 #1c1c2e、灰色說明 #939393（filled primary、filled success 例外，用按鈕的白字）；滑過、兩種按下，標題和說明都等於按鈕文字色。
+//     字色：平常是深色標題 #1c1c2e、灰色說明 #939393（filled primary、filled success、filled danger 例外，用按鈕的白字）；滑過、兩種按下，標題和說明都等於按鈕文字色。
 //     鍵盤按下的標題、說明跟滑鼠按下一樣（鍵盤按下時滑鼠不在按鈕上，只靠按下的規則）。
 //     對比：filled primary 每種狀態、次要按鈕換深藍的狀態（CHANGED）、紅綠換色後的狀態（RECOLORED），標題和說明各自 ≥ 4.5。其他照印、低於 4.5 記下來。
 //   雙行模式停用但可點：滑過、按下（滑鼠、鍵盤）時，標題和說明都跟平常一樣，不換成停用的灰字。
@@ -70,13 +70,13 @@ const T = 'rgba(0, 0, 0, 0)';
  * 每種外觀四種狀態的 [按鈕自己的底色, 文字色]。底色比的是按鈕自己的值（含透明度），不是蓋在頁面上之後的顏色：
  * 範例網站的頁面底色不是白色，透明的按鈕蓋上去會跟著頁面變。對比則用蓋在頁面上之後看到的顏色算。
  * filled primary 是定案的深藍。success 和 danger 是 12-08 換的紅綠：filled success 平常 #538227、滑過 #446b20、按下 #355319，三種狀態都是白字；
- * filled danger 改白字、滑過底 #c94848；ghost danger 平常字 #c94848，滑過、按下白字，按下底 #c94848；outlined success 按下改 #355319 底白字。
+ * filled danger 白字，2026-12-28 起平常 #c94848、滑過 #a53b3b、按下 #812e2e；ghost danger 平常字 #c94848，滑過、按下跟 filled danger 同底白字；outlined success 按下改 #355319 底白字。
  * 其他是改之前 button.component.scss 的值，不能變。
  */
 export const EXPECTED = {
   'filled-primary': { normal: ['#1a6489', W], hover: ['#287ea9', W], active: ['#0f4a67', W] },
   'filled-success': { normal: ['#538227', W], hover: ['#446b20', W], active: ['#355319', W] },
-  'filled-danger': { normal: ['#ff7373', W], hover: ['#c94848', W], active: ['#b22424', W] },
+  'filled-danger': { normal: ['#c94848', W], hover: ['#a53b3b', W], active: ['#812e2e', W] },
   'filled-neutral': { normal: ['#7d7d7d', L], hover: ['#686868', L], active: ['#535353', L] },
   'tonal-primary': { normal: [L, G], hover: ['#287ea9', W], active: ['#0f4a67', W] },
   'tonal-neutral': { normal: [L, G], hover: ['#7d7d7d', L], active: ['#535353', L] },
@@ -85,7 +85,7 @@ export const EXPECTED = {
   'outlined-neutral': { normal: ['rgba(255, 255, 255, 0.7)', G], hover: ['#686868', L], active: ['#0f4a67', W] },
   'ghost-primary': { normal: [T, G], hover: ['#287ea9', W], active: ['#0f4a67', W] },
   'ghost-neutral': { normal: [T, G], hover: ['#939393', L], active: ['#686868', L] },
-  'ghost-danger': { normal: [T, '#c94848'], hover: ['#ff7373', W], active: ['#c94848', W] },
+  'ghost-danger': { normal: [T, '#c94848'], hover: ['#a53b3b', W], active: ['#812e2e', W] },
   'elevated-primary': { normal: [T, G], hover: ['rgba(255, 255, 255, 0.5)', G], active: ['#0f4a67', W] },
 };
 /** 次要按鈕換成深藍底白字的狀態（滑過 #287ea9、按下 #0f4a67）：文字、提示、圖示、內容對比都要 ≥ 4.5 */
@@ -97,15 +97,15 @@ export const CHANGED = {
   'elevated-primary': ['active'],
 };
 /**
- * 12-08 紅綠換色後過 4.5 的狀態，一樣要擋（不在 CHANGED 裡：CHANGED 另外管框線透明、陰影、圖示與內容的格數）。
- * filled danger 平常 #ff7373、ghost danger 滑過 #ff7373 配白字只有 2.64，是拍板不動的既有問題，不擋；
- * ghost danger 平常沒有底色，對比跟著頁面底色走，也不擋。
+ * 紅綠換色後過 4.5 的狀態，一樣要擋（不在 CHANGED 裡：CHANGED 另外管框線透明、陰影、圖示與內容的格數）。
+ * 12-08 換了 success 和 danger 的滑過、按下；12-28 再把 filled danger 平常、ghost danger 滑過從 #ff7373（白字只有 2.64）換成深紅，這兩格也開始擋。
+ * ghost danger 平常沒有底色，對比跟著頁面底色走，不擋。
  */
 export const RECOLORED = {
   'filled-success': ['normal', 'hover', 'active'],
-  'filled-danger': ['hover', 'active'],
+  'filled-danger': ['normal', 'hover', 'active'],
   'outlined-success': ['active'],
-  'ghost-danger': ['active'],
+  'ghost-danger': ['hover', 'active'],
 };
 /**
  * CHANGED、RECOLORED 的外觀名稱要在 EXPECTED 裡、狀態只能是 normal／hover／active。
@@ -134,7 +134,7 @@ const DESC_CASES = Object.keys(EXPECTED);
 /** 雙行模式平常的標題、說明色（WHITE_DESC 裡的外觀例外，用按鈕的白字） */
 const DESC_NORMAL = ['#1c1c2e', '#939393'];
 /** 雙行模式平常就用按鈕白字的外觀 */
-const WHITE_DESC = ['filled-primary', 'filled-success'];
+const WHITE_DESC = ['filled-primary', 'filled-success', 'filled-danger'];
 const DESC_STATES = { normal: '平常', hover: '滑過', active: '按下（滑鼠）', keyActive: '按下（鍵盤）' };
 /**
  * 頁面主要的新增入口：app-icon-btn PrimaryFilled 和全域 .app-action-cta-btn（本體 core.scss），跟 filled primary 同色。
@@ -354,7 +354,7 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
         if (own(r.layers[0]) !== own(wantBg)) failures.push(`${label}：底色 ${own(r.layers[0])}，應該是 ${own(wantBg)}`);
         if (!r.title || !r.desc) { failures.push(`${label}：找不到標題或說明`); continue; }
         const [title, desc, text] = [hex(parse(r.title)), hex(parse(r.desc)), hex(parse(r.color))];
-        // 字色：平常用深色標題、灰色說明（filled primary、filled success 用按鈕的白字）；滑過、按下都換回按鈕文字色
+        // 字色：平常用深色標題、灰色說明（filled primary、filled success、filled danger 用按鈕的白字）；滑過、按下都換回按鈕文字色
         const [wantTitle, wantDesc] = state === 'normal' && !WHITE_DESC.includes(descCase) ? DESC_NORMAL : [text, text];
         if (title !== wantTitle || desc !== wantDesc) failures.push(`${label}：標題／說明 ${title}／${desc}，應該是 ${wantTitle}／${wantDesc}`);
         if (state === 'keyActive' && states.active.title && (title !== hex(parse(states.active.title)) || desc !== hex(parse(states.active.desc)))) {

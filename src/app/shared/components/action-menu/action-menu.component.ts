@@ -516,7 +516,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
   /** 鍵盤導覽：Arrow Up/Down 移動焦點，Enter/Space 觸發 item，Escape 關閉 */
   @HostListener('keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
-    // 改用鍵盤操作了：焦點所在的那一項塗上鍵盤焦點的底色（例如滑鼠移過去的那一項，按任何鍵後）
+    // 改用鍵盤操作了：焦點所在的那一項塗上鍵盤焦點的底色（例如滑鼠移過去的那一項，按了鍵之後；只按 Cmd、Option、Ctrl 不算，見 menu-context 的 MODIFIER_KEYS）
     this._syncKeyboardFocusMark();
     // 改用鍵盤操作了：之前按下的元素不是接下來關閉的原因（見 ngOnDestroy 的 leaveFocus）
     this._lastPointerTarget = null;

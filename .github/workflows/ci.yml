@@ -10,7 +10,8 @@ name: CI
 #               dos／donts 引用的 story 用 240px 寬再開一次，不能有橫向捲軸；
 #               process-toast 動作鈕的字跟訊息字對齊（量畫出來的字，S、M 兩種尺寸）；
 #               按鈕滑過、按下、鍵盤焦點、強制色彩時的顏色與對比、快速鍵提示的報讀名稱；
-#               下拉長名稱的刪節號、全名提示、裁中間、觸控換行
+#               下拉長名稱的刪節號、全名提示、裁中間、觸控換行；
+#               圖示按鈕用鍵盤移到時的提示（Chromium、WebKit、Firefox）
 on:
   push:
   pull_request:
@@ -80,7 +81,8 @@ jobs:
           cache: npm
       - run: npm ci
       # webkit：check-option-colors 有一格要在 WebKit 量（Safari 把滑鼠點開選單後程式放的焦點也當成 :focus-visible）
-      - run: npx playwright install --with-deps chromium webkit
+      # firefox：check-icon-btn-tooltip 三家都量。點按鈕給不給焦點看瀏覽器和作業系統（Mac 的 WebKit 不給）；CI 跑在 Linux，Mac 那條路要在 Mac 上跑這支檢查才量得到
+      - run: npx playwright install --with-deps chromium webkit firefox
       - run: node --test scripts/smoke-storybook.browser.mjs
       - run: node --test scripts/story-height.browser.mjs
       - run: bash scripts/build-storybook-site.sh storybook-static
@@ -105,3 +107,9 @@ jobs:
       - run: node scripts/check-select-truncate.mjs storybook-static
       # 勾選標籤群組：整組只停一次 Tab、方向鍵與 Home／End、停用的跳過、Tab 出去再回來停在原處、報讀名稱、390px 換行；Chromium＋WebKit 用真的鍵盤量
       - run: node scripts/check-chip-group-keys.mjs storybook-static
+      # 頁籤的字可以反白：選中那顆拖曳、點兩下三下會反白且不切換；沒選中那顆拖曳、點兩下三下只切換不反白；點了焦點在頁籤上、複製不帶報讀逗號、方向鍵後焦點還在、空白鍵 Enter 不捲頁面；Chromium＋WebKit 用真的滑鼠、鍵盤量
+      - run: node scripts/check-tabs-select.mjs storybook-static
+      # 頁籤撐滿平分與分隔線：外框每 1px 縮放不跳、不撐破、不截字，開始捲動時已是內容寬，分隔線位置、不念、方向鍵不停、點了沒反應，觸控、強制色彩；Chromium＋WebKit
+      - run: node scripts/check-tabs-equal.mjs storybook-static
+      # 圖示按鈕用鍵盤移到時的提示：Tab 顯示、滑鼠點不顯示、按下就收、Esc 只關提示、停用跳過、焦點在上面時被停用就收、載入中停得到、選單關掉焦點回來、浮層裡的色票 Esc 直接關、只按 Cmd 切回來不顯示；Chromium＋WebKit＋Firefox 用真的鍵盤量
+      - run: node scripts/check-icon-btn-tooltip.mjs storybook-static

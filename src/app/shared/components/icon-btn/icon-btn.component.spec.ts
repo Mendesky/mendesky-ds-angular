@@ -1,7 +1,29 @@
 import { Component } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActionMenuComponent } from '../action-menu/action-menu.component';
+import { MenuItemComponent } from '../menu-item/menu-item.component';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { IconBtnComponent } from './icon-btn.component';
 import { IconComponent } from '../icon/icon.component';
+
+/**
+ * 把焦點移到 to（null＝移走）。CI 視窗沒焦點時瀏覽器不發焦點事件，這時照瀏覽器的順序手動補發
+ * （blur、focusout 帶要拿到焦點的元素；focus、focusin 帶剛失去焦點的元素），測試才不會因此失準
+ */
+function moveFocus(to: HTMLElement | null): void {
+  const from = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  const real = document.hasFocus();
+  if (to) to.focus();
+  else from?.blur();
+  if (real) return;
+  if (from) {
+    from.dispatchEvent(new FocusEvent('blur', { relatedTarget: to }));
+    from.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }));
+  }
+  if (to && document.activeElement === to) {
+    to.dispatchEvent(new FocusEvent('focus', { relatedTarget: from }));
+    to.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: from }));
+  }
+}
 
 /**
  * app-icon-btn 當選單觸發鈕（例：More）：ariaHaspopup／ariaExpanded 要落在內層 button.icon-btn。
@@ -550,15 +572,20 @@ describe('IconBtnComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(fixture.componentInstance.clicks).toBe(0);
   });
 
-  it('用鍵盤移到按鈕上，提示不會出現；滑鼠停在上面才會', async () => {
+  it('用鍵盤移到按鈕上，提示 0.3 秒後出現（2026-12-28 起）；滑鼠點了拿到焦點不出現，滑鼠停在上面才會', async () => {
     const { wrap, button } = render({ tooltip: '新增', ariaLabel: '新增' });
-    button.focus();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    moveFocus(button);
     expect(document.activeElement).toBe(button);
-    // CI 視窗沒焦點時瀏覽器不發 focus 事件，手動補發，測試才不會因此假綠
-    button.dispatchEvent(new FocusEvent('focus'));
-    button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     await wait(400);
-    expect(portals().length).toBe(0);
+    expect(portals().length).withContext('鍵盤').toBe(1);
+    moveFocus(null);
+    await wait(50);
+    expect(portals().length).withContext('離開').toBe(0);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+    moveFocus(button);
+    await wait(400);
+    expect(portals().length).withContext('滑鼠點').toBe(0);
     wrap.dispatchEvent(new MouseEvent('mouseenter'));
     await wait(400);
     expect(portals().length).toBe(1);
@@ -638,5 +665,400 @@ describe('IconBtnComponent — 選取中的顏色', () => {
     const el = btn('off');
     expect(getComputedStyle(el).backgroundColor).toBe('rgb(255, 255, 255)');
     expect(getComputedStyle(el.querySelector('app-icon svg') ?? el).color).toBe('rgb(104, 104, 104)');
+  });
+});
+
+/**
+ * 用鍵盤移到圖示按鈕時顯示提示（2026-12-28）。
+ * 提示掛在外框（停用的按鈕收不到滑鼠事件，停用時的提示靠外框才顯示得出來），焦點落在裡面的按鈕；
+ * focus、blur 不會冒泡，原本外框收不到，Tab 移過去等多久都不出現。
+ * 跟 #button 的停用原因、#select 的完整名稱一樣：只有最後一次操作是鍵盤才因為焦點顯示（滑鼠點了、程式移焦點都不跳），
+ * 看得到時第一次 Esc 只關提示（外層的對話框不跟著關）
+ */
+@Component({
+  standalone: true,
+  imports: [IconBtnComponent],
+  template: `
+    <button class="before" type="button">前</button>
+    <app-icon-btn tooltip="新增" ariaLabel="新增" [disabled]="disabled" [loading]="loading" (btnClick)="clicks = clicks + 1"></app-icon-btn>
+    <button class="after" type="button">後</button>
+  `,
+})
+class FocusTipHostComponent {
+  disabled = false;
+  loading = false;
+  clicks = 0;
+}
+
+describe('IconBtnComponent — 用鍵盤移到時顯示提示', () => {
+  let fixture: ComponentFixture<FocusTipHostComponent>;
+  const q = (sel: string) => fixture.nativeElement.querySelector(sel) as HTMLElement;
+  const wrap = () => q('.icon-btn-wrap');
+  const button = () => q('button.icon-btn') as HTMLButtonElement;
+  const portals = () => Array.from(document.body.querySelectorAll('app-tooltip-portal')) as HTMLElement[];
+  const pointer = () => document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  const keyboard = (key = 'Tab') => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+  function render(patch: Partial<FocusTipHostComponent> = {}): void {
+    fixture = TestBed.createComponent(FocusTipHostComponent);
+    Object.assign(fixture.componentInstance, patch);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    moveFocus(null);
+    fixture?.destroy();
+    fixture?.nativeElement.remove();
+    portals().forEach((p) => p.remove());
+  });
+
+  it('用鍵盤移到裡面的按鈕：0.3 秒後顯示提示；移走就關', fakeAsync(() => {
+    render();
+    keyboard();
+    moveFocus(button());
+    tick(299);
+    expect(portals().length).withContext('0.3 秒前').toBe(0);
+    tick(1);
+    expect(portals().length).toBe(1);
+    expect(portals()[0].textContent!.trim()).toBe('新增');
+    keyboard();
+    moveFocus(q('.after'));
+    tick();
+    expect(portals().length).withContext('移走').toBe(0);
+  }));
+
+  it('用滑鼠點按鈕（最後一次操作是滑鼠）：拿到焦點不顯示', fakeAsync(() => {
+    render();
+    pointer();
+    moveFocus(button());
+    tick(300);
+    expect(portals().length).toBe(0);
+  }));
+
+  it('滑過顯示後用滑鼠點、再移開：提示關掉（焦點還在按鈕上也不黏著）', fakeAsync(() => {
+    render();
+    wrap().dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portals().length).toBe(1);
+    pointer();
+    moveFocus(button());
+    wrap().dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    expect(portals().length).toBe(0);
+  }));
+
+  it('用鍵盤移到時出現的：滑鼠經過再移開不關，焦點離開才關', fakeAsync(() => {
+    render();
+    keyboard();
+    moveFocus(button());
+    tick(300);
+    wrap().dispatchEvent(new MouseEvent('mouseenter'));
+    wrap().dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+    expect(portals().length).toBe(1);
+  }));
+
+  it('選單關掉、程式把焦點放回按鈕：用 Esc、Enter 關的（鍵盤）顯示；用滑鼠點選項關的不顯示', fakeAsync(() => {
+    render();
+    moveFocus(q('.after'));
+    keyboard('Escape');
+    moveFocus(button());
+    tick(300);
+    expect(portals().length).withContext('鍵盤關掉選單').toBe(1);
+    moveFocus(q('.after'));
+    tick();
+    pointer();
+    moveFocus(button());
+    tick(300);
+    expect(portals().length).withContext('滑鼠點選項').toBe(0);
+  }));
+
+  it('提示看得到時按 Esc：只關提示，外層收不到；再按一次才往外傳', fakeAsync(() => {
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    document.addEventListener('keydown', onDoc);
+    try {
+      render();
+      keyboard();
+      moveFocus(button());
+      tick(300);
+      button().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(portals().length).toBe(0);
+      expect(outer).withContext('第一次').toBe(0);
+      expect(document.activeElement).withContext('焦點不動').toBe(button());
+      button().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(outer).withContext('第二次').toBe(1);
+    } finally {
+      document.removeEventListener('keydown', onDoc);
+    }
+  }));
+
+  it('載入中：Tab 停得到，用鍵盤移到時顯示提示', fakeAsync(() => {
+    render({ loading: true });
+    keyboard();
+    moveFocus(button());
+    tick(300);
+    expect(document.activeElement).toBe(button());
+    expect(portals().length).toBe(1);
+  }));
+
+  it('停用：Tab 跳過（停不到，也就不因為焦點顯示）；滑過照常顯示', fakeAsync(() => {
+    render({ disabled: true });
+    keyboard();
+    moveFocus(button());
+    expect(document.activeElement).not.toBe(button());
+    wrap().dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(portals().length).toBe(1);
+    wrap().dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+  }));
+});
+
+/**
+ * 2026-12-28 第一輪審查的修正：按下就收、提示互斥、放在選單裡時 Esc 照選單、真的選單用 Enter 關掉、切視窗回來
+ */
+@Component({
+  standalone: true,
+  imports: [IconBtnComponent, ActionMenuComponent, MenuItemComponent],
+  template: `
+    <button class="before" type="button">前</button>
+    <app-icon-btn class="a" tooltip="新增" ariaLabel="新增"></app-icon-btn>
+    <app-icon-btn class="b" tooltip="刪除" ariaLabel="刪除"></app-icon-btn>
+    <app-icon-btn class="c" [tooltip]="copied ? '已複製' : '複製'" ariaLabel="複製" (btnClick)="copied = true"></app-icon-btn>
+    <div style="position: relative">
+      <app-icon-btn class="m" tooltip="更多" ariaLabel="更多" ariaHaspopup="menu" (btnClick)="open = !open"></app-icon-btn>
+      @if (open) {
+        <app-action-menu (closeMenu)="open = false; closes = closes + 1">
+          @if (grid) {
+            <app-icon-btn class="swatch" tooltip="紅色" ariaLabel="紅色 文字顏色" (btnClick)="open = false"></app-icon-btn>
+          } @else {
+            <app-menu-item class="item" label="複製" (itemClick)="open = false"></app-menu-item>
+          }
+        </app-action-menu>
+      }
+    </div>
+    <button class="after" type="button">後</button>
+  `,
+})
+class ReviewHostComponent {
+  copied = false;
+  open = false;
+  grid = false;
+  closes = 0;
+}
+
+describe('IconBtnComponent — 第一輪審查修正', () => {
+  let fixture: ComponentFixture<ReviewHostComponent>;
+  const q = (sel: string) => fixture.nativeElement.querySelector(sel) as HTMLElement;
+  const btnIn = (sel: string) => (document.querySelector(`${sel} button.icon-btn`) as HTMLButtonElement);
+  const portals = () => Array.from(document.body.querySelectorAll('app-tooltip-portal')) as HTMLElement[];
+  const texts = () => portals().map((p) => p.textContent!.trim());
+  const pointer = () => document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  const keyboard = (key = 'Tab') => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+  function render(patch: Partial<ReviewHostComponent> = {}): void {
+    fixture = TestBed.createComponent(ReviewHostComponent);
+    Object.assign(fixture.componentInstance, patch);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    moveFocus(null);
+    fixture?.destroy();
+    fixture?.nativeElement.remove();
+    portals().forEach((p) => p.remove());
+  });
+
+  it('用鍵盤移到後按下（這裡直接送點擊；在按鈕上按 Enter、空白鍵，瀏覽器也是送點擊，範例網站的檢查用真的 Enter 量）：提示收起，焦點留著。打開的浮層沒把焦點搬走時，提示不會浮在上面', fakeAsync(() => {
+    render();
+    keyboard();
+    moveFocus(btnIn('.a'));
+    tick(300);
+    expect(texts()).withContext('鍵盤移到').toEqual(['新增']);
+    keyboard('Enter');
+    btnIn('.a').click();
+    tick();
+    expect(portals().length).withContext('按下').toBe(0);
+    expect(document.activeElement).toBe(btnIn('.a'));
+  }));
+
+  it('提示互斥：鍵盤叫出的提示開著時，滑過另一顆，前一顆的收起，不會疊在一起', fakeAsync(() => {
+    render();
+    keyboard();
+    moveFocus(btnIn('.a'));
+    tick(300);
+    q('.b .icon-btn-wrap').dispatchEvent(new MouseEvent('mouseenter'));
+    tick(300);
+    expect(texts()).toEqual(['刪除']);
+    q('.b .icon-btn-wrap').dispatchEvent(new MouseEvent('mouseleave'));
+    tick();
+  }));
+
+  it('放在選單（app-action-menu）裡：提示看得到時按 Esc 照選單的規則直接關選單（同 app-menu-item），不先只關提示', fakeAsync(() => {
+    render({ grid: true });
+    keyboard();
+    moveFocus(btnIn('.m'));
+    tick(300);
+    keyboard('Enter');
+    btnIn('.m').click();
+    fixture.detectChanges();
+    tick(50);
+    moveFocus(btnIn('.swatch'));
+    tick(300);
+    expect(texts()).withContext('色票的提示').toContain('紅色');
+    btnIn('.swatch').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    tick(300);
+    expect(fixture.componentInstance.closes).withContext('第一次 Esc 就關選單').toBe(1);
+    expect(texts()).not.toContain('紅色');
+    flush();
+  }));
+
+  it('不在選單裡的照舊：第一次 Esc 只關提示（app-button、app-select 的慣例）', fakeAsync(() => {
+    render();
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    document.addEventListener('keydown', onDoc);
+    try {
+      keyboard();
+      moveFocus(btnIn('.a'));
+      tick(300);
+      btnIn('.a').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(outer).toBe(0);
+      expect(portals().length).toBe(0);
+    } finally {
+      document.removeEventListener('keydown', onDoc);
+    }
+  }));
+
+  it('真的選單：用 Enter 選了選項關掉，焦點回到按鈕，提示出現', fakeAsync(() => {
+    render();
+    keyboard();
+    moveFocus(btnIn('.m'));
+    tick(300);
+    keyboard('Enter');
+    btnIn('.m').click();
+    fixture.detectChanges();
+    tick(50);
+    // 選單的內容搬到 body 底下，從整頁找
+    const item = document.querySelector('app-menu-item.item button') as HTMLElement;
+    moveFocus(item);
+    tick(300);
+    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    tick(300);
+    expect(fixture.componentInstance.open).withContext('選單關了').toBeFalse();
+    expect(document.activeElement).withContext('焦點回到按鈕').toBe(btnIn('.m'));
+    tick(300);
+    expect(texts()).toContain('更多');
+    flush();
+  }));
+
+  it('滑鼠點過按鈕，再 Cmd+Tab 切到別的視窗又切回來：提示不跳出', fakeAsync(() => {
+    render();
+    pointer();
+    moveFocus(btnIn('.a'));
+    tick(300);
+    // 頁面只收到 Cmd；切回來時瀏覽器把焦點還給按鈕（blur、focusout 不帶 relatedTarget，再 focus、focusin）
+    keyboard('Meta');
+    const b = btnIn('.a');
+    b.dispatchEvent(new FocusEvent('blur'));
+    b.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    b.dispatchEvent(new FocusEvent('focus'));
+    b.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    tick(300);
+    expect(portals().length).toBe(0);
+  }));
+
+  // 2026-12-28 第二輪審查
+  describe('第二輪審查修正', () => {
+    let outer = 0;
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'Escape') outer++; };
+    const esc = (target: HTMLElement) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const key = (k: string, init: KeyboardEventInit = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...init }));
+    const leaveWindow = () => {
+      moveFocus(null);
+      window.dispatchEvent(new FocusEvent('blur'));
+    };
+    const comeBack = (to: HTMLElement) => {
+      window.dispatchEvent(new FocusEvent('focus'));
+      moveFocus(to);
+    };
+
+    beforeEach(() => {
+      outer = 0;
+      document.addEventListener('keydown', onDoc);
+    });
+    afterEach(() => {
+      document.removeEventListener('keydown', onDoc);
+      pointer();
+    });
+
+    it('滑過出現提示、用滑鼠點下去（Chrome、Firefox 焦點到按鈕）、滑鼠不動按 Esc：這次 Esc 傳給外層（關得掉按鈕打開的浮層），提示也關', fakeAsync(() => {
+      render();
+      q('.a .icon-btn-wrap').dispatchEvent(new MouseEvent('mouseenter'));
+      tick(300);
+      expect(texts()).withContext('滑過').toEqual(['新增']);
+      pointer();
+      moveFocus(btnIn('.a'));
+      btnIn('.a').click();
+      tick();
+      esc(btnIn('.a'));
+      tick();
+      expect(outer).withContext('外層收到').toBe(1);
+      expect(portals().length).withContext('提示關了').toBe(0);
+    }));
+
+    it('用鍵盤移到「複製」按下，字變成「已複製」：提示收起後顯示新的字', fakeAsync(() => {
+      render();
+      keyboard();
+      moveFocus(btnIn('.c'));
+      tick(300);
+      expect(texts()).toEqual(['複製']);
+      // 真的瀏覽器裡，按鈕自己的點擊處理一結束 Angular 就更新畫面（還沒冒泡到外框）；程式送的點擊不會，這裡照那個時間點手動更新
+      const cdAfterButton = () => fixture.detectChanges();
+      btnIn('.c').addEventListener('click', cdAfterButton);
+      keyboard('Enter');
+      btnIn('.c').click();
+      btnIn('.c').removeEventListener('click', cdAfterButton);
+      tick(300);
+      expect(texts()).toEqual(['已複製']);
+      expect(document.activeElement).toBe(btnIn('.c'));
+    }));
+
+    it('滑鼠點過按鈕，Ctrl+Shift+Tab 切到前一個分頁（頁面收到 Shift）再切回來：提示不跳出', fakeAsync(() => {
+      render();
+      pointer();
+      moveFocus(btnIn('.a'));
+      tick(300);
+      key('Control', { ctrlKey: true });
+      key('Shift', { ctrlKey: true, shiftKey: true });
+      leaveWindow();
+      comeBack(btnIn('.a'));
+      tick(300);
+      expect(portals().length).toBe(0);
+    }));
+
+    it('用鍵盤按下打開不搬焦點的浮層，切到別的視窗再切回來：提示不會又浮上來，第一次 Esc 傳給外層', fakeAsync(() => {
+      render();
+      keyboard();
+      moveFocus(btnIn('.a'));
+      tick(300);
+      keyboard('Enter');
+      btnIn('.a').click();
+      tick();
+      key('Meta', { metaKey: true });
+      leaveWindow();
+      comeBack(btnIn('.a'));
+      tick(300);
+      expect(portals().length).withContext('切回來').toBe(0);
+      esc(btnIn('.a'));
+      tick();
+      expect(outer).toBe(1);
+    }));
   });
 });

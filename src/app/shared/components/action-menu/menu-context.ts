@@ -143,6 +143,16 @@ export function lastInputModality(): 'keyboard' | 'pointer' | null {
 }
 
 /**
+ * 焦點正從別的視窗、分頁回來：頁面失去視窗焦點（Cmd+Tab、Ctrl+Tab 切走）之後，還沒有按過鍵、按過滑鼠。
+ * 切回來時瀏覽器把焦點還給原本的元素，這次拿到焦點不是使用者移過來的（2026-12-28 第二輪審查 N3）。
+ * 代價：從網址列、外層頁面按 Tab 進到這一頁時，頁面先收到視窗 focus，Tab 那一下沒送進頁面，事件上跟「焦點被還回來」分不出來，
+ * 第一個停到的元素照「切走前的狀態」處理（沒有提示），之後再按 Tab 就照常（2026-12-28 第三輪審查 1）
+ */
+export function returningFromAnotherWindow(): boolean {
+  return leftWindow;
+}
+
+/**
  * 最後一次按下、或真的移動的指標是什麼：mouse、touch（手指）、pen（觸控筆）。
  * 手指點過之後 :hover 會黏在最後點的地方，要靠這個分出「滑鼠停在上面」與「手指點過」
  */
@@ -167,10 +177,45 @@ export function isRealPointerMove(event: Event): boolean {
  * 監聽加在 zone.js 的根 zone（Angular 的 zone 外面）：這支檔案若在延遲載入的區塊裡、於 Angular 的 zone 內載入，
  * 每按一次鍵盤、每動一下滑鼠都會多跑一次畫面更新
  */
+/**
+ * 切視窗、切分頁會單獨按下的修飾鍵（Cmd+Tab、Alt+Tab、Ctrl+Tab）。Shift 另外處理：單按 Shift 一直被當成「改用鍵盤」
+ * （Shift+Tab 本來就是鍵盤，測試與範例網站檢查也用它切到鍵盤），只有跟這些鍵一起按（Ctrl+Shift+Tab、Cmd+Shift+[）時不算
+ */
+const MODIFIER_KEYS = new Set(['Meta', 'Alt', 'Control', 'OS', 'AltGraph', 'Hyper', 'Super', 'Fn', 'FnLock']);
+
+/** Shift 按著、還沒放開也還沒按別的鍵時，按 Shift 之前記的是什麼（undefined＝沒有這樣的 Shift） */
+let beforeShift: 'keyboard' | 'pointer' | null | undefined;
+/** 頁面失去視窗焦點後，還沒按過鍵、按過滑鼠（見 returningFromAnotherWindow） */
+let leftWindow = false;
+
 if (typeof document !== 'undefined') {
   const listen = (): void => {
-    document.addEventListener('keydown', () => { lastInput = 'keyboard'; }, true);
+    // 只按修飾鍵不算：Cmd+Tab、Alt+Tab 切視窗時頁面只收到修飾鍵，切回來焦點回到原本的元素，
+    // 算成鍵盤的話，用滑鼠點過的按鈕會跳出「用鍵盤移到時」才有的提示（2026-12-28 審查 2）。Cmd+C 這類組合鍵另一個鍵照算
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Shift') {
+        // 先按著 Ctrl、Cmd、Option 再按 Shift：切分頁、切視窗的組合，不算
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (beforeShift === undefined) beforeShift = lastInput;
+        lastInput = 'keyboard';
+        return;
+      }
+      if (MODIFIER_KEYS.has(e.key)) {
+        // 先按 Shift 再按 Ctrl、Cmd、Option：同一個組合換了順序按，剛才的 Shift 也不算（2026-12-28 第二輪審查 N1）
+        if (e.shiftKey && beforeShift !== undefined) lastInput = beforeShift;
+        beforeShift = undefined;
+        return;
+      }
+      beforeShift = undefined;
+      leftWindow = false;
+      lastInput = 'keyboard';
+    }, true);
+    document.addEventListener('keyup', (e) => { if (e.key === 'Shift') beforeShift = undefined; }, true);
+    // 只看視窗本身的 blur（元素的 blur 不冒泡，target 不會是 window）
+    window.addEventListener('blur', (e) => { if (e.target === window) leftWindow = true; });
     document.addEventListener('pointerdown', (e) => {
+      beforeShift = undefined;
+      leftWindow = false;
       lastInput = 'pointer';
       lastPointer = e.pointerType;
       lastPointerAt = { x: e.clientX, y: e.clientY };

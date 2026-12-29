@@ -6,7 +6,7 @@ import { IconComponent } from '../icon/icon.component';
 import { IconBtnComponent } from '../icon-btn/icon-btn.component';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
-import { LabelComponent, type LabelColor } from '../label/label.component';
+import { LabelComponent, type LabelColor, type LabelShape } from '../label/label.component';
 
 /** 一個頁籤 */
 export interface TabItem {
@@ -20,6 +20,18 @@ export interface TabItem {
   status?: StatusMark | null;
   /** 名稱後面的小標籤（選填），依序顯示成 XXS 的 app-label；文字算進頁籤名稱，報讀軟體一起念 */
   tags?: TabTag[];
+  /** 名稱前面的小標籤（選填），同 tags 的畫法；報讀照畫面順序，先念這些再念名稱。沒給或空陣列不留位置 */
+  prefixTags?: TabTag[];
+  /**
+   * 不參加平分（選填）：layout="equal" 時這顆照內容寬，其餘的平分剩下的寬度。
+   * 只在 equal 有作用；預設 layout 本來就照內容寬
+   */
+  contentWidth?: boolean;
+  /**
+   * 這顆後面畫一條分隔線（選填），把前後兩群頁籤分開。線不是頁籤：方向鍵、Home、End 不會停在線上，報讀軟體不念。
+   * 最後一顆設了不畫；停用的頁籤後面照畫
+   */
+  dividerAfter?: boolean;
 }
 
 /** 頁籤名稱後面的一個小標籤 */
@@ -28,17 +40,24 @@ export interface TabTag {
   text: string;
   /** 標籤顏色，同 app-label 的 color */
   color: LabelColor;
+  /** 外框形狀，同 app-label 的 shape：default（預設）圓角 4px；round 全圓角 */
+  shape?: LabelShape;
 }
 
 /** 頁籤外觀：底線（預設）或膠囊 */
 export type TabsAppearance = 'underline' | 'pill';
+
+/** 頁籤寬度：content（預設）照內容寬、靠左；equal 撐滿元件本身的寬度，頁籤平分 */
+export type TabsLayout = 'content' | 'equal';
 
 let nextId = 0;
 
 /**
  * 頁籤：同一個區塊裡切換幾組內容。只負責頁籤列，下方的內容由使用端自己顯示。
  *
- * 頁籤列是 role="tablist"，每個頁籤是 role="tab" 的原生 button。用 roving tabindex：
+ * 頁籤列是 role="tablist"，每個頁籤是 span role="tab"（2026-12-28 從原生 button 改：按鈕裡的字瀏覽器不讓人反白，
+ * Safari 連 user-select 都不理）。原生按鈕做掉的 Enter、空白鍵由元件自己做。選中的那顆字可以反白，其他點了就是切換。
+ * 用 roving tabindex：
  * 只有選中的頁籤（沒有選中時是第一個沒停用的）在 Tab 順序裡，其他用左右方向鍵、Home、End 到，
  * 移過去就選中（自動啟用）。停用的頁籤會跳過。
  * 投影的內容放在 tablist 外面、最後一個頁籤右邊，例如「新增一組」按鈕。
@@ -63,6 +82,8 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   /** 上次捲進畫面的選中頁籤（位置＋value）；沒變就不再捲，免得把使用者自己捲的位置拉回去 */
   private revealedKey: string | null = null;
   private needsReveal = false;
+  /** 輸入改了（頁籤、寬度模式、分隔線）：畫面更新完重新判斷箭頭。見 ngAfterViewChecked */
+  private needsMeasure = false;
   /**
    * 上一次自動捲動之後，使用者有沒有自己捲過；捲過就不因為大小改變再捲。
    * 只由真的使用者輸入設（滾輪、觸控板、手指或筆按下、滑鼠中鍵、按箭頭），不從捲動位置的差推論：
@@ -99,17 +120,29 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
    * 兩種外觀的鍵盤、報讀、捲動行為一樣
    */
   @Input() appearance: TabsAppearance = 'underline';
+  /**
+   * 頁籤寬度：content（預設）照內容寬、靠左，膠囊托盤跟著內容寬；
+   * equal 撐滿元件本身的寬度（膠囊托盤也撐滿），頁籤平分寬度、文字置中，尾端的自訂內容靠右。
+   * 元件本身跟一般的 block 一樣：放進 flex 外層時多寬由使用端決定，見說明檔的使用說明。
+   * 放不下時每顆退回內容寬、頁籤列左右捲動，跟 content 一樣
+   */
+  @Input() layout: TabsLayout = 'content';
 
-  /** 選中另一個頁籤時觸發（點擊、方向鍵、Home、End）；點已選中的頁籤不觸發 */
+  /** 選中另一個頁籤時觸發（點擊、Enter、空白鍵、方向鍵、Home、End）；點已選中的頁籤不觸發 */
   @Output() valueChange = new EventEmitter<string | number>();
 
-  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLElement>>;
+  /** 空白鍵在哪一顆按下；放開時還在同一顆才選（同原生按鈕）。失焦就清掉：按住時離開，放開不算 */
+  private spaceDown = -1;
+  /** 這一串連點裡，切過去的那顆沒選中的頁籤（-1＝沒有），見 onListMousedown */
+  private pressedUnselected = -1;
   @ViewChild('list') private listRef?: ElementRef<HTMLElement>;
   @ViewChild('viewport') private viewportRef?: ElementRef<HTMLElement>;
   @ViewChild('arrowLeft') private arrowLeftRef?: ElementRef<HTMLElement>;
   @ViewChild('arrowRight') private arrowRightRef?: ElementRef<HTMLElement>;
 
   ngOnChanges(): void {
+    this.needsMeasure = true;
     const i = this.items.findIndex(t => t.value === this.value);
     const key = i < 0 ? null : `${i}:${typeof this.value}:${this.value}`;
     if (key === this.revealedKey) return;
@@ -199,9 +232,17 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
 
   /** 畫面更新完才量得到新頁籤的位置，所以在這裡捲 */
   ngAfterViewChecked(): void {
-    if (!this.needsReveal) return;
-    this.needsReveal = false;
-    this.revealSelected();
+    if (this.needsReveal) {
+      this.needsReveal = false;
+      this.revealSelected();
+    }
+    // 頁籤列和頁籤的大小沒變、但放不下的量變了時，大小監聽不會發：例如切換 layout 時全圓角前置標籤那顆只換左內距
+    // （內容區寬度不變），或只打開某顆的分隔線。所以輸入一改，畫面更新完就重新判斷一次
+    // 只重新判斷箭頭，不捲回選中的頁籤：只換了頁籤內容時，使用者捲到的位置要留著
+    if (this.needsMeasure) {
+      this.needsMeasure = false;
+      this.updateArrows();
+    }
   }
 
   /**
@@ -269,6 +310,17 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
   onKeydown(event: KeyboardEvent, index: number): void {
     let target = -1;
     switch (event.key) {
+      // 原生按鈕的 Enter（按下就選）、空白鍵（放開才選、按下不捲頁面）換成自己做。
+      // 擋掉預設也讓外層看得出已經處理過：平台表單「Enter 換下一欄」只略過 button，靠 defaultPrevented 才不搶焦點。
+      // 按住不放的連發不重複選
+      case 'Enter':
+        event.preventDefault();
+        if (!event.repeat) this.select(index);
+        return;
+      case ' ':
+        event.preventDefault();
+        if (!event.repeat) this.spaceDown = index;
+        return;
       case 'ArrowRight': target = this.step(index, 1); break;
       case 'ArrowLeft': target = this.step(index, -1); break;
       case 'Home': target = this.step(-1, 1); break;
@@ -279,6 +331,39 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     if (target < 0 || target === index) return;
     this.tabBtns.get(target)?.nativeElement.focus();
     this.select(target);
+  }
+
+  onKeyup(event: KeyboardEvent, index: number): void {
+    if (event.key !== ' ') return;
+    const down = this.spaceDown;
+    this.spaceDown = -1;
+    if (down === index) this.select(index);
+  }
+
+  onBlur(): void {
+    this.spaceDown = -1;
+  }
+
+  /**
+   * 連點時擋掉反白。使用者 12-28：沒選中的頁籤點了就是切換、不能反白。
+   * 連點的第一下就切過去了，後面幾下（點兩下、點三下）落在「已經選中、可以反白」的同一顆上，瀏覽器會選一個詞或一整段。
+   * 綁在頁籤列上，頁籤之間的空隙也收得到：
+   * - 每一串的第一下重新記：按在沒選中的頁籤上就記下那顆，按在選中的頁籤或空隙上就清掉（上一串記的不會留到這一串）。
+   * - 後面幾下按在記下的那顆就擋掉預設（不開始反白）。
+   * - 後面幾下按在當下沒選中的另一顆，改記那顆：這一下會切過去，再下一下就是落在它上面。
+   * 本來就選中的頁籤照常可以點兩下選詞、點三下選一段。
+   */
+  onListMousedown(event: MouseEvent): void {
+    const target = event.target as Node | null;
+    const index = target ? (this.tabBtns?.toArray().findIndex(r => r.nativeElement.contains(target)) ?? -1) : -1;
+    const unselected = index >= 0 && this.items[index]?.value !== this.value;
+    if (event.detail <= 1) {
+      this.pressedUnselected = unselected ? index : -1;
+      return;
+    }
+    if (index < 0) return;
+    if (index === this.pressedUnselected) event.preventDefault();
+    else if (unselected) this.pressedUnselected = index;
   }
 
   private revealSelected(): void {
