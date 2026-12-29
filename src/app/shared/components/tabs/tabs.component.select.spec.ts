@@ -281,6 +281,15 @@ describe('TabsComponent — span 頁籤、前置標籤、反白、灰底對比�
       expect(userSelect(tabs()[2])).toBe('none');
     });
 
+    it('頁籤列本身（空隙、內距）不能反白，兩種外觀都一樣；選中那顆照常可以（2026-12-29：Firefox 在空白處點兩下會跳去選中那顆選一個詞）', () => {
+      const list = el.querySelector('.tabs__list') as HTMLElement;
+      expect(userSelect(list)).withContext('膠囊').toBe('none');
+      expect(userSelect(tabs()[0])).withContext('膠囊選中那顆').toBe('text');
+      render({ appearance: 'underline' });
+      expect(userSelect(el.querySelector('.tabs__list') as HTMLElement)).withContext('底線').toBe('none');
+      expect(userSelect(tabs()[0])).withContext('底線選中那顆').toBe('text');
+    });
+
     it('報讀用的看不見的逗號不能反白，複製出來沒有逗號', () => {
       render({
         value: 'a',
