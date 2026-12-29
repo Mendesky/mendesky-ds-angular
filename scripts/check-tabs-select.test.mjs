@@ -32,7 +32,7 @@ test('分隔線那一點量的範例在：膠囊撐滿平分，第 1 顆後面�
   assert.ok(stories.indexOf("{ value: 'n', label: '北區' }") > stories.indexOf("{ value: 'all', label: '全部'"), '北區是第 2 顆');
 });
 
-test('CI 有跑這支檢查，而且加量 Firefox（空白處點兩下會選到字只有 Firefox 看得到，2026-12-29）', () => {
+test('CI 有跑這支檢查，而且加量 Firefox（空隙、分隔線點兩下會選到字只有 Firefox 重現得到，托盤內距三家都會，2026-12-29）', () => {
   assert.match(ci, /node scripts\/check-tabs-select\.mjs storybook-static --firefox/);
   assert.match(ci, /playwright install[^\n]*firefox/);
 });

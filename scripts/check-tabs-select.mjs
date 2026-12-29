@@ -8,8 +8,8 @@
 //   選中那顆點兩下選一個詞、點三下選一整段（名稱），都不切換；
 //   沒選中那顆點兩下、點三下 → 切過去、沒有反白（第一下切過去後，後面幾下落在可以反白的頁籤上）；
 //   同一串連點跨到隔壁（第一下第 2 顆、後兩下第 3 顆）→ 切到第 3 顆、沒有反白；
-//   頁籤列上的空白（兩顆沒選中之間的空隙、托盤內距、最後一顆右邊，另外在撐滿平分範例點分隔線）點兩下 → 頁籤裡沒有反白、不切換
-//   （Firefox 會跳去選中那顆選一個詞，內距三家都會）；
+//   頁籤列上的空白（兩顆沒選中之間的空隙、托盤左右兩側的內距、托盤外右邊，另外在撐滿平分範例點分隔線）點兩下 → 頁籤裡沒有反白、不切換
+//   （Firefox 會跳去選中那顆選一個詞，托盤左側內距緊貼選中的第 1 顆，三家都會）；
 //   沒選中那顆按一下、第二下落在空隙、第三下回來 → 切過去、沒有反白；
 //   選中那顆反白時，名稱、前置標籤都是 calmblue/20 淺藍底、字對反白底 ≥ 4.5:1（從截圖像素量：Safari 會把不透明的反白底調淡；
 //   Chrome 讓小標籤沿用頁籤的反白顏色，Safari、Firefox 不會，小標籤要另外設，只有實際畫面量得到）；
@@ -18,7 +18,7 @@
 //   方向鍵、Home、End 換頁籤後焦點還在頁籤上；空白鍵、Enter 不捲頁面。
 //
 // 自己驗自己：--break '<css>' 在量之前加樣式；--break-js '<js>' 在頁面載入後執行一段程式。
-// 加 --firefox 另外量 Firefox（CI 有加：空白處點兩下會選到字只有 Firefox 看得到，2026-12-29）。
+// 加 --firefox 另外量 Firefox（CI 有加：空隙、分隔線點兩下會選到字只有 Firefox 重現得到，托盤內距三家都會，2026-12-29）。
 //
 // 用法：node scripts/check-tabs-select.mjs [storybook-static 目錄] [--break '<css>'] [--break-js '<js>'] [--firefox]
 import path from 'node:path';
@@ -27,7 +27,7 @@ import { chromium, webkit, firefox } from '@playwright/test';
 import { serve } from './check-button-colors.mjs';
 
 export const STORY = 'tabs--pill-with-prefix';
-/** 分隔線（TabItem.dividerAfter）只在這個範例：第 1 顆「全部」後面一條線，選中第 2 顆 */
+/** 有分隔線（TabItem.dividerAfter）的膠囊範例：第 1 顆「全部」後面一條線，選中第 2 顆。底線平分範例（tabs--underline-equal）也有分隔線，這裡量膠囊這個 */
 export const STORY_DIVIDER = 'tabs--pill-equal';
 
 /** 第 i 顆頁籤（從 0 算）的狀態：選中哪顆、焦點在哪、反白了什麼 */
@@ -138,7 +138,7 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
     if (!s || s.isCollapsed || !s.rangeCount) return '';
     return s.getRangeAt(0).intersectsNode(host) ? s.toString().replace(/\s+/g, ' ').trim() : '';
   });
-  /** 頁籤列上的空白：第 2、3 顆（都沒選中）中間的空隙、第 1 顆左邊的托盤內距、最後一顆右邊（app-tabs 裡、頁籤列外） */
+  /** 頁籤列上的空白：第 2、3 顆（都沒選中）中間的空隙、第 1 顆左邊與最後一顆右邊的托盤內距、托盤外右邊（app-tabs 裡、頁籤列外） */
   const blanks = (page) => page.evaluate(() => {
     const ts = [...document.querySelectorAll('app-tabs [role="tab"]')].map((t) => t.getBoundingClientRect());
     const list = document.querySelector('app-tabs .tabs__list').getBoundingClientRect();
@@ -148,7 +148,8 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
     return {
       gap: { xy: [(ts[1].right + ts[2].left) / 2, y], w: ts[2].left - ts[1].right },
       pad: { xy: [(list.left + ts[0].left) / 2, y], w: ts[0].left - list.left },
-      after: { xy: [(last.right + host.right) / 2, y], w: host.right - last.right },
+      padR: { xy: [(last.right + list.right) / 2, y], w: list.right - last.right },
+      after: { xy: [(list.right + host.right) / 2, y], w: host.right - list.right },
     };
   });
   /** 先點第 1 顆選回來，再清掉反白：每一格從「第 1 顆選中、沒有反白」開始 */
@@ -237,11 +238,11 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
         return s.text ? `反白了「${s.text}」` : '';
       });
       // 12-29：頁籤列本身沒設不能反白時，在空白處點兩下，瀏覽器會去找最近的詞。Firefox 跳去選中那顆選一個詞；
-      // 膠囊的托盤內距緊貼選中的第 1 顆，三家都會選到它的字。拿掉 .tabs__list 的 user-select: none，內距三家紅、空隙與最後一顆右邊 Firefox 紅
-      await cell(`${bname}・頁籤列上的空白點兩下（空隙、托盤內距、最後一顆右邊、分隔線）：頁籤裡沒有反白、不切換`, async () => {
+      // 膠囊的托盤左側內距緊貼選中的第 1 顆，三家都會選到它的字。拿掉 .tabs__list 的 user-select: none 會紅哪幾處，見 PR #132 故障注入
+      await cell(`${bname}・頁籤列上的空白點兩下（空隙、托盤左右兩側內距、托盤外右邊、分隔線）：頁籤裡沒有反白、不切換`, async () => {
         const out = [];
         const g = await blanks(p);
-        for (const [name, spot] of [['空隙', g.gap], ['托盤內距', g.pad], ['最後一顆右邊', g.after]]) {
+        for (const [name, spot] of [['空隙', g.gap], ['托盤左側內距', g.pad], ['托盤右側內距', g.padR], ['托盤外右邊', g.after]]) {
           if (spot.w < 2) { out.push(`${name}只有 ${spot.w.toFixed(1)}px，點不到`); continue; }
           await fromFirst(p);
           await p.mouse.click(...spot.xy, { clickCount: 2 });
@@ -251,8 +252,10 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
           else if (text) out.push(`${name}點兩下反白了「${text}」`);
         }
         // 分隔線（#130）也在頁籤列裡：撐滿平分範例，「全部」後面那條線，選中的是第 2 顆「北區」
-        const d = await open(browser, bname, STORY_DIVIDER);
+        // 範例打不開時，前面幾處量到的結果照樣回報（open 放在 try 裡）
+        let d;
         try {
+          d = await open(browser, bname, STORY_DIVIDER);
           const box = await d.locator('app-tabs .tabs__divider').boundingBox();
           if (!box) out.push('分隔線找不到');
           else {
@@ -262,8 +265,10 @@ export async function checkTabsSelect(dir, { breakCss = '', breakJs = '', withFi
             if (s.selected !== 1) out.push(`分隔線點兩下切到第 ${s.selected + 1} 顆`);
             else if (text) out.push(`分隔線點兩下反白了「${text}」`);
           }
+        } catch (e) {
+          out.push(`分隔線範例打不開：${e.message.split('\n')[0]}`);
         } finally {
-          await d.context().close();
+          if (d) await d.context().close();
         }
         return out.join('；');
       });
