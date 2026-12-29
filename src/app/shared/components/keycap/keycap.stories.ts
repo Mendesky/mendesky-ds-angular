@@ -29,9 +29,9 @@ export const Default: Story = {
 export const Platforms: Story = {
   name: 'Mac 與其他鍵盤',
   render: () => ({
-    props: { combos: ['Mod+Enter', 'Alt+Shift+P', 'Esc'] },
+    props: { combos: ['Mod+Enter', 'Alt+P', 'Esc'] },
     template: `
-      <div style="display:grid;grid-template-columns:auto auto auto;gap:12px 24px;width:max-content;font-size:14px;color:#686868;">
+      <div style="display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:12px;font-size:12px;color:#686868;">
         <span></span><span>Mac</span><span>其他</span>
         @for (c of combos; track c) {
           <span>{{ c }}</span>
