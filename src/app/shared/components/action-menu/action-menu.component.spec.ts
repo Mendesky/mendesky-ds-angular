@@ -3420,7 +3420,9 @@ describe('ActionMenuComponent — 選單裡的 ghost 按鈕跟選單項目同一
     }
     // 對照組本身要跟選單的顏色不同，上面的比對才有意義
     expect(set('nested', ['st-active']).backgroundColor).not.toBe(OPTION_COLORS.pressed);
-    expect(set('nested-danger', ['st-hover']).backgroundColor).not.toBe(OPTION_COLORS.dangerHover);
+    // 紅色款滑過的底色（2026-12-28 起 #a53b3b）剛好跟選單的一樣，分不出來；改比鍵盤移到：選單裡的會上紅底，選單外的按鈕只有焦點框、沒有底色
+    expect(set('in-container', ['st-focus']).backgroundColor).toBe(OPTION_COLORS.dangerHover);
+    expect(set('nested-danger', ['st-focus']).backgroundColor).not.toBe(OPTION_COLORS.dangerHover);
     expect(set('nested-neutral', ['st-hover']).backgroundColor).not.toBe('rgb(104, 104, 104)');
   });
 
@@ -3446,9 +3448,9 @@ describe('ActionMenuComponent — 選單裡的 ghost 按鈕跟選單項目同一
     }
   });
 
-  it('選單外的同款按鈕不受影響：藍色款按下維持 #0f4a67、紅色款滑過維持 #ff7373、灰色款滑過維持 #939393', () => {
+  it('選單外的同款按鈕不受影響：藍色款按下維持 #0f4a67、紅色款滑過是按鈕自己的 #a53b3b、灰色款滑過維持 #939393', () => {
     expect(set('outside', ['st-active']).backgroundColor).toBe('rgb(15, 74, 103)');
-    expect(set('outside-danger', ['st-hover']).backgroundColor).toBe('rgb(255, 115, 115)');
+    expect(set('outside-danger', ['st-hover']).backgroundColor).toBe('rgb(165, 59, 59)');
     expect(set('outside-neutral', ['st-hover']).backgroundColor).toBe('rgb(147, 147, 147)');
     expect(set('outside-neutral', ['st-active']).backgroundColor).toBe('rgb(104, 104, 104)');
   });
