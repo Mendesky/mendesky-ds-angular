@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const iconBtnDoc: ComponentApi = {
   id: 'icon-btn',
   selector: 'app-icon-btn',
-  summary: 'size: 12|16-|16|24|32|36|48 · propClass: Normal|Warning|CardBtn|CardBtnPdSmall|Modal|SectionBtn|Drag|Block|Block-Transparent|PrimaryFilled · [active] [toggle] [disabled] [loading] loadingSize loadingLabel tooltip tooltipPos · ariaLabel · ariaHaspopup [ariaExpanded] · (btnClick)',
+  summary: 'size: 12|16-|16|24|32|36|48 · propClass: Normal|Warning|CardBtn|CardBtnPdSmall|Modal|SectionBtn|Drag|Block|Block-Transparent|PrimaryFilled · [active] [toggle] [disabled] [loading] loadingSize loadingLabel tooltip tooltipPos · ariaLabel · ariaHaspopup [ariaExpanded] · [tabIndex] · (btnClick)',
   props: [
     {
       name: 'size',
@@ -84,6 +84,12 @@ export const iconBtnDoc: ComponentApi = {
       type: 'string',
       default: "''",
       desc: '鍵盤快速鍵提示（e.g. "⌘N"），有值時自動 append 到 tooltip，顯示為「tooltip（shortcutHint）」。',
+    },
+    {
+      name: 'tabIndex',
+      type: 'number | null',
+      default: 'null',
+      desc: '內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到。寫 [tabIndex]="-1"，不要寫成小寫的 tabindex（那會落在外層元素上）',
     },
     {
       name: '(btnClick)',

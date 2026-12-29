@@ -39,6 +39,11 @@ const meta: Meta<CheckboxComponent> = {
       description: '停用',
       table: { defaultValue: { summary: 'false' } },
     },
+    tabIndex: {
+      control: 'number',
+      description: '內層按鈕的 tabindex；整組只停一次 Tab 時設 -1',
+      table: { defaultValue: { summary: 'null' } },
+    },
     checkedChange: { action: 'checkedChange' },
   },
 };

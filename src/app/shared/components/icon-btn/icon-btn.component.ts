@@ -91,6 +91,9 @@ export class IconBtnComponent {
   /** 選單現在開著沒（aria-expanded，落在內層 button）；null＝不輸出，true／false 照實輸出 */
   @Input() ariaExpanded: boolean | null = null;
 
+  /** 內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到 */
+  @Input() tabIndex: number | null = null;
+
   /** tooltip 文字，有值才顯示 */
   @Input() tooltip = '';
 

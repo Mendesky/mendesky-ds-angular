@@ -1,0 +1,34 @@
+<span class="ds-status-dot" [class]="'ds-status-dot--' + status">
+  <svg
+    class="ds-status-dot__svg"
+    [attr.width]="size"
+    [attr.height]="size"
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+    focusable="false"
+  >
+    @switch (status) {
+      @case ('done') {
+        <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
+        <path class="ds-status-dot__mark" d="M4.6 8.2 7 10.6l4.4-4.9" stroke-linecap="round" stroke-linejoin="round" [attr.stroke-width]="stroke"></path>
+      }
+      @case ('part') {
+        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="radius" [attr.stroke-width]="stroke"></circle>
+        <path class="ds-status-dot__fill" [attr.d]="halfPath"></path>
+      }
+      @case ('na') {
+        <path class="ds-status-dot__line" d="M3.5 8h9" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+      }
+      @case ('empty') {
+        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="radius" [attr.stroke-width]="stroke"></circle>
+      }
+      @default {
+        <!-- warn、fail：圓加驚嘆號 -->
+        <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
+        <path class="ds-status-dot__mark" d="M8 4v4.6M8 11.7v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+      }
+    }
+  </svg>
+</span>
+<span [class.ds-status-dot__label]="showLabel" [class.ds-status-dot__sr]="!showLabel">{{ label }}</span>

@@ -1,0 +1,6 @@
+<span class="ds-keycap" aria-hidden="true">
+  @for (face of faces; track $index) {
+    <kbd class="ds-keycap__key">{{ face }}</kbd>
+  }
+</span>
+<span class="ds-keycap__sr">{{ spoken }}</span>

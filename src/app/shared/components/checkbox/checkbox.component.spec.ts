@@ -17,7 +17,7 @@ import { ICON_REGISTRY } from '@mendesky/ds';
   imports: [CheckboxComponent, FormsModule],
   template: `
     <app-checkbox class="ctl" [checked]="checked" [indeterminate]="indeterminate" [size]="size"
-      [disabled]="disabled" [label]="label" ariaLabel="使用者管理 整組檢視"
+      [disabled]="disabled" [label]="label" ariaLabel="使用者管理 整組檢視" [tabIndex]="tabIndex"
       (checkedChange)="changes.push($event)"></app-checkbox>
     <app-checkbox class="model" [(ngModel)]="model" ariaLabel="綁 ngModel"></app-checkbox>
   `,
@@ -28,6 +28,7 @@ class HostComponent {
   size: CheckboxSize = 'm';
   disabled = false;
   label = '';
+  tabIndex: number | null = null;
   model = false;
   changes: boolean[] = [];
 }
@@ -169,6 +170,14 @@ describe('CheckboxComponent', () => {
       expect(button().getAttribute('aria-label')).toBeNull();
       expect(button().textContent!.trim()).toBe('檢視');
     });
+  });
+
+  it('tabIndex：預設不輸出，設 -1 落在內層按鈕上、還點得到', () => {
+    expect(button().hasAttribute('tabindex')).toBeFalse();
+    render({ tabIndex: -1 });
+    expect(button().getAttribute('tabindex')).toBe('-1');
+    button().click();
+    expect(host.changes).toEqual([true]);
   });
 
   it('支援 ngModel 雙向綁定', async () => {

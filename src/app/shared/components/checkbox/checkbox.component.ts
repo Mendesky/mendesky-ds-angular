@@ -58,6 +58,9 @@ export class CheckboxComponent implements ControlValueAccessor {
   @Input() set disabled(d: boolean) { this.isDisabled = !!d; }
   get disabled(): boolean { return this.isDisabled; }
 
+  /** 內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到 */
+  @Input() tabIndex: number | null = null;
+
   /** 使用者點擊後的新值（部分被點一律是 true） */
   @Output() checkedChange = new EventEmitter<boolean>();
 

@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const checkboxDoc: ComponentApi = {
   id: 'checkbox',
   selector: 'app-checkbox',
-  summary: '[checked] [indeterminate] · size: s|m|l · label · ariaLabel · [disabled] · (checkedChange) · CVA（ngModel）',
+  summary: '[checked] [indeterminate] · size: s|m|l · label · ariaLabel · [disabled] · [tabIndex] · (checkedChange) · CVA（ngModel）',
   props: [
     {
       name: 'checked',
@@ -40,6 +40,12 @@ export const checkboxDoc: ComponentApi = {
       type: 'boolean',
       default: 'false',
       desc: '停用。與 ngModel 一起用時也能直接從 template 停用',
+    },
+    {
+      name: 'tabIndex',
+      type: 'number | null',
+      default: 'null',
+      desc: '內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到。寫 [tabIndex]="-1"，不要寫成小寫的 tabindex（那會落在外層元素上）',
     },
     {
       name: '(checkedChange)',
