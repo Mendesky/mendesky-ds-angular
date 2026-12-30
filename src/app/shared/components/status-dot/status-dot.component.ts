@@ -50,6 +50,9 @@ export class StatusDotComponent {
   /** 需注意的驚嘆號 24 以上才畫：更小時它會蓋掉黃色，遠看跟失敗的紅不好分 */
   get cautionMark(): boolean { return this.stroke === ICON_STROKE; }
 
+  /** 需注意的外框：24 以上跟圖示一樣粗，更小時細一點，留面積給黃色 */
+  get cautionLine(): number { return this.cautionMark ? this.stroke : 1.25; }
+
   /** 圈的半徑：線的外緣離 viewBox 邊 0.5 */
   get radius(): number { return 7.5 - this.stroke / 2; }
 
