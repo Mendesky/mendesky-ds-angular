@@ -101,16 +101,19 @@ $ghost-on: ':not(:disabled):not([aria-disabled="true"])';
   --text\/body: var(--option\/text-on-fill, #ffffff);
   --text\/title: var(--option\/text-on-fill, #ffffff);
   --text\/body-light: var(--option\/text-on-fill, #ffffff);
+  --label-dot-bg: var(--option\/text-on-fill, #ffffff);
 }
 :host ::ng-deep > app-button {
   .btn--ghost-primary#{$ghost-on}:hover:where(:not([data-kb-mode])),
   .btn--ghost-primary#{$ghost-on}[data-kb-focus] {
     @include text-on-fill;
+    --label-dot-text: var(--option\/hover, #287ea9);
     background: var(--option\/hover, #287ea9);
     color: var(--option\/text-on-fill, #ffffff);
   }
   .btn--ghost-primary#{$ghost-on}:active {
     @include text-on-fill;
+    --label-dot-text: var(--option\/pressed, #1a6489);
     background: var(--option\/pressed, #1a6489);
     color: var(--option\/text-on-fill, #ffffff);
   }
@@ -118,11 +121,13 @@ $ghost-on: ':not(:disabled):not([aria-disabled="true"])';
   .btn--ghost-danger#{$ghost-on}:hover:where(:not([data-kb-mode])),
   .btn--ghost-danger#{$ghost-on}[data-kb-focus] {
     @include text-on-fill;
+    --label-dot-text: var(--option\/danger-hover, #a53b3b);
     background: var(--option\/danger-hover, #a53b3b);
     color: var(--option\/text-on-fill, #ffffff);
   }
   .btn--ghost-danger#{$ghost-on}:active {
     @include text-on-fill;
+    --label-dot-text: var(--option\/danger-pressed, #812e2e);
     background: var(--option\/danger-pressed, #812e2e);
     color: var(--option\/text-on-fill, #ffffff);
   }
@@ -130,11 +135,13 @@ $ghost-on: ':not(:disabled):not([aria-disabled="true"])';
   .btn--ghost-neutral#{$ghost-on}:hover:where(:not([data-kb-mode])),
   .btn--ghost-neutral#{$ghost-on}[data-kb-focus] {
     @include text-on-fill;
+    --label-dot-text: var(--button\/neutral-darker-hover, #686868);
     background: var(--button\/neutral-darker-hover, #686868);
     color: var(--text\/body-lightest, #ffffff);
   }
   .btn--ghost-neutral#{$ghost-on}:active {
     @include text-on-fill;
+    --label-dot-text: var(--button\/neutral-darkest-actived, #535353);
     background: var(--button\/neutral-darkest-actived, #535353);
     color: var(--text\/body-lightest, #ffffff);
   }

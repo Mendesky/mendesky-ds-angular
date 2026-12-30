@@ -321,6 +321,9 @@
     --text\/body: var(--option\/text-on-fill, #ffffff);
     --text\/title: var(--option\/text-on-fill, #ffffff);
     --text\/body-light: var(--option\/text-on-fill, #ffffff);
+    // 小標籤目前沒有開編號的屬性；先給，之後投影進來的標籤開了編號也看得到
+    --label-dot-bg: var(--option\/text-on-fill, #ffffff);
+    --label-dot-text: var(--button\/neutral-darker-hover, #686868);
     background: var(--button\/neutral-darker-hover, #686868);
     color: var(--option\/text-on-fill, #ffffff);
     font-weight: 500;
@@ -363,6 +366,8 @@
       --text\/body: HighlightText;
       --text\/title: HighlightText;
       --text\/body-light: HighlightText;
+      --label-dot-bg: HighlightText;
+      --label-dot-text: Highlight;
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;

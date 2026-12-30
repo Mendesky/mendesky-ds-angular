@@ -13,6 +13,8 @@
 }
 
 .mi {
+  /* 實心底色上的字色。選中的列在深色模式是淺藍底，下面換成深藍字；淺色兩個都是白 */
+  --mi-on-fill: var(--option\/text-on-fill, #ffffff);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -117,10 +119,12 @@
 .mi:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
 .mi:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
 .mi--panel-open:not(.mi--disabled):not(.mi--selected) {
+  --label-dot-text: var(--option\/hover, #287ea9);
   background: var(--option\/hover, #287ea9);
   color: var(--option\/text-on-fill, #ffffff);
 }
 .mi:not(.mi--disabled):not(.mi--selected):active {
+  --label-dot-text: var(--option\/pressed, #1a6489);
   background: var(--option\/pressed, #1a6489);
   color: var(--option\/text-on-fill, #ffffff);
 }
@@ -134,20 +138,24 @@
 .mi--danger:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
 .mi--danger:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
 .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected) {
+  --label-dot-text: var(--option\/danger-hover, #a53b3b);
   background: var(--option\/danger-hover, #a53b3b);
   color: var(--option\/text-on-fill, #ffffff);
 }
 .mi--danger:not(.mi--disabled):not(.mi--selected):active {
+  --label-dot-text: var(--option\/danger-pressed, #812e2e);
   background: var(--option\/danger-pressed, #812e2e);
   color: var(--option\/text-on-fill, #ffffff);
 }
 
-// ── 選中：最深藍實心底配白字，不加打勾。滑過、鍵盤焦點、按下時底色不變，改畫 2px 內框 ──
+// ── 選中：最深藍實心底配白字（深色模式是淺藍底配深藍字），不加打勾。滑過、鍵盤焦點、按下時底色不變，改畫 2px 內框 ──
 //    最深藍已經是色票最後一階，再換底就沒有更深的；內框用焦點框色，對深藍 4.49:1、對外側白底 3.08:1。
 //    鍵盤焦點的外側焦點框也換成這個內框（同一條 outline）
 .mi--selected:not(.mi--disabled) {
+  --mi-on-fill: var(--option\/text-on-selected, #ffffff);
+  --label-dot-text: var(--option\/selected, #073045);
   background: var(--option\/selected, #073045);
-  color: var(--option\/text-on-fill, #ffffff);
+  color: var(--mi-on-fill);
 }
 .mi--selected:not(.mi--disabled):hover:where(:not([data-kb-mode])),
 .mi--selected:not(.mi--disabled)[data-kb-focus],
@@ -157,8 +165,8 @@
   outline-offset: -2px;
 }
 
-// ── 有底色（滑過、鍵盤焦點、按下、選中、面板開著）時，標題、說明跟著變白；
-//    投影進來用 --text/* 變數的字也一起變白，使用端不用自己寫：透明底的標籤（LightWhite、Transparent、GreyOutline）
+// ── 有底色（滑過、鍵盤焦點、按下、選中、面板開著）時，標題、說明跟著變成底色上的字色（白；深色模式選中的項目是深藍）；
+//    投影進來用 --text/* 變數的字也一起變，使用端不用自己寫：透明底的標籤（LightWhite、Transparent、GreyOutline）
 //    字直接畫在藍底上，不換的話 #686868 在中藍上只有約 1.22:1。有自己底色的標籤（White、Grey16 這類）在標籤那邊把
 //    變數還原，字色跟自己的底配，不會白底白字（見 label.component.scss）。結果清單的列、選單裡的 ghost 按鈕同一套做法 ──
 .mi:not(.mi--disabled):hover:where(:not([data-kb-mode])),
@@ -167,9 +175,10 @@
 .mi:not(.mi--disabled):active,
 .mi--selected:not(.mi--disabled),
 .mi--panel-open:not(.mi--disabled) {
-  --text\/body: var(--option\/text-on-fill, #ffffff);
-  --text\/title: var(--option\/text-on-fill, #ffffff);
-  --text\/body-light: var(--option\/text-on-fill, #ffffff);
+  --text\/body: var(--mi-on-fill);
+  --text\/title: var(--mi-on-fill);
+  --text\/body-light: var(--mi-on-fill);
+  --label-dot-bg: var(--mi-on-fill);
 
   .mi__label,
   .mi__desc { color: inherit; }
@@ -239,6 +248,8 @@
     --text\/body: HighlightText;
     --text\/title: HighlightText;
     --text\/body-light: HighlightText;
+    --label-dot-bg: HighlightText;
+    --label-dot-text: Highlight;
     --focus-ring-color: CanvasText;
     forced-color-adjust: none;
     background: Highlight;

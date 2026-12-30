@@ -115,6 +115,8 @@ jobs:
       - run: node scripts/check-icon-btn-colors.mjs storybook-static
       # 深色模式：已改用深淺兩套色值的元件，文字 4.5:1、圖示與狀態點 3:1
       - run: node scripts/check-dark-theme.mjs storybook-static
+      # 標籤編號：數字有沒有對齊圓心（Chromium＋WebKit＋Firefox），清單與選單滑過、按下時給的反白顏色，強制色彩：同上
+      - run: node scripts/check-label-number.mjs storybook-static
       # app-button 處理中：滑過、按住、Space 按住的顏色，用真的鍵盤、滑鼠送出後焦點留在按鈕上、再按不送出、報讀區：Karma 進不去這些狀態，在範例網站上量
       - run: node scripts/check-button-loading.mjs storybook-static
       # 通路圖示在強制色彩時，有沒有分得出來、圖形看不看得到：Karma 開不了強制色彩

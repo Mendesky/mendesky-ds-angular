@@ -91,12 +91,15 @@
   --text\/body: var(--option\/text-on-fill, #ffffff);
   --text\/title: var(--option\/text-on-fill, #ffffff);
   --text\/body-light: var(--option\/text-on-fill, #ffffff);
+  --label-dot-bg: var(--option\/text-on-fill, #ffffff);
+  --label-dot-text: var(--option\/hover, #287ea9);
   background: var(--option\/hover, #287ea9);
   color: var(--option\/text-on-fill, #ffffff);
 }
 
 // 按下：比滑過深一階
 .rl__option:active {
+  --label-dot-text: var(--option\/pressed, #1a6489);
   background: var(--option\/pressed, #1a6489);
 }
 

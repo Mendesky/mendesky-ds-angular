@@ -20,6 +20,9 @@ export const CASES = [
   ['label--all-colors', '.label__text', 4.5, 20],
   ['label--icons-and-numbers', '.label__icon', 3, 7],
   ['label--icons-and-numbers', '.label__number-badge', 4.5, 3],
+  ['label--number-on-solid', '.label__number-badge', 4.5, 22],
+  // 圓形跟標籤底色。沒列到的八種是已知限制（見 label.component.scss）：反白後淺色的數字不到 4.5，所以圓形維持深灰
+  ['label--number-on-solid', 'app-label:is([data-color="Salmon90"], [data-color="Grey80"], [data-color="Error"], [data-color="Purple"], [data-color="Grey25"], [data-color="Grey16"], [data-color="White"], [data-color="Green"], [data-color="Red"], [data-color="GreenOutline"], [data-color^="Kanban"]:not([data-color="KanbanDealClosed"])) .label__number-badge', 3, 14, 'fill'],
   ['label--default', '.label__text', 4.5, 1],
   ['badge--count-rules', '.ds-badge--number', 4.5, 1],
   ['divider--with-label', '.divider__badge', 4.5, 1],
@@ -287,6 +290,32 @@ export async function checkDarkTheme(dir) {
       const cell = page.locator('.cell-btn:not(:disabled):not(.cell-btn--selected)').first();
       if (!(await hoverOn(cell))) failures.push(`${id}：格子的 :hover 沒有套上`);
       for (const r of await readAll(page, '.cell-btn:hover')) add(`${id} 格子滑過 ${r.text}`, r, 4.5);
+      await page.close();
+    }
+    // 標籤編號放在選單項目上：平常、滑過、按下、選中都量。反白的圓形跟那一列的底色也要分得出來（3:1）
+    {
+      const id = 'label--number-on-rows';
+      const page = await open(id, '.label__number-badge');
+      for (const name of ['一般', '選中', '危險', '灰底標籤']) {
+        const row = `app-menu-item[data-row="${name}"]`;
+        const dot = `${row} .label__number-badge`;
+        const mi = page.locator(`${row} .mi`);
+        const measure = async (state) => {
+          const [r] = await readAll(page, dot);
+          if (!r) { failures.push(`${id} ${name}：沒有量到編號`); return; }
+          add(`${id} ${name} ${state} 數字`, r, 4.5);
+          if (state === '平常') return; // 沒有底色的列在選單那一批處理
+          add(`${id} ${name} ${state} 標題`, (await readAll(page, `${row} .mi__label`))[0], 4.5);
+          if (name !== '灰底標籤') add(`${id} ${name} ${state} 圓形`, (await readAll(page, dot, 'fill'))[0], 3);
+        };
+        await page.mouse.move(0, 0);
+        await measure(name === '選中' || name === '灰底標籤' ? '選中' : '平常');
+        if (!(await hoverOn(mi))) failures.push(`${id} ${name}：:hover 沒有套上`);
+        await measure('滑過');
+        if (!(await pressOn(page, mi))) failures.push(`${id} ${name}：:active 沒有套上`);
+        await measure('按下');
+        await page.mouse.up();
+      }
       await page.close();
     }
     const readButton = (page, sel) => page.evaluate((sel) => {
