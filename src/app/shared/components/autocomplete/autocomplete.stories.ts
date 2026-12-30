@@ -96,15 +96,15 @@ export const AllSizes: Story = {
     template: `
       <div style="display:flex; flex-direction:column; gap:16px; padding:16px;">
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">Large (L)</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:4px;">Large (L)</p>
           <app-autocomplete size="L" placeholder="L 尺寸 — 請輸入縣市或行政區名稱搜尋" [options]="options"></app-autocomplete>
         </div>
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">Medium (M)</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:4px;">Medium (M)</p>
           <app-autocomplete size="M" placeholder="M 尺寸 — 請輸入縣市或行政區名稱搜尋" [options]="options"></app-autocomplete>
         </div>
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">Small (S)</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:4px;">Small (S)</p>
           <app-autocomplete size="S" placeholder="S 尺寸 — 請輸入縣市或行政區名稱搜尋" [options]="options"></app-autocomplete>
         </div>
       </div>
@@ -118,7 +118,7 @@ export const Interactive: Story = {
   render: () => ({
     template: `
       <div style="padding:16px; max-width:480px;">
-        <p style="font-size:13px;color:#686868;margin-bottom:8px;">
+        <p style="font-size:13px;color:var(--text\\/body, #686868);margin-bottom:8px;">
           請搜尋並選擇服務地區（可多選），已選項目會顯示於下方：
         </p>
         <app-autocomplete

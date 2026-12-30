@@ -112,7 +112,7 @@ export const Interactive: Story = {
           (fileSelected)="onSelected($event)"
           (fileError)="error = $event">
         </app-upload-dropzone>
-        <div style="font-size:12px;color:#686868;">
+        <div style="font-size:12px;color:var(--text\\/body, #686868);">
           @if (names.length) {
             已選擇：{{ names.join('、') }}
           } @else {

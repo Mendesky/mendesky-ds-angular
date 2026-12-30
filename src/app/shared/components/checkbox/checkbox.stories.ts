@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular';
 import { FormsModule } from '@angular/forms';
 import { CheckboxComponent } from '../../../../index';
 
-const CAPTION_STYLE = 'font-size:11px;color:#686868;';
+const CAPTION_STYLE = 'font-size:11px;color:var(--text\\/body, #686868);';
 
 const meta: Meta<CheckboxComponent> = {
   title: '互動元件/Checkbox',
@@ -127,7 +127,7 @@ export const WithNgModel: Story = {
     template: `
       <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
         <app-checkbox size="s" [(ngModel)]="selected" ariaLabel="選取這一列"></app-checkbox>
-        <span style="font-size:12px;color:#686868;">目前值：{{ selected }}</span>
+        <span style="font-size:12px;color:var(--text\\/body, #686868);">目前值：{{ selected }}</span>
       </div>
     `,
     moduleMetadata: { imports: [CheckboxComponent, FormsModule] },

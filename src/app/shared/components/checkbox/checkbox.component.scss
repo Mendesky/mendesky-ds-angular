@@ -27,8 +27,8 @@
 
   /* 滑鼠移入：三種狀態都有（check-chip 只有沒選時有；這裡沒有整顆變色，不會跟選中樣式打架） */
   &:hover:not(:disabled) {
-    background: var(--button\/white, #ffffff);
-    border-color: var(--button\/neutral-lightest, #e7e7e7);
+    background: var(--surface\/card, #ffffff);
+    border-color: var(--border\/control, #e7e7e7);
   }
 
   &:focus-visible {
@@ -53,7 +53,7 @@
 
 .checkbox--on .checkbox__icon,
 .checkbox--mixed .checkbox__icon {
-  color: var(--color\/green\/80, #5a8c2c);
+  color: var(--text\/success, #5a8c2c);
 }
 
 .checkbox__label {

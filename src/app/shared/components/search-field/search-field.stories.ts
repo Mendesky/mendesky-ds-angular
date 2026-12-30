@@ -46,8 +46,8 @@ const filter = (q: string) => {
   return k ? PEOPLE.filter(p => p.name.includes(k) || p.id.toLowerCase().includes(k) || p.team.includes(k)) : PEOPLE;
 };
 
-const ROW = 'display:flex;justify-content:space-between;gap:12px;padding:8px 4px;border-bottom:1px solid #e7e7e7;color:#333';
-const MUTED = 'color:#535353;font-size:12px';
+const ROW = 'display:flex;justify-content:space-between;gap:12px;padding:8px 4px;border-bottom:1px solid var(--border\\/primary, #e7e7e7);color:var(--text\\/title, #1c1c2e)';
+const MUTED = 'color:var(--text\\/secondary, #535353);font-size:12px';
 
 // ── 預設：outline、尺寸 M ──────────────────────────────────
 export const Default: Story = {
@@ -133,7 +133,7 @@ export const InDialog: Story = {
     moduleMetadata: { imports: [ModalShellComponent, ButtonComponent] },
     template: `
       <div style="display:flex;flex-direction:column;gap:16px;max-width:640px">
-        <div style="border:1px solid #e7e7e7;border-radius:16px;overflow:hidden;background:#fff">
+        <div style="border:1px solid var(--border\\/primary, #e7e7e7);border-radius:16px;overflow:hidden;background:var(--surface\\/card, #ffffff)">
           <app-search-field appearance="embedded" ariaLabel="搜尋人員（靜態範例）" placeholder="搜尋姓名、編號、部門" value="林">
             <app-button searchFieldEnd variant="outlined" color="primary" size="M" text="搜尋"></app-button>
           </app-search-field>

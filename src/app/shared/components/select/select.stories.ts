@@ -74,7 +74,7 @@ export const Interactive: Story = {
   render: () => ({
     template: `
       <div style="padding:16px; max-width:360px;">
-        <p style="font-size:13px;color:#686868;margin-bottom:12px;">
+        <p style="font-size:13px;color:var(--text\\/body, #686868);margin-bottom:12px;">
           從下拉選單選擇組織類型，選取結果將顯示於下方：
         </p>
         <app-select
@@ -83,18 +83,18 @@ export const Interactive: Story = {
           [(ngModel)]="selectedValue"
         ></app-select>
         <div style="margin-top:12px;font-size:13px;">
-          <span style="color:#686868;">目前選取值：</span>
+          <span style="color:var(--text\\/body, #686868);">目前選取值：</span>
           <strong>{{ selectedValue ?? '（未選取）' }}</strong>
         </div>
         <hr style="margin:16px 0;border:none;border-top:1px solid #e7e7e7;">
-        <p style="font-size:13px;color:#686868;margin-bottom:12px;">目前狀態：</p>
+        <p style="font-size:13px;color:var(--text\\/body, #686868);margin-bottom:12px;">目前狀態：</p>
         <app-select
           [options]="statusOptions"
           placeholder="請選擇目前狀態"
           [(ngModel)]="selectedStatus"
         ></app-select>
         <div style="margin-top:12px;font-size:13px;">
-          <span style="color:#686868;">目前選取值：</span>
+          <span style="color:var(--text\\/body, #686868);">目前選取值：</span>
           <strong>{{ selectedStatus ?? '（未選取）' }}</strong>
         </div>
       </div>
@@ -184,15 +184,15 @@ export const LongNames: Story = {
       <div style="padding:16px; display:grid; gap:20px; justify-items:start;">
         <button type="button" data-st-before>前一個</button>
         <div data-st-box="end" style="width:240px;">
-          <p style="font-size:13px;color:#686868;margin:0 0 6px;">裁後面（預設）</p>
+          <p style="font-size:13px;color:var(--text\\/body, #686868);margin:0 0 6px;">裁後面（預設）</p>
           <app-select data-st="end" [options]="options" placeholder="請選擇" [(ngModel)]="endValue"></app-select>
         </div>
         <div data-st-box="middle" style="width:240px;">
-          <p style="font-size:13px;color:#686868;margin:0 0 6px;">裁中間（truncate="middle"）</p>
+          <p style="font-size:13px;color:var(--text\\/body, #686868);margin:0 0 6px;">裁中間（truncate="middle"）</p>
           <app-select data-st="middle" [options]="options" truncate="middle" placeholder="請選擇" [(ngModel)]="middleValue"></app-select>
         </div>
         <div data-st-box="latin" style="width:240px;">
-          <p style="font-size:13px;color:#686868;margin:0 0 6px;">裁中間，英文名稱</p>
+          <p style="font-size:13px;color:var(--text\\/body, #686868);margin:0 0 6px;">裁中間，英文名稱</p>
           <app-select data-st="latin" [options]="latinOptions" truncate="middle" placeholder="請選擇" [(ngModel)]="latinValue"></app-select>
         </div>
         <button type="button" data-st-after>後一個</button>

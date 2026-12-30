@@ -81,15 +81,15 @@ export const AllSizes: Story = {
     template: `
       <div style="display:flex; align-items:center; gap:16px; padding:16px; flex-wrap:wrap;">
         <div style="text-align:center;">
-          <p style="font-size:12px;color:#686868;margin-bottom:6px;">m（大）</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:6px;">m（大）</p>
           <app-radio-chip size="m" text="進行中" [showRadio]="true"></app-radio-chip>
         </div>
         <div style="text-align:center;">
-          <p style="font-size:12px;color:#686868;margin-bottom:6px;">s（中，預設）</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:6px;">s（中，預設）</p>
           <app-radio-chip size="s" text="待審核" [showRadio]="true"></app-radio-chip>
         </div>
         <div style="text-align:center;">
-          <p style="font-size:12px;color:#686868;margin-bottom:6px;">xs（小）</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:6px;">xs（小）</p>
           <app-radio-chip size="xs" text="已完成" [showRadio]="true"></app-radio-chip>
         </div>
       </div>
@@ -103,7 +103,7 @@ export const Selected: Story = {
   render: () => ({
     template: `
       <div style="padding:16px;">
-        <p style="font-size:13px;color:#686868;margin-bottom:12px;">
+        <p style="font-size:13px;color:var(--text\\/body, #686868);margin-bottom:12px;">
           點擊 Chip 可切換選中狀態；已選中時可點 × 取消選取：
         </p>
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
@@ -140,7 +140,7 @@ export const Selected: Story = {
             (cancelClick)="val4 = false"
           ></app-radio-chip>
         </div>
-        <div style="margin-top:12px;font-size:13px;color:#686868;">
+        <div style="margin-top:12px;font-size:13px;color:var(--text\\/body, #686868);">
           已選取：
           <strong>{{ selectedLabels() }}</strong>
         </div>

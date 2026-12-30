@@ -1,8 +1,12 @@
+@use '../../../../styles/mixins' as mx;
+
 :host {
   display: block;
 }
 
 .option-card {
+  --option-card-hover: #ffffff;
+  --option-card-selected: var(--button\/action-lighter, #a1e0ff);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -21,12 +25,20 @@
   }
 }
 
+/* 深色：浮起的底要比卡片亮才看得出來；選中的底用深藍，淺藍底配不上深色的字 */
+@include mx.dark {
+  .option-card {
+    --option-card-hover: var(--surface\/strong, #2d343e);
+    --option-card-selected: var(--surface\/selected, #12303f);
+  }
+}
+
 /* ── media 區：插圖 ↔ 說明 crossfade ── */
 .option-card__media {
   position: relative;
   height: 120px;
   width: 100%;
-  background: var(--color\/white\/20, #f1f3f5);
+  background: var(--surface\/subtle, #f1f3f5);
   border-radius: var(--radious\/sm, 4px);
   overflow: hidden;
 }
@@ -94,11 +106,11 @@
 /* ── hover（啟用態）：浮起白底 ── */
 .option-card:hover:not(.option-card--disabled) {
   transform: translateY(-2px);
-  background: #fff;
+  background: var(--option-card-hover);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 
   .option-card__media {
-    background: #fff;
+    background: var(--option-card-hover);
   }
 }
 
@@ -116,7 +128,7 @@
    注意：選中填色與 rest 去飽和的最終色值，在 Task 2 對照 Figma node 15881-1697526 校正 */
 .option-card--selected {
   border-color: var(--label\/primary, #4ba5b2);
-  background: var(--button\/action-lighter, #a1e0ff);
+  background: var(--option-card-selected);
 
   .option-card__media {
     background: transparent;

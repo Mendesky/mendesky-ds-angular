@@ -1,5 +1,9 @@
+@use '../../../../styles/mixins' as mx;
+
 .upload-dropzone {
-  border: 2px dashed var(--border\/primary-dark, #d3d3d3);
+  --dropzone-border: var(--border\/primary-dark, #d3d3d3);
+  --dropzone-hover: var(--color\/white\/10, #f0f6fc);
+  border: 2px dashed var(--dropzone-border);
   border-radius: var(--radious\/md, 8px);
   padding: 28px 24px;
   display: flex;
@@ -14,7 +18,7 @@
   &:not(.upload-dropzone--disabled):hover,
   &.upload-dropzone--drag-over {
     border-color: var(--button\/action, #3a9ccd);
-    background-color: var(--color\/white\/10, #f0f6fc);
+    background-color: var(--dropzone-hover);
   }
 
   &.upload-dropzone--disabled {
@@ -28,6 +32,13 @@
   &.upload-dropzone--error:not(.upload-dropzone--disabled):hover,
   &.upload-dropzone--error.upload-dropzone--drag-over {
     border-color: var(--border\/error, #c94848);
+  }
+}
+
+@include mx.dark {
+  .upload-dropzone {
+    --dropzone-border: var(--border\/control, #6c7683);
+    --dropzone-hover: var(--surface\/selected, #12303f);
   }
 }
 

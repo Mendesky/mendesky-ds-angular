@@ -90,15 +90,15 @@ export const AllStates: Story = {
       <div style="display:grid;grid-template-columns:repeat(3,160px);gap:10px;">
         <div>
           <app-option-card value="清單" label="清單" [description]="'逐列顯示\\n適合大量資料'" [illustration]="illus"></app-option-card>
-          <div style="font-size:11px;color:#686868;margin-top:6px;text-align:center;">一般（滑過看說明）</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:6px;text-align:center;">一般（滑過看說明）</div>
         </div>
         <div>
           <app-option-card value="卡片" label="卡片" [description]="'卡片式排列\\n適合看圖辨識'" [illustration]="illus" [selected]="true"></app-option-card>
-          <div style="font-size:11px;color:#686868;margin-top:6px;text-align:center;">選中</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:6px;text-align:center;">選中</div>
         </div>
         <div>
           <app-option-card value="看板" label="看板" [description]="'依狀態分欄\\n可拖曳調整順序'" [illustration]="illus" [disabled]="true"></app-option-card>
-          <div style="font-size:11px;color:#686868;margin-top:6px;text-align:center;">停用（插圖灰階）</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:6px;text-align:center;">停用（插圖灰階）</div>
         </div>
       </div>
     `,

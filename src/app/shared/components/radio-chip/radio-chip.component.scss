@@ -1,3 +1,5 @@
+@use '../../../../styles/mixins' as mx;
+
 /* ── Base ── */
 .chip {
   display: inline-flex;
@@ -29,7 +31,7 @@
 
 /* M 尺寸未選中時有灰底 */
 .chip--m:not(.chip--selected) {
-  background: var(--button\/neutral-lightest, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
 }
 
 /* ─────────────── Text ─────────────── */
@@ -40,20 +42,20 @@
 
 /* ─────────────── Hover（未選中時） ─────────────── */
 .chip:hover:not(.chip--disabled):not(.chip--selected) {
-  background: var(--button\/white, #ffffff);
-  border-color: var(--button\/neutral-lightest, #e7e7e7);
+  background: var(--surface\/card, #ffffff);
+  border-color: var(--border\/control, #e7e7e7);
 }
 
 /* ─────────────── Selected ─────────────── */
 .chip--selected {
   background: var(--button\/neutral-dark, #7d7d7d);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--text\/on-fill, #ffffff);
 }
 
 /* Selected Hover */
 .chip--selected:hover:not(.chip--disabled) {
-  background: var(--text\/secondary, #535353);
+  background: var(--button\/neutral-darkest-actived, #535353);
   border-color: transparent;
 }
 
@@ -78,6 +80,11 @@
   transition: background-color 150ms var(--ease-enter);
 
   &:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.45);
+    background: var(--chip-cancel-hover, rgba(255, 255, 255, 0.45));
   }
+}
+
+/* 取消鈕滑過：疊 45% 白時白色圖示不到 3:1（淺色原本就是 2.60）。深色只疊 30%，到 3:1；淺色維持原樣 */
+@include mx.dark {
+  .chip { --chip-cancel-hover: rgba(255, 255, 255, 0.3); }
 }

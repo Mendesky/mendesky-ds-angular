@@ -31,7 +31,7 @@
   width: 14.4px;
   height: 14.4px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--text\/on-fill, #ffffff);
   flex-shrink: 0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   transition: transform 150ms var(--ease-enter);

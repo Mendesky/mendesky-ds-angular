@@ -8,7 +8,7 @@ const TODAY_ROC = { year: now.getFullYear() - 1911, month: now.getMonth() + 1, d
 
 // host 是 display: block，會撐滿父層；範例統一用固定寬度的外框
 const WRAP_STYLE = 'width:280px;';
-const VALUE_STYLE = 'font-size:12px;color:#686868;margin-top:8px;';
+const VALUE_STYLE = 'font-size:12px;color:var(--text\\/body, #686868);margin-top:8px;';
 
 const meta: Meta<DatePickerComponent> = {
   title: '表單元件/Date Picker',
