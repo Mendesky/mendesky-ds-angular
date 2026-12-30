@@ -59,6 +59,26 @@ export const CASES = [
   ['cell-btn--month-grid', '#storybook-root p', 4.5, 1],
   ['inline-edit--default', '.inline-edit__text', 4.5, 1],
   ['inline-edit--empty-and-disabled', '.inline-edit__text--placeholder', 4.5, 1],
+  // ── 選單與彈出層 ──
+  ['menu-item--state-colors', '.mi:not(.mi--disabled) .mi__label', 4.5, 4],
+  ['menu-item--state-colors', '.mi:not(.mi--disabled) .mi__desc', 4.5, 2],
+  ['menu-item--state-colors', '.btn:not(:disabled) .btn__text', 4.5, 3],
+  ['menu-item--state-colors', '.btn:not(:disabled) .btn__desc', 4.5, 1],
+  ['action-menu--danger-actions', '.mi app-icon svg', 3, 3],
+  ['action-menu--panel', '.field-label', 4.5, 2],
+  ['result-list--groups', '.rl__label', 4.5, 4],
+  ['result-list--groups', '.rl__desc', 4.5, 4],
+  ['result-list--groups', '.rl__group-label', 4.5, 2],
+  ['dialog--normal-open', '.dialog-header-title', 4.5, 1],
+  ['dialog--normal-open', '.dialog-content', 4.5, 1],
+  ['modal-shell--default', '.modal-card p', 4.5, 1],
+  ['modal-shell--default', '.modal-close-btn svg', 3, 1],
+  ['drawer-shell--default', '.drawer-panel button', 4.5, 2],
+  ['keyboard-help--global-only', '.kh-title', 4.5, 1],
+  ['keyboard-help--global-only', '.kh-group-label', 4.5, 1],
+  ['keyboard-help--global-only', '.kh-item-desc', 4.5, 2],
+  ['keyboard-help--global-only', '.kh-kbd', 4.5, 3],
+  ['tooltips--all-styles', '.tooltip__text', 4.5, 3],
 ];
 /** 滑鼠狀態：[範例, 說明, 滑鼠移到哪個元素, 狀態, 先做什麼, 量哪些 [選擇器, 門檻, 量什麼]]。狀態 hover、press 用真的滑鼠，focus 用鍵盤的 Tab。
  *  先做什麼：不寫是直接量，填選擇器是先點它。每一格都要量到，沒量到會紅 */
@@ -80,8 +100,20 @@ export const STATE_CASES = [
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'hover', null, [['.inline-edit__display:hover', 3, 'border'], ['.inline-edit__display:hover .inline-edit__text', 4.5]]],
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'focus', null, [['.inline-edit__display:focus-visible', 3, 'border'], ['.inline-edit__display:focus-visible .inline-edit__text', 4.5]]],
   ['inline-edit--empty-and-disabled', 'inline-edit 沒有值', '.inline-edit__display:not(:disabled)', 'hover', null, [['.inline-edit__display:hover .inline-edit__text--placeholder', 4.5]]],
+  ...['hover', 'press'].flatMap((state) => [
+    ...['item', 'desc', 'danger', 'selected'].map((c) => ['menu-item--state-colors', `menu-item ${c}`, `[data-case="${c}"] .mi`, state, null, [[`[data-case="${c}"] .mi *:not(:empty):is(.mi__label, .mi__desc)`, 4.5]]]),
+    ...['ghost-primary', 'ghost-neutral', 'ghost-danger'].map((c) => ['menu-item--state-colors', `選單裡的 ${c}`, `[data-case="${c}"] .btn`, state, null, [[`[data-case="${c}"] .btn__text`, 4.5]]]),
+    ['result-list--groups', 'result-list', '.rl__option', state, null, [[`.rl__option--active:${state === 'hover' ? 'hover' : 'active'} :is(.rl__label, .rl__desc)`, 4.5]]],
+    ['select--interactive', '下拉選單的選項', '.panel-option:not(:disabled)', state, '.select-box', [[`.panel-option:${state === 'hover' ? 'hover' : 'active'} .panel-option__label`, 4.5]]],
+    ['modal-shell--default', '關閉鈕', '.modal-close-btn', state, null, [['.modal-close-btn svg', 3]]],
+  ]),
+  ['select--interactive', '下拉選單的選項', '.panel-option:not(:disabled)', 'rest', '.select-box', [['.panel-option:not(:disabled) .panel-option__label', 4.5]]],
+  ['select--with-status', '下拉選單的狀態標記', '.panel-status', 'rest', '.select-box', [['.panel-status', 3]]],
+  ['autocomplete--all-sizes', '自動完成的選項', '.autocomplete-option:not(:disabled)', 'rest', 'app-autocomplete input', [['.autocomplete-option:not(:disabled)', 4.5]]],
+  ['menu-item--details', '選項的補充說明', '.mi', 'hover', 'app-button button', [['.am-details__title', 4.5], ['.am-details__list li', 4.5]]],
+  ['command-palette--default', '指令面板', '.cp__kbd', 'rest', 'app-button button', [['.cp__kbd', 4.5], ['.cp__hint', 4.5]]],
 ];
-/** 用到共用 mx.dark 的元件：[範例, 元件根層, 變數]。
+/** 用到共用 mx.dark 的元件：[範例, 元件根層, 變數, 要先點什麼, 再滑過什麼]。
  *  變數深色要跟淺色不同；auto 要跟著電腦；列印一律淺色。元件樣式裡每多一處 mx.dark 就要加進來（下面會對） */
 export const DARK_VARS = [
   ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
@@ -89,6 +121,15 @@ export const DARK_VARS = [
   ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-hover']],
   ['check-chip--all-themes', '.chip--transparent', ['--chip-on-text']],
   ['radio-chip--with-cancel', '.chip', ['--chip-cancel-hover']],
+  ['menu-item--state-colors', '.mi', ['--mi-disabled']],
+  ['action-menu--danger-actions', 'app-action-menu', ['--am-panel-bg']],
+  ['menu-item--details', '.am-details', ['--am-panel-bg'], 'app-button button', '.mi'],
+  ['select--interactive', '.panel', ['--sp-edge', '--sp-thumb'], '.select-box'],
+  ['autocomplete--all-sizes', '.autocomplete-panel', ['--ap-edge', '--ap-thumb'], 'app-autocomplete input'],
+  ['dialog--normal-open', '.dialog-card', ['--dialog-bg']],
+  ['modal-shell--default', '.modal-card--glass', ['--modal-glass-bg']],
+  ['drawer-shell--default', '.drawer-panel', ['--drawer-bg']],
+  ['tooltips--all-styles', '.tooltip', ['--tt-grey']],
 ];
 /** 欄位填了值、離開後的框線：[範例, 欄位裡的輸入框, 量框線的那一層, 填什麼]。填 null 是打開選第一項 */
 export const FILL_CASES = [
@@ -280,17 +321,21 @@ export async function checkDarkTheme(dir) {
       await page.close();
     }
     for (const [id, name, target, state, click, parts] of STATE_CASES) {
-      const page = await open(id, target.startsWith('.chip__') ? click : target);
+      const page = await open(id, click ?? target);
       const label = `${name} ${{ rest: '平常', hover: '滑過', press: '按下', focus: '鍵盤焦點' }[state]}`;
       if (click) {
         await page.locator(click).first().click();
+        await page.waitForSelector(target);
         await page.mouse.move(0, 0);
       }
       const el = page.locator(target).first();
+      // 結果清單要先看到滑鼠在別的地方，才把移進來算成滑過
+      await page.mouse.move(1, 1);
       if (state === 'hover' && !(await hoverOn(el))) failures.push(`${label}：:hover 沒有套上`);
       if (state === 'press' && !(await pressOn(page, el))) failures.push(`${label}：:active 沒有套上`);
       if (state === 'focus') await page.keyboard.press('Tab');
       for (const [sel, min, what] of parts) {
+        await page.waitForSelector(sel, { state: 'attached', timeout: 3000 }).catch(() => {});
         const found = await readAll(page, sel, what);
         if (!found.length) failures.push(`${label} ${sel}：沒有量到`);
         if (LINES.includes(what) && found.some((r) => !r.line)) failures.push(`${label} ${sel}：沒有${what === 'outline' ? '焦點框' : '框線'}`);
@@ -306,8 +351,11 @@ export async function checkDarkTheme(dir) {
       await strongBorder(page, box, `${id} ${box}`);
       await page.close();
     }
-    for (const [id, sel, names] of DARK_VARS) {
-      const page = await open(id, sel);
+    for (const [id, sel, names, click, thenHover] of DARK_VARS) {
+      const page = await open(id, click ?? sel);
+      if (click) await page.locator(click).first().click();
+      if (thenHover) await page.locator(thenHover).first().hover();
+      await page.waitForSelector(sel, { state: 'attached' });
       const look = (theme, media) => page.emulateMedia({ media: 'screen', colorScheme: 'light', ...media }).then(() => page.evaluate(([sel, names, theme]) => {
         if (theme) document.documentElement.setAttribute('data-theme', theme);
         else document.documentElement.removeAttribute('data-theme');

@@ -1,10 +1,13 @@
+@use '../../../../styles/mixins' as mx;
 @use '../../../../styles/popover-motion' as pm;
 
 :host {
+  /* 淺色是半透明白的毛玻璃；深色用不透明的浮層底色，後面是什麼都看得清楚 */
+  --am-panel-bg: rgba(255, 255, 255, 0.45);
   display: block;
   position: fixed;
   z-index: 1000;
-  background: rgba(255, 255, 255, 0.45);
+  background: var(--am-panel-bg);
   backdrop-filter: blur(15px);
   -webkit-backdrop-filter: blur(15px);
   border: 1px solid var(--border\/white, #ffffff);
@@ -14,6 +17,8 @@
   padding: 5px;
   @include pm.popover-enter;
 }
+
+@include mx.dark { --am-panel-bg: var(--surface\/panel, #232932); }
 
 // 面板（variant="panel"）：把選單當面板外框、裡面自己排版時用。外框內距 --spacing/sm（12px），
 // 裡面的區塊不用自己補；第一塊是標題還是一排按鈕，離外框都一樣遠。內距算在寬度裡（border-box）：寫了 width 時外框寬度不變；外框跟著內容變寬時比 menu 寬 14px
@@ -152,11 +157,11 @@ $ghost-on: ':not(:disabled):not([aria-disabled="true"])';
   .btn--ghost-primary#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active),
   .btn--ghost-neutral#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active) {
     background: transparent;
-    color: #686868;
+    color: var(--button\/text, #686868);
   }
   .btn--ghost-danger#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active) {
     background: transparent;
-    color: #c94848;
+    color: var(--text\/error, #c94848);
   }
   .btn--has-desc#{$ghost-on}[data-kb-mode]:hover:not([data-kb-focus]):not(:active) {
     .btn__text { color: var(--text\/title, #1c1c2e); }
@@ -206,13 +211,14 @@ $ghost-on: ':not(:disabled):not([aria-disabled="true"])';
 
 // 補充說明面板（選項設了 details）：外框跟選單一樣，看起來是同一套浮層。搬到 body，座標由元件算
 .am-details {
+  --am-panel-bg: rgba(255, 255, 255, 0.45);
   position: fixed;
   z-index: 1000;
   width: 320px;
   box-sizing: border-box;
   margin: 0;
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.45);
+  background: var(--am-panel-bg);
   backdrop-filter: blur(15px);
   -webkit-backdrop-filter: blur(15px);
   border: 1px solid var(--border\/white, #ffffff);
@@ -225,6 +231,11 @@ $ghost-on: ':not(:disabled):not([aria-disabled="true"])';
   line-height: 1.5;
   // 點面板算點在選單裡：面板接住點擊，底下的東西不會被點到；選單不關由定位服務的 companionEls 處理，
   // 焦點不被搶走由模板的 mousedown preventDefault 處理（焦點留在選單的那一項，方向鍵還能用）
+}
+
+// 要寫在上面那條後面：兩條權重一樣，後面的才算數
+@include mx.dark-in-body {
+  .am-details { --am-panel-bg: var(--surface\/panel, #232932); }
 }
 
 .am-details__title {

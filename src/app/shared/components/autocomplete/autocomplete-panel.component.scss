@@ -1,3 +1,4 @@
+@use '../../../../styles/mixins' as mx;
 @use '../../../../styles/popover-motion' as pm;
 
 // 進出場：從觸發點展開、關閉縮回觸發點（styles/_popover-motion.scss）。
@@ -19,11 +20,13 @@
    autocomplete：白底 + 8px 圓角 + 無內距 + 透明選項。這裡改為與 select 一致。
    inset 邊框改用 box-shadow 疊加（select 是多一層 .panel-inset-border 元素，此處不改模板）。 */
 .autocomplete-panel {
-  background: var(--color\/white\/20, #f1f3f5);
+  --ap-edge: rgba(0, 0, 0, 0.7);
+  --ap-thumb: rgba(0, 0, 0, 0.15);
+  background: var(--surface\/panel, #f1f3f5);
   border-radius: 10px;
   padding: 8px;
   box-shadow: 0 4px 35px -5px rgba(0, 0, 0, 0.2),
-              inset 0 0 1px 0 rgba(0, 0, 0, 0.7);
+              inset 0 0 1px 0 var(--ap-edge);
 
   display: flex;
   flex-direction: column;
@@ -36,11 +39,18 @@
   overscroll-behavior: contain;
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
+  scrollbar-color: var(--ap-thumb) transparent;
 
   &::-webkit-scrollbar        { width: 4px; }
   &::-webkit-scrollbar-track  { background: transparent; }
-  &::-webkit-scrollbar-thumb  { background: rgba(0, 0, 0, 0.15); border-radius: 2px; }
+  &::-webkit-scrollbar-thumb  { background: var(--ap-thumb); border-radius: 2px; }
+}
+
+@include mx.dark {
+  .autocomplete-panel {
+    --ap-edge: var(--border\/control, #6c7683);
+    --ap-thumb: var(--border\/control, #6c7683);
+  }
 }
 
 .autocomplete-option {
@@ -51,7 +61,7 @@
   padding: 6px 12px;
   border: none;
   border-radius: var(--radious\/sm, 4px);
-  background: var(--button\/normal, #f1f3f5);
+  background: var(--surface\/panel, #f1f3f5);
   font-family: 'Noto Sans TC', sans-serif;
   font-size: 1em;
   font-weight: 500;

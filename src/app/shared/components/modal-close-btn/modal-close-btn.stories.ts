@@ -62,9 +62,9 @@ export const InHeader: Story = {
   render: (args) => ({
     props: args,
     template: `
-      <div style="width:520px;max-width:100%;border:1px solid #e5e5e5;border-radius:16px;background:#fff;">
+      <div style="width:520px;max-width:100%;border:1px solid var(--border\\/primary, #e7e7e7);border-radius:16px;background:var(--surface\\/card, #ffffff);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px;">
-          <div style="display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:#3e3e3e;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:var(--text\\/title, #1c1c2e);">
             <app-icon name="Archive" size="24"></app-icon>
             <span>封存項目</span>
           </div>

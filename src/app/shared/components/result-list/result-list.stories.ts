@@ -47,8 +47,8 @@ const TWO_GROUPS: ResultListGroup[] = [
   { id: 'all', label: '全部', items: ITEMS.slice(2) },
 ];
 
-const BOX = 'max-width:480px;border:1px solid #e7e7e7;border-radius:16px;overflow:hidden;background:#fff';
-const NOTE = 'color:#535353;font-size:12px;margin:8px 0 0';
+const BOX = 'max-width:480px;border:1px solid var(--border\\/primary, #e7e7e7);border-radius:16px;overflow:hidden;background:var(--surface\\/card, #ffffff)';
+const NOTE = 'color:var(--text\\/body, #686868);font-size:12px;margin:8px 0 0';
 
 // 範例的屬性名稱不能跟元件自己的成員同名（例如 active）：Storybook 會把同名的值直接設到元件上，蓋掉元件的東西
 

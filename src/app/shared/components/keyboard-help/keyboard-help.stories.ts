@@ -87,7 +87,7 @@ export const Interactive: Story = {
     template: `
       <div style="padding:24px;">
         <app-button variant="filled" color="primary" size="M" text="顯示快速鍵說明" (btnClick)="open = true"></app-button>
-        <p style="font-size:12px;color:#686868;margin-top:12px;">開啟後可在搜尋框輸入關鍵字篩選；按 ESC、點背景或 X 關閉。</p>
+        <p style="font-size:12px;color:var(--text\\/body, #686868);margin-top:12px;">開啟後可在搜尋框輸入關鍵字篩選；按 ESC、點背景或 X 關閉。</p>
       </div>
       <app-keyboard-help [isOpen]="open" [shortcuts]="shortcuts" (close)="open = false"></app-keyboard-help>
     `,

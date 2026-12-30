@@ -32,7 +32,7 @@ export const menuItemDoc: ComponentApi = {
       name: 'disabled',
       type: 'boolean',
       default: 'false',
-      desc: '停用。內層按鈕用 aria-disabled="true"，不用原生 disabled，所以在選單裡方向鍵還停得到；點了、按 Enter 都不會發 itemClick，選單也不會關。整項換成灰 50（--color/grey/50），標題不加粗；原因寫在 description，或不想在選項下方放字時寫在 disabledReason（滑過才顯示）。',
+      desc: '停用。內層按鈕用 aria-disabled="true"，不用原生 disabled，所以在選單裡方向鍵還停得到；點了、按 Enter 都不會發 itemClick，選單也不會關。整項換成灰 50（--color/grey/50，深色模式是 --text/disabled），標題不加粗；原因寫在 description，或不想在選項下方放字時寫在 disabledReason（滑過才顯示）。',
     },
     {
       name: 'disabledReason',

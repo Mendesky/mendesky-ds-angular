@@ -16,18 +16,18 @@ const STAGE_STYLE =
 const NAV_CONTENT = `
   <div style="display:flex;flex-direction:column;gap:4px;padding:16px;">
     <div style="display:flex;align-items:center;gap:8px;padding:4px 8px 16px;">
-      <span style="flex:1;font-size:16px;font-weight:500;color:#3e3e3e;">範例平台</span>
-      <button type="button" aria-label="關閉導覽" (click)="close()" style="border:none;background:none;cursor:pointer;color:#686868;display:inline-flex;">
+      <span style="flex:1;font-size:16px;font-weight:500;color:var(--text\\/title, #1c1c2e);">範例平台</span>
+      <button type="button" aria-label="關閉導覽" (click)="close()" style="border:none;background:none;cursor:pointer;color:var(--text\\/body, #686868);display:inline-flex;">
         <app-icon name="No-X-Cancel" size="16"></app-icon>
       </button>
     </div>
-    <button type="button" style="display:flex;align-items:center;gap:12px;padding:10px 8px;border:none;border-radius:6px;background:none;color:#3e3e3e;font-size:14px;cursor:pointer;">
+    <button type="button" style="display:flex;align-items:center;gap:12px;padding:10px 8px;border:none;border-radius:6px;background:none;color:var(--text\\/title, #1c1c2e);font-size:14px;cursor:pointer;">
       <app-icon name="Dashboard" size="24"></app-icon>儀表板
     </button>
     <button type="button" style="display:flex;align-items:center;gap:12px;padding:10px 8px;border:none;border-radius:6px;background:rgba(58,156,205,0.12);color:#3a9ccd;font-size:14px;cursor:pointer;">
       <app-icon name="Briefcase" size="24"></app-icon>項目管理
     </button>
-    <button type="button" style="display:flex;align-items:center;gap:12px;padding:10px 8px;border:none;border-radius:6px;background:none;color:#3e3e3e;font-size:14px;cursor:pointer;">
+    <button type="button" style="display:flex;align-items:center;gap:12px;padding:10px 8px;border:none;border-radius:6px;background:none;color:var(--text\\/title, #1c1c2e);font-size:14px;cursor:pointer;">
       <app-icon name="Assign" size="24"></app-icon>成員管理
     </button>
   </div>
@@ -36,14 +36,14 @@ const NAV_CONTENT = `
 const PROFILE_CONTENT = `
   <div style="display:flex;flex-direction:column;gap:4px;padding:16px;">
     <div style="display:flex;justify-content:flex-end;padding-bottom:12px;">
-      <button type="button" title="關閉" (click)="close()" style="border:none;background:none;cursor:pointer;color:#686868;display:inline-flex;">
+      <button type="button" title="關閉" (click)="close()" style="border:none;background:none;cursor:pointer;color:var(--text\\/body, #686868);display:inline-flex;">
         <app-icon name="No-X-Cancel" size="16"></app-icon>
       </button>
     </div>
-    <button type="button" style="display:flex;align-items:center;gap:8px;padding:8px;border:none;border-radius:6px;background:none;color:#3e3e3e;font-size:14px;cursor:pointer;">
+    <button type="button" style="display:flex;align-items:center;gap:8px;padding:8px;border:none;border-radius:6px;background:none;color:var(--text\\/title, #1c1c2e);font-size:14px;cursor:pointer;">
       <app-icon name="Search" size="16"></app-icon>查詢文件
     </button>
-    <button type="button" style="display:flex;align-items:center;gap:8px;padding:8px;border:none;border-radius:6px;background:none;color:#3e3e3e;font-size:14px;cursor:pointer;">
+    <button type="button" style="display:flex;align-items:center;gap:8px;padding:8px;border:none;border-radius:6px;background:none;color:var(--text\\/title, #1c1c2e);font-size:14px;cursor:pointer;">
       <app-icon name="Key" size="16"></app-icon>安全性與隱私設定
     </button>
   </div>
@@ -144,10 +144,10 @@ export const Interactive: Story = {
         <button
           type="button"
           (click)="open = true"
-          style="padding:8px 16px;background:#3a9ccd;color:#fff;border:none;border-radius:6px;cursor:pointer;">
+          style="padding:8px 16px;background:var(--button\\/primary, #1a6489);color:var(--text\\/on-fill, #ffffff);border:none;border-radius:6px;cursor:pointer;">
           開啟 Drawer
         </button>
-        <p style="font-size:12px;color:#686868;margin-top:12px;">點擊 overlay、關閉鈕或按 ESC 關閉。</p>
+        <p style="font-size:12px;color:var(--text\\/body, #686868);margin-top:12px;">點擊 overlay、關閉鈕或按 ESC 關閉。</p>
       </div>
       <app-drawer-shell [isOpen]="open" side="left" width="min(280px, 85vw)" (close)="open = false">
         ${NAV_CONTENT.replace('(click)="close()"', '(click)="open = false"')}

@@ -39,7 +39,7 @@ export const modalShellDoc: ComponentApi = {
       name: 'darkBackdrop',
       type: 'boolean',
       default: 'false',
-      desc: '加深 backdrop 為 rgba(15,23,42,0.5)，用於需高度聚焦的彈窗（如版本更新公告）；預設用標準淺色 backdrop',
+      desc: '加深 backdrop 為 rgba(15,23,42,0.5)，用於需高度聚焦的彈窗（如版本更新公告）；預設用標準淺色 backdrop（深色模式是半透明黑）',
     },
     {
       name: 'canDismiss',
@@ -57,7 +57,7 @@ export const modalShellDoc: ComponentApi = {
       name: 'frostedGlass',
       type: 'boolean',
       default: 'false',
-      desc: '啟用卡片毛玻璃效果。預設不透明，需 opt-in 啟用',
+      desc: '啟用卡片毛玻璃效果（深色模式一律是不透明的卡片底色）。預設不透明，需 opt-in 啟用',
     },
     {
       name: 'animateContentHeight',

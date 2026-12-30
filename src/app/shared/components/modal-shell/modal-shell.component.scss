@@ -28,7 +28,7 @@
   transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: var(--surface\/card, #ffffff);
   border: 1px solid var(--border\/white, #ffffff);
   border-radius: 16px;
   box-shadow: 0px 8px 40px -8px rgba(0, 0, 0, 0.18);
@@ -52,9 +52,16 @@
 }
 
 .modal-card--glass {
-  background: rgba(255, 255, 255, 0.8);
+  --modal-glass-bg: rgba(255, 255, 255, 0.8);
+  background: var(--modal-glass-bg);
   backdrop-filter: blur(7.5px);
   -webkit-backdrop-filter: blur(7.5px);
+}
+
+@include mx.dark {
+  /* 灰藍遮罩在深色頁面上會比頁面還亮，換成黑 */
+  .modal-backdrop:not(.modal-backdrop--dark):not(.modal-backdrop--passthrough) { background: rgba(0, 0, 0, 0.5); }
+  .modal-card--glass { --modal-glass-bg: var(--surface\/card, #1a1f26); }
 }
 
 /* ── Keyframes ── */
