@@ -229,7 +229,7 @@
   gap: 12px;
   padding: 16px;
   border-radius: var(--radious\/sm, 4px);
-  background: #ffffff;
+  background: var(--bg\/white, #ffffff);
 }
 
 .pgsk-rows--text { gap: 12px; }

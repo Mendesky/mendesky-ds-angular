@@ -24,7 +24,7 @@
   flex-direction: column;
   flex: 0 1 auto;
   min-height: 0;
-  background: #ffffff;
+  background: var(--bg\/white, #ffffff);
 }
 
 .dt-frame--S { --dt-row-h: 36px; }
@@ -67,7 +67,7 @@
   height: var(--dt-row-h);
   padding: 4px 16px;
   border-bottom: 1px solid var(--border\/primary-dark, #d3d3d3);
-  background: #ffffff;
+  background: var(--bg\/white, #ffffff);
   font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--text\/body, #686868);
@@ -94,14 +94,14 @@
   height: var(--dt-row-h);
   padding: 4px 16px;
   border-bottom: 1px solid var(--border\/primary, #e7e7e7);
-  background: #ffffff;
+  background: var(--bg\/white, #ffffff);
   font-weight: 400;
   text-align: start;
   vertical-align: middle;
 }
 
 .dt-row:hover > .dt-td { background: var(--color\/white\/20, #f1f3f5); }
-.dt-row--skeleton:hover > .dt-td { background: #ffffff; }
+.dt-row--skeleton:hover > .dt-td { background: var(--bg\/white, #ffffff); }
 
 .dt-align-start { text-align: start; }
 .dt-align-center { text-align: center; }
@@ -207,7 +207,7 @@
 .dt-message {
   flex: none;
   padding: 32px 16px;
-  background: #ffffff;
+  background: var(--bg\/white, #ffffff);
 }
 
 .dt-legend {
@@ -216,7 +216,7 @@
   flex-wrap: wrap;
   gap: 4px 16px;
   padding: 8px 16px;
-  background: #ffffff;
+  background: var(--bg\/white, #ffffff);
   font-size: 12px;
   color: var(--text\/body, #686868);
 }
