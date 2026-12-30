@@ -1,3 +1,7 @@
+@use '../../../../styles/mixins' as mx;
+
+@include mx.field-border-strong;
+
 /* ── Host ── */
 /* shrink-safety guards：在 flex/grid 容器內 host 已被 blockify，此規則生效＝把元件
    夾在容器寬度內、可收縮，避免回退到原生 <input> 的 Safari 固有寬(~369px)撐破卡片；
@@ -146,12 +150,12 @@
 
 /* Actived — 有值但未聚焦 */
 .number-input-wrap--actived .number-input-box {
-  border-color: var(--border\/primary-dark, #d3d3d3);
+  border-color: var(--field-border-strong);
 }
 
 /* Focus */
 .number-input-wrap--focus .number-input-box {
-  border-color: var(--border\/primary-dark, #d3d3d3);
+  border-color: var(--field-border-strong);
   outline: 2px solid var(--focus-ring-color, #3a9ccd);
   outline-offset: 0;
   box-shadow: none;

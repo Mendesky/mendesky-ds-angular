@@ -1,3 +1,7 @@
+@use '../../../../styles/mixins' as mx;
+
+@include mx.field-border-strong;
+
 /* ── Wrapper（對齊 app-input .input-wrap） ── */
 .select-wrap {
   display: flex;
@@ -193,12 +197,12 @@
 
 /* Actived — 已選但 panel 未開啟（對齊 input-wrap--actived） */
 .select-wrap--actived .select-box {
-  border-color: var(--border\/primary-dark, #d3d3d3);
+  border-color: var(--field-border-strong);
 }
 
 /* Open（= Focus 焦點環） */
 .select-wrap--open .select-box {
-  border-color: var(--border\/primary-dark, #d3d3d3);
+  border-color: var(--field-border-strong);
   outline: 2px solid var(--focus-ring-color, #3a9ccd);
   outline-offset: 0;
   box-shadow: none;
@@ -208,7 +212,7 @@
 .select-wrap--focused .select-box {
   outline: 2px solid var(--focus-ring-color, #3a9ccd);
   outline-offset: 0;
-  border-color: var(--border\/primary-dark, #d3d3d3);
+  border-color: var(--field-border-strong);
 }
 
 /* Error */

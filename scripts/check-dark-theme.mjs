@@ -24,7 +24,7 @@ export const CASES = [
   ['divider--with-label', '.divider__badge', 4.5, 1],
   ['status-dot--legend', '.ds-status-dot', 3, 6],
   ['status-dot--on-selected-row', '.ds-status-dot', 3, 1],
-  // ── 表單元件 ──（第五欄：量什麼。不寫是文字色；placeholder 是提示字；border 是框線配外面的底；fill 是底色配外面的底）
+  // ── 表單元件 ──（第五欄：量什麼。不寫是文字色；placeholder 是提示字；border 是框線配外面的底，underline 是只有底線的；fill 是底色配外面的底）
   ['input--all-states', 'app-input input:not(:disabled)', 4.5, 2, 'placeholder'],
   ['input--all-states', '.input-box:not(:has(input:disabled))', 3, 2, 'border'],
   ['textarea--all-states', '.textarea-box:not(:has(textarea:disabled))', 3, 4, 'border'],
@@ -33,6 +33,7 @@ export const CASES = [
   ['number-input--all-states', 'app-number-input input:not(:disabled)', 4.5, 3, 'placeholder'],
   ['autocomplete--all-sizes', 'app-autocomplete input', 4.5, 3, 'placeholder'],
   ['search-field--toolbar', 'app-search-field input', 4.5, 1, 'placeholder'],
+  ['search-field--in-dialog', '.search-field--embedded', 3, 1, 'underline'],
   ['field--with-input', '.field-label', 4.5, 1],
   ['checkbox--all-states', '.checkbox__icon', 3, 3],
   ['upload-dropzone--default', '.upload-dropzone p', 4.5, 2],
@@ -41,6 +42,15 @@ export const CASES = [
   ['option-card--all-states', '.option-card--selected', 3, 1, 'border'],
   ['toggle--all-states', '.toggle-btn:not(.toggle-btn--disabled)', 3, 2, 'fill'],
   ['radio-chip--selected', '.chip', 4.5, 4],
+];
+/** 欄位填了值、離開後的框線：[範例, 欄位裡的輸入框, 量框線的那一層, 填什麼]。填 null 是打開選第一項 */
+export const FILL_CASES = [
+  ['input--all-states', 'app-input input:not(:disabled)', '.input-box', '文字'],
+  ['textarea--all-states', 'app-textarea textarea:not(:disabled)', '.textarea-box', '文字'],
+  ['number-input--all-states', 'app-number-input input:not(:disabled)', '.number-input-box', '12'],
+  ['autocomplete--all-sizes', 'app-autocomplete input', '.autocomplete-box', null],
+  ['search-field--default', 'app-search-field input', '.search-field', '文字'],
+  ['select--interactive', '.select-box', '.select-box', null],
 ];
 /** 選了會變色的元件：[範例, 選擇器, 至少幾個]。用真的滑鼠量平常、滑過、點一下之後、點過再滑過，字都要 4.5:1 */
 export const CLICK_CASES = [
@@ -60,9 +70,9 @@ const PAGE_BG = '#0f1318';
 const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
   const layers = [];
   const own = getComputedStyle(e);
-  const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, fill: own.backgroundColor }[what];
+  const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, underline: own.borderBottomColor, fill: own.backgroundColor }[what];
   // 框線、底色跟元件外面的底比，文字跟元件自己的底比
-  for (let n = what === 'border' || what === 'fill' ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
+  for (let n = what === 'border' || what === 'underline' || what === 'fill' ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
   return { text: e.textContent.trim().slice(0, 30), color, line: own.borderTopStyle !== 'none' && parseFloat(own.borderTopWidth) > 0, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
 }), [sel, what]);
 
@@ -126,6 +136,32 @@ export async function checkDarkTheme(dir) {
       add(`icon-btn ${name} 按下`, await read(page, sel), 3);
       await page.mouse.up();
       await page.mouse.move(0, 0);
+    }
+    for (const [id, field, box, value] of FILL_CASES) {
+      const page = await open(id, field);
+      const el = page.locator(field).first();
+      const cls = () => page.evaluate((b) => { const e = document.querySelector(b); return `${e.className} ${e.parentElement.className}`; }, box);
+      const measure = async (state) => {
+        const [b] = await readAll(page, box, 'border');
+        if (!b?.line) failures.push(`${id} ${box} ${state}：沒有框線`);
+        add(`${id} ${box} ${state} [border]`, b, 3);
+      };
+      if (value === null) {
+        await el.click();
+        await measure('打開');
+        await page.locator('.panel-option, .autocomplete-option').first().click();
+      } else {
+        await el.fill(value);
+        await measure('填寫中');
+      }
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.mouse.move(0, 0);
+      await page.waitForFunction((b) => /--(actived|filled)/.test(`${document.querySelector(b).className} ${document.querySelector(b).parentElement.className}`), box, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      if (!/--(actived|filled)/.test(await cls())) failures.push(`${id} ${box}：填了值，但沒有變成有值的狀態`);
+      await measure('有值');
+      if (value !== null) add(`${id} ${field} 有值 文字`, (await readAll(page, field))[0], 4.5);
+      await page.close();
     }
     for (const [id, sel, atLeast] of CLICK_CASES) {
       const page = await open(id, sel);

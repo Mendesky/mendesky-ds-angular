@@ -1,3 +1,7 @@
+@use '../../../../styles/mixins' as mx;
+
+@include mx.field-border-strong;
+
 :host {
   display: block;
 }
@@ -46,7 +50,7 @@
   }
 
   &--open {
-    border-color: var(--border\/primary-dark, #d3d3d3);
+    border-color: var(--field-border-strong);
     outline: 2px solid var(--focus-ring-color, #3a9ccd);
     outline-offset: 0;
     box-shadow: none;

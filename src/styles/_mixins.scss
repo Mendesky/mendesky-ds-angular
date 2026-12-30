@@ -14,3 +14,11 @@
     :host-context([data-theme='auto']) { @content; }
   }
 }
+
+/// 輸入框類有值、聚焦、唯讀時的框線色，元件用 var(--field-border-strong) 讀。
+/// 淺色比空的欄位深一階；深色沿用空欄位的框線色，因為 --border/primary-dark 的深色值對底色不到 3:1。
+/// 用法：在元件樣式最上面 @include mx.field-border-strong;
+@mixin field-border-strong {
+  :host { --field-border-strong: var(--border\/primary-dark, #d3d3d3); }
+  @include dark { --field-border-strong: var(--border\/control, #6c7683); }
+}
