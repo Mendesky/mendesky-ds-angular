@@ -1230,3 +1230,24 @@ describe('DatePickerComponent — 按鈕不在畫面上時打開', () => {
     host.remove();
   });
 });
+
+describe('DatePickerComponent — 有錯誤時打開面板', () => {
+  it('框線維持錯誤的紅色，外圈是焦點框', async () => {
+    const fixture = TestBed.createComponent(DatePickerComponent);
+    fixture.componentRef.setInput('errorMessage', '請選日期');
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.dp-trigger')!;
+    trigger.style.transition = 'none';
+    const red = getComputedStyle(trigger).borderTopColor;
+    expect(red).withContext('前提').toBe('rgb(201, 72, 72)');
+    trigger.click();
+    fixture.detectChanges();
+    await waitFrames(3);
+    expect(trigger.classList).toContain('dp-trigger--open');
+    expect(getComputedStyle(trigger).borderTopColor).toBe(red);
+    expect(getComputedStyle(trigger).outlineStyle).toBe('solid');
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+});

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { OptionCardComponent } from './option-card.component';
+import { emulateStateCascade } from '../../testing/state-cascade';
 
 /** Host wrapper so we can drive @Input()s declaratively. */
 @Component({
@@ -97,5 +98,49 @@ describe('OptionCardComponent', () => {
 
   it('injects the illustration SVG markup', () => {
     expect(fixture.nativeElement.querySelector('.option-card__illus svg[data-illus="1"]')).toBeTruthy();
+  });
+});
+
+describe('OptionCardComponent — 觸控點完後 :hover 留著', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let restore: (() => void) | undefined;
+  const color = (sel: string): string =>
+    getComputedStyle((fixture.nativeElement as HTMLElement).querySelector(sel)!).backgroundColor;
+
+  const setup = (description: string, touch: boolean): void => {
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.selected = true;
+    fixture.componentInstance.description = description;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    restore = emulateStateCascade('.option-card', { touch });
+  };
+  const hover = (): void => (fixture.nativeElement as HTMLElement).querySelector('.option-card')!.classList.add('st-hover');
+
+  afterEach(() => {
+    restore?.();
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+
+  it('觸控：選中的底色不變', () => {
+    setup('', true);
+    const selected = color('.option-card');
+    hover();
+    expect(color('.option-card')).toBe(selected);
+    expect(color('.option-card__media')).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('觸控、有說明文字：卡片維持選中的底色，說明那一塊是白底', () => {
+    setup('說明', true);
+    const selected = color('.option-card');
+    hover();
+    expect(color('.option-card')).toBe(selected);
+    expect(color('.option-card__media')).toBe('rgb(255, 255, 255)');
+  });
+
+  it('滑鼠：照舊浮起白底', () => {
+    setup('', false);
+    hover();
+    expect(color('.option-card')).toBe('rgb(255, 255, 255)');
   });
 });
