@@ -266,7 +266,7 @@ export class ButtonGroupComponent implements OnChanges {
    *   或沒選中的帶選單選項剛被選中、放開時又被當成「再按一次」打開選單。
    * - 打開選單後焦點已經移進選單（第一項），放開、連發都落在那一項上，會點到它；所以掛在 window，不掛在按鈕上。
    * 放開、按了新的一下、視窗失去焦點、元件被移除時停止。
-   * 跟 Action Menu 同一個做法（action-menu.component.ts 的 swallowRepeatsUntilKeyup）：掛在 window 的捕獲階段、跑在 NgZone 外。
+   * 跟 Action Menu 同一個做法（services/key-repeat.ts 的 swallowRepeatsUntilKeyup）：掛在 window 的捕獲階段、跑在 NgZone 外。
    */
   private swallowKeyUntilKeyup(key: string): void {
     this.stopSwallowingKey?.();

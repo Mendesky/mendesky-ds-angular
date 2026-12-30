@@ -7,6 +7,7 @@ import { PortalTeleportDirective } from '../../directives/portal-teleport.direct
 import { CloseReason, Placement, PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import { runAfterRender } from '../../services/run-after-render';
+import { swallowRepeatsUntilKeyup } from '../../services/key-repeat';
 import {
   MENU_CONTEXT, MenuContext, MenuItemDetails, WIDGET_ROLES, expandedMenuTrigger, initialMenuItem, isFormFieldTarget, isInteractiveTarget,
   menuItemsIn, KEEP_MENU_OPEN_ATTR, KEYBOARD_FOCUS_ATTR, KEYBOARD_MODE_ATTR, isRealPointerMove, lastInputModality,
@@ -1221,33 +1222,4 @@ function sidePanelOpenedBy(item: HTMLElement): ActionMenuComponent | null {
     if (anchor && anchor.contains(item)) return panel;
   }
   return null;
-}
-
-/**
- * 從現在到放開 key 之前，吃掉這個鍵的連發（keydown 的 repeat 為 true）：不執行預設動作、也不再傳下去。
- * 放開那一下也取消預設動作（空白鍵在按鈕上是放開時才按下去）。焦點離開視窗、或沒收到放開就又按了一次時停止
- */
-function swallowRepeatsUntilKeyup(key: string): void {
-  const stop = (): void => {
-    window.removeEventListener('keydown', onKeydown, true);
-    window.removeEventListener('keyup', onKeyup, true);
-    window.removeEventListener('blur', stop);
-  };
-  const onKeydown = (e: KeyboardEvent): void => {
-    if (e.key !== key) return;
-    if (!e.repeat) {
-      stop();
-      return;
-    }
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  };
-  const onKeyup = (e: KeyboardEvent): void => {
-    if (e.key !== key) return;
-    e.preventDefault();
-    stop();
-  };
-  window.addEventListener('keydown', onKeydown, true);
-  window.addEventListener('keyup', onKeyup, true);
-  window.addEventListener('blur', stop);
 }
