@@ -163,6 +163,20 @@ describe('DataTableComponent', () => {
       expect(q('.dt-sr').textContent).toBe('');
     });
 
+    it('篩選到 0 筆時念說明文字；條件清掉後念筆數', () => {
+      fixture.detectChanges();
+      const all = host.rows;
+      host.rows = [];
+      fixture.detectChanges();
+      expect(q('.dt-sr[role=status]').textContent).toBe('目前無資料');
+      host.rows = [];
+      fixture.detectChanges();
+      expect(q('.dt-sr[role=status]').textContent).withContext('還是 0 筆').toBe('目前無資料');
+      host.rows = all;
+      fixture.detectChanges();
+      expect(q('.dt-sr[role=status]').textContent).toBe('共 2 筆');
+    });
+
     it('一開始就有資料時不念', () => {
       fixture.detectChanges();
       expect(q('.dt-sr').textContent).toBe('');
@@ -228,6 +242,23 @@ describe('DataTableComponent', () => {
       await frame();
       expect(Math.round(q('thead').getBoundingClientRect().top - s.getBoundingClientRect().top)).toBe(0);
     });
+  });
+
+  it('第一行、第二行被截斷時都停得到 Tab，看得到全文；沒截斷的停不到', async () => {
+    const long = '很長的文字'.repeat(20);
+    host.columns = [{ key: 'name', label: '名稱', maxWidth: 8, cell: (r) => (r.id === 'a' ? { text: long, subText: `第二行${long}` } : { text: '短', subText: '短' }) }];
+    fixture.detectChanges();
+    await frame();
+    const clips = Array.from(el.querySelectorAll<HTMLElement>('.dt-text--clip'));
+    expect(clips.length).toBe(4);
+    expect(clips.map((c) => c.tabIndex)).toEqual([0, 0, -1, -1]);
+    for (const c of clips.slice(0, 2)) {
+      c.dispatchEvent(new MouseEvent('mouseenter'));
+      await new Promise((r) => setTimeout(r, 700));
+      expect(document.body.textContent!.split(c.textContent!).length - 1).withContext('格子加提示框各一份').toBeGreaterThanOrEqual(2);
+      c.dispatchEvent(new MouseEvent('mouseleave'));
+      await new Promise((r) => setTimeout(r, 400));
+    }
   });
 
   it('圖例只列給的狀態', () => {

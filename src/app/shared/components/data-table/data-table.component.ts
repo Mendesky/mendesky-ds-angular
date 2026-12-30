@@ -110,6 +110,9 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   /** role="status" 區域的文字 */
   statusText = '';
 
+  /** 上一次畫的狀態，用來判斷要不要念 */
+  private lastView: DataTableState | null = null;
+
   private templates = new Map<string, TemplateRef<DataTableCellContext<T>>>();
 
   get view(): DataTableState {
@@ -124,7 +127,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['columns'] || changes['bands']) this.buildHeader();
-    if (changes['state'] || changes['rows']) this.announce(changes['state']);
+    if (changes['state'] || changes['rows']) this.announce();
   }
 
   ngAfterContentInit(): void {
@@ -200,14 +203,20 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     this.headSub = sub;
   }
 
-  /** 狀態變了才念；第一次出現時，載入中以外的不念（使用者自己會讀到表格） */
-  private announce(stateChange: SimpleChanges[string] | undefined): void {
+  /**
+   * 畫面換成另一種狀態才念，包括篩選到 0 筆、清掉條件又有資料。同一種狀態下換資料不念。
+   * 第一次出現時，載入中以外的不念（使用者自己會讀到表格）
+   */
+  private announce(): void {
     const view = this.view;
+    const before = this.lastView;
+    this.lastView = view;
     if (view === 'loading') this.statusText = '載入中';
-    else if (!stateChange || stateChange.firstChange || stateChange.previousValue !== 'loading') this.statusText = '';
     // 載入失敗由 empty-state 的 role="status" 念，這裡不重複
-    else if (view === 'error') this.statusText = '';
-    else this.statusText = view === 'empty' ? this.emptyMessage : `已載入 ${this.rows.length} 筆`;
+    else if (!before || view === 'error') this.statusText = '';
+    else if (view === 'empty') this.statusText = before === 'empty' ? this.statusText : this.emptyMessage;
+    else if (before === 'ready') this.statusText = '';
+    else this.statusText = before === 'empty' ? `共 ${this.rows.length} 筆` : `已載入 ${this.rows.length} 筆`;
   }
 
   /**

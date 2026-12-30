@@ -95,7 +95,11 @@
           </div>
         }
         @if (cell.subText) {
-          <div class="dt-sub" [class.dt-text--clip]="column.maxWidth">{{ cell.subText }}</div>
+          @if (column.maxWidth) {
+            <div class="dt-sub dt-text--clip" [appTooltip]="cell.subText" [appTooltipOnlyWhenTruncated]="true">{{ cell.subText }}</div>
+          } @else {
+            <div class="dt-sub">{{ cell.subText }}</div>
+          }
         }
       </div>
     }
