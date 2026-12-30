@@ -73,6 +73,15 @@ export const SortOptions: Story = {
   }),
 };
 
+// ── 載入中：選項還沒回來時顯示骨架列 ──────
+export const Loading: Story = {
+  name: '載入中',
+  render: () => ({
+    template: `<app-action-menu ariaLabel="排序" [loading]="true"></app-action-menu>`,
+    moduleMetadata: { imports: [ActionMenuComponent] },
+  }),
+};
+
 // ── check-chip 篩選 + elevated 清除 + filled primary 套用（沒放 app-menu-item，不是選單） ──
 export const CheckChipWithFooter: Story = {
   name: 'Check-chip 篩選（含 footer）',

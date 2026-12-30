@@ -7,6 +7,9 @@
 
 @include mx.dark {
   --pgsk-page: var(--surface\/page, #0f1318);
+
+  // 共用的閃光條只有淺色的值，深色頁面上會是一大片亮塊
+  .sk-shimmer { background-image: linear-gradient(90deg, var(--surface\/strong, #2d343e) 25%, var(--border\/primary-dark, #3a424d) 50%, var(--surface\/strong, #2d343e) 75%); }
 }
 
 :host {

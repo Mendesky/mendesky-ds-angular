@@ -163,7 +163,10 @@ export const STATE_CASES = [
     ['tabs--default', '頁籤', '.tabs__tab:not(.tabs__tab--selected)', state, null, [['.tabs__tab:not(.tabs__tab--selected) .tabs__label', 4.5]]],
     ['tabs--pill', '膠囊頁籤', '.tabs__tab:not(.tabs__tab--selected):not(.tabs__tab--disabled)', state, null, [['.tabs__tab:not(.tabs__tab--disabled) .tabs__label', 4.5]]],
     ...['form-type', 'form-primary', 'form-neutral', 'round-type', 'view-type'].map((n) => [`button-group--${n}`, `按鈕群組 ${n}`, '.btn-group__item:not(.is-selected)', state, null, [['.btn-group__item', 4.5]]]),
-    ['button-group--view-with-menu', '按鈕群組 有選單的選中項', '.btn-group__item.is-menu-trigger', state, null, [['.btn-group__item.is-menu-trigger', 4.5]]],
+    // 選中的底滑過、按下時也要跟外面分得開
+    ['button-group--view-with-menu', '按鈕群組 有選單的選中項', '.btn-group__item.is-menu-trigger', state, null, [['.btn-group__item.is-menu-trigger', 4.5], ['.btn-group__item.is-menu-trigger', 3, 'fill']]],
+    ['inline-confirm--optional-review', '確認列 選填 沒勾', '.inline-confirm__check', state, null, [['.inline-confirm__check', 4.5], ['.inline-confirm__optional-hint', 4.5]]],
+    ['inline-confirm--optional-review', '確認列 選填 勾了', '.inline-confirm__check', state, '.inline-confirm__check', [['.inline-confirm__check--on', 4.5], ['.inline-confirm__check--on .inline-confirm__optional-hint', 4.5]]],
     ['side-nav--expanded', '側邊導覽', '.side-nav__item:not(.side-nav__item--current)', state, null, [['.side-nav__label', 4.5]]],
     ['side-nav--expanded', '側邊導覽 目前頁', '.side-nav__item--current', state, null, [['.side-nav__item--current .side-nav__label', 4.5]]],
     ['side-nav--rail', '側邊導覽 只有圖示', '.side-nav__item:not(.side-nav__item--current)', state, null, [['.side-nav__item svg', 3]]],
@@ -171,7 +174,7 @@ export const STATE_CASES = [
     ['breadcrumb--with-switch', '麵包屑 前面的節', '.breadcrumb__link', state, null, [['.breadcrumb__link .breadcrumb__label', 4.5]]],
     ...['section', 'card', 'accent'].map((n) => ['collapsible--appearances', `收合區塊 ${n}`, `.collapsible--${n} .collapsible__trigger`, state, null, [[`.collapsible--${n} .collapsible__title`, 4.5], [`.collapsible--${n} .collapsible__chevron`, 3]]]),
     ['stepper--nav-with-statuses', '步驟導覽', '.sn-pill:not(.sn-pill--active):not(.sn-pill--locked):not(:has(.sn-pill-num--complete))', state, null, [['.sn-pill:not(.sn-pill--locked) .sn-pill-label', 4.5]]],
-    ['stepper--nav-with-statuses', '步驟導覽 目前的', '.sn-pill--active', state, null, [['.sn-pill--active .sn-pill-label', 4.5]]],
+    ['stepper--nav-with-statuses', '步驟導覽 目前的', '.sn-pill--active', state, null, [['.sn-pill--active .sn-pill-label', 4.5], ['.sn-pill--active', 3, 'fill']]],
     ['stepper--nav-with-statuses', '步驟導覽 子項', '.ds-collapse--expanded .sn-sub-item:not(.sn-sub-item--active)', state, null, [['.ds-collapse--expanded .sn-sub-label', 4.5]]],
     ['inline-confirm--required-premise', '確認列', '.inline-confirm__check', state, null, [['.inline-confirm__label', 4.5], ['.inline-confirm__description', 4.5]]],
     ...['grey', 'red'].map((n) => ['number-list--all-actions', `編號清單 ${n} 按鈕`, `.nl-action-btn--${n}`, state, null, [[`.nl-action-btn--${n}`, 4.5]]]),
@@ -181,6 +184,12 @@ export const STATE_CASES = [
   ]),
   ['tabs--default', '頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'outline']]],
   ['tabs--pill', '膠囊頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'inline-outline']]],
+  // 選中、綠底上的白框：畫在裡面，跟自己的底比
+  // 第一個標籤是全圓角時，選中的焦點框畫在頁籤外面、托盤上
+  ['tabs--pill-with-prefix', '膠囊頁籤 前置標籤', '.tabs__tab--selected', 'focus', null, [['.tabs__tab--selected:focus-visible', 3, 'outline']]],
+  ...['form-type', 'form-primary', 'form-neutral', 'round-type', 'view-type', 'view-with-menu'].map((n) => [`button-group--${n}`, `按鈕群組 ${n} 選中`, '.btn-group__item.is-selected', 'focus', null, [['.btn-group__item.is-selected:focus-visible', 3, 'inline-outline']]]),
+  ['side-nav--expanded', '側邊導覽 目前頁', '.side-nav__item--current', 'focus', null, [['.side-nav__item--current:focus-visible', 3, 'inline-outline']]],
+  ['collapsible--appearances', '收合區塊 accent', '.collapsible--accent .collapsible__trigger', 'focus', null, [['.collapsible--accent .collapsible__trigger:focus-visible', 3, 'inline-outline']]],
   ['side-nav--expanded', '側邊導覽', '.side-nav__item', 'focus', null, [['.side-nav__item:focus-visible', 3, 'outline']]],
   ['stepper--nav-with-statuses', '步驟導覽', '.sn-pill', 'focus', null, [['.sn-pill:focus-visible', 3, 'outline']]],
   ['menu-item--details', '選項的補充說明', '.mi', 'hover', 'app-button button', [['.am-details__title', 4.5], ['.am-details__list li', 4.5]]],
@@ -204,10 +213,11 @@ export const DARK_VARS = [
   ['drawer-shell--default', '.drawer-panel', ['--drawer-bg']],
   ['tooltips--all-styles', '.tooltip', ['--tt-grey']],
   ['tabs--default', 'app-tabs', ['--tabs-accent', '--tabs-tray', '--tabs-tray-hover', '--tabs-focus', '--tabs-selection-ink']],
-  ['button-group--form-type', 'app-button-group', ['--bg-form', '--bg-accent', '--bg-tray', '--bg-tray-hover']],
+  ['button-group--form-type', 'app-button-group', ['--bg-form', '--bg-accent', '--bg-tray', '--bg-tray-hover', '--bg-menu-hover', '--bg-menu-press', '--bg-menu-accent-hover', '--bg-menu-accent-press', '--bg-menu-hover-line', '--bg-menu-press-line']],
+  ['inline-confirm--optional-review', 'app-inline-confirm', ['--ic-hint', '--ic-hint-on', '--ic-on-hover', '--ic-on-hover-line']],
   ['side-nav--expanded', 'app-side-nav', ['--sn-hover']],
   ['side-nav--with-children', 'app-nav-link-panel', ['--nlp-bg', '--nlp-hover'], '.side-nav__item--current'],
-  ['stepper--nav-with-statuses', 'app-stepper', ['--stp-done', '--stp-idle', '--stp-locked', '--stp-on-active', '--stp-dot-edge']],
+  ['stepper--nav-with-statuses', 'app-stepper', ['--stp-done', '--stp-idle', '--stp-locked', '--stp-on-active', '--stp-dot-edge', '--stp-active-hover', '--stp-active-press', '--stp-active-hover-line', '--stp-active-press-line']],
   ['page-skeleton--default', 'app-page-skeleton', ['--pgsk-page']],
   ['breadcrumb--with-switch', 'app-breadcrumb', ['--bc-hover']],
   ['collapsible--appearances', 'app-collapsible', ['--cl-hover']],
@@ -234,6 +244,12 @@ export const BACKDROP_CASES = [
   [['modal-shell--default', '.modal-backdrop'], ['modal-shell--dark-backdrop', '.modal-backdrop']],
   [['process-modal--running-open', '.process-modal-overlay']],
 ];
+/** 載入骨架的閃光條：[範例, 至少幾條]。漸層的每個顏色跟後面的底要看得出來，但不能亮成一片：對比在 SOFT 的範圍裡 */
+export const SHIMMER_CASES = [
+  ['page-skeleton--default', 20], ['page-skeleton--table', 6], ['page-skeleton--list', 5], ['page-skeleton--cards', 6], ['page-skeleton--text', 3],
+  ['action-menu--loading', 1],
+];
+const SOFT = [1.1, 2.5]; // 淺色是 1.14 到 1.23
 /** 欄位填了值、離開後的框線：[範例, 欄位裡的輸入框, 量框線的那一層, 填什麼]。填 null 是打開選第一項 */
 export const FILL_CASES = [
   ['input--all-states', 'app-input input:not(:disabled)', '.input-box', '文字'],
@@ -276,7 +292,17 @@ const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [.
   const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, underline: own.borderBottomColor, fill: own.backgroundColor, outline: own.outlineColor, 'inline-outline': own.outlineColor, edge: own.borderTopColor }[what];
   // 框線、底色跟元件外面的底比；文字跟元件自己的底比，edge 是框線跟元件自己的底比
   for (let n = ['border', 'underline', 'fill', 'outline'].includes(what) ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
-  return { text: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30), color, line: (([style, width]) => style !== 'none' && parseFloat(width) > 0)({ underline: [own.borderBottomStyle, own.borderBottomWidth], outline: [own.outlineStyle, own.outlineWidth] }[what] ?? [own.borderTopStyle, own.borderTopWidth]), layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
+  // 字自己的 opacity 會讓它變淡，brightness 會連底一起變暗：都算進去。其他 filter 算不準，直接報錯
+  const fade = what === 'color' ? parseFloat(own.opacity) : 1;
+  let filtered = false;
+  let bright = 1;
+  for (let n = e; n; n = n.parentElement) {
+    const f = getComputedStyle(n).filter;
+    const b = f.match(/^brightness\(([\d.]+)\)$/);
+    if (b) bright *= +b[1];
+    else if (/brightness|contrast|opacity/.test(f)) filtered = true;
+  }
+  return { fade, filtered, bright, text: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30), color, line: (([style, width]) => style !== 'none' && parseFloat(width) > 0)({ underline: [own.borderBottomStyle, own.borderBottomWidth], outline: [own.outlineStyle, own.outlineWidth], 'inline-outline': [own.outlineStyle, own.outlineWidth] }[what] ?? [own.borderTopStyle, own.borderTopWidth]), layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
 }), [sel, what]);
 
 const openNavPanel = async (page) => {
@@ -315,13 +341,16 @@ export async function checkDarkTheme(dir) {
   const failures = [];
   const notes = [];
   const add = (label, r, min) => {
-    const bg = effectiveBg(r.layers, r.canvas);
-    const c = contrast(over(parse(r.color), bg), bg);
-    rows.push({ label, fg: hex(parse(r.color)), bg: hex(bg), c, min });
+    const dim = ([x, y, z, a]) => [...[x, y, z].map((v) => Math.min(255, v * (r.bright ?? 1))), a];
+    const bg = dim(effectiveBg(r.layers, r.canvas));
+    const fg = dim(parse(r.color));
+    const c = contrast(over([...fg.slice(0, 3), (fg[3] ?? 1) * (r.fade ?? 1)], bg), bg);
+    if (r.filtered) failures.push(`${label}：有 filter，量到的不是畫面上的顏色`);
+    rows.push({ label, fg: hex(fg), bg: hex(bg), c, min });
     if (KNOWN[label]) {
       if (c >= min) failures.push(`${label}：已經到 ${c.toFixed(2)}，從 KNOWN 拿掉`);
       else notes.push(`${label}：${c.toFixed(2)}（${KNOWN[label]}）`);
-    } else if (c < min) failures.push(`${label}：${hex(parse(r.color))} 配 ${hex(bg)} 只有 ${c.toFixed(2)}，要 ${min}`);
+    } else if (c < min) failures.push(`${label}：${hex(fg)} 配 ${hex(bg)} 只有 ${c.toFixed(2)}，要 ${min}`);
   };
   const open = async (id, ready) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 1200 } });
@@ -455,7 +484,7 @@ export async function checkDarkTheme(dir) {
       if (state === 'hover' && !(await hoverOn(el))) failures.push(`${label}：:hover 沒有套上`);
       if (state === 'press' && !(await pressOn(page, el))) failures.push(`${label}：:active 沒有套上`);
       // 外層能捲動時 Tab 會先停在外層，所以按到停在這種元素為止
-      if (state === 'focus') for (let i = 0; i < 4 && !(i && (await page.evaluate((t) => !!document.activeElement?.matches(t), target))); i++) await page.keyboard.press('Tab');
+      if (state === 'focus') for (let i = 0; i < 12 && !(i && (await page.evaluate((t) => !!document.activeElement?.matches(t), target))); i++) await page.keyboard.press('Tab');
       if (state === 'kb') {
         await hoverOn(el);
         for (let i = 0; i < 4 && !(await el.evaluate((e) => e.matches('[data-kb-mode]:not([data-kb-focus])'))); i++) await page.keyboard.press('ArrowDown');
@@ -464,7 +493,7 @@ export async function checkDarkTheme(dir) {
         await page.waitForSelector(sel, { state: 'attached', timeout: 3000 }).catch(() => {});
         const found = await readAll(page, sel, what);
         if (!found.length) failures.push(`${label} ${sel}：沒有量到`);
-        if (LINES.includes(what) && found.some((r) => !r.line)) failures.push(`${label} ${sel}：沒有${what === 'outline' ? '焦點框' : '框線'}`);
+        if (LINES.includes(what) && found.some((r) => !r.line)) failures.push(`${label} ${sel}：沒有${what.includes('outline') ? '焦點框' : '框線'}`);
         for (const r of found) add(`${label} ${sel} ${what ? `[${what}] ` : ''}${r.text}`.trim(), r, min);
       }
       if (state === 'press') await page.mouse.up();
@@ -482,6 +511,21 @@ export async function checkDarkTheme(dir) {
         const found = await readAll(page, sel);
         if (!found.length) failures.push(`導覽面板 ${state} ${sel}：沒有量到`);
         for (const r of found) add(`導覽面板 ${state} ${sel} ${r.text}`, r, 4.5);
+      }
+      await page.close();
+    }
+    {
+      const id = 'side-nav--with-children';
+      const page = await open(id, '.side-nav__item');
+      await openNavPanel(page);
+      await page.keyboard.press('Shift'); // 讓瀏覽器當成鍵盤操作，才會出現焦點框
+      const sel = '.nav-link-panel__link--current';
+      await page.locator(sel).first().focus();
+      const found = await readAll(page, `${sel}:focus-visible`, 'inline-outline');
+      if (!found.length) failures.push('導覽面板 目前頁 鍵盤焦點：沒有量到');
+      for (const r of found) {
+        if (!r.line) failures.push('導覽面板 目前頁 鍵盤焦點：沒有焦點框');
+        add(`導覽面板 目前頁 鍵盤焦點 [inline-outline] ${r.text}`, r, 3);
       }
       await page.close();
     }
@@ -503,6 +547,27 @@ export async function checkDarkTheme(dir) {
         return [document.querySelector(sel), probe].map((e) => getComputedStyle(e).backgroundColor);
       }, [sel, token]);
       if (got !== want || (parse(got)[3] ?? 1) < 1) failures.push(`${id} ${sel}：深色底色是 ${got}，應該是 ${token} 的 ${want}，而且不透明`);
+      await page.close();
+    }
+    for (const [id, atLeast] of SHIMMER_CASES) {
+      const page = await open(id, '.sk-shimmer');
+      const bars = await page.evaluate(() => [...document.querySelectorAll('.sk-shimmer')].map((e) => {
+        const layers = [];
+        for (let n = e.parentElement; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
+        return { stops: getComputedStyle(e).backgroundImage.match(/rgba?\([^)]*\)/g) ?? [], layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
+      }));
+      if (bars.length < atLeast) failures.push(`${id} 閃光條：只量到 ${bars.length} 條，至少要 ${atLeast} 條`);
+      if (bars.some((b) => !b.stops.length)) failures.push(`${id} 閃光條：沒有漸層色`);
+      const seen = new Set();
+      for (const b of bars) for (const s of b.stops) {
+        const bg = effectiveBg(b.layers, b.canvas);
+        const c = contrast(over(parse(s), bg), bg);
+        const label = `${id} 閃光條 ${hex(parse(s))} 配 ${hex(bg)}`;
+        if (seen.has(label)) continue;
+        seen.add(label);
+        rows.push({ label, fg: hex(parse(s)), bg: hex(bg), c, min: SOFT[0] });
+        if (c < SOFT[0] || c > SOFT[1]) failures.push(`${label}：${c.toFixed(2)}，要在 ${SOFT.join(' 到 ')} 之間`);
+      }
       await page.close();
     }
     for (const group of BACKDROP_CASES) {

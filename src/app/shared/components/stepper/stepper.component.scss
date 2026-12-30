@@ -8,6 +8,10 @@
   --stp-locked: var(--button\/neutral-lightest, #e7e7e7);
   --stp-on-active: var(--button\/neutral-lightest, #e7e7e7);
   --stp-dot-edge: var(--border\/primary-darker, #bebebe);
+  --stp-active-hover: var(--button\/neutral-darkest-actived, #535353);
+  --stp-active-press: var(--button\/black, #333333);
+  --stp-active-hover-line: none;
+  --stp-active-press-line: none;
 }
 
 @include mx.dark {
@@ -16,6 +20,11 @@
   --stp-locked: var(--text\/disabled, #6b7480);
   --stp-on-active: var(--text\/on-fill, #ffffff);
   --stp-dot-edge: var(--border\/control, #6c7683);
+  // 再深一階會跟深色的底黏在一起，所以底色不變，裡面加白線（同 button-group 帶選單的選中項）
+  --stp-active-hover: var(--button\/neutral-darker-hover, #6c7683);
+  --stp-active-press: var(--button\/neutral-darker-hover, #6c7683);
+  --stp-active-hover-line: inset 0 0 0 1px var(--text\/on-fill, #ffffff);
+  --stp-active-press-line: inset 0 0 0 2px var(--text\/on-fill, #ffffff);
 }
 
 :host {
@@ -215,8 +224,8 @@
     background: var(--button\/neutral-darker-hover, #686868);
     box-shadow: none;
 
-    &:hover { background: var(--button\/neutral-darkest-actived, #535353); box-shadow: none; }
-    &:active { background: var(--button\/black, #333333); box-shadow: none; }
+    &:hover { background: var(--stp-active-hover); box-shadow: var(--stp-active-hover-line); }
+    &:active { background: var(--stp-active-press); box-shadow: var(--stp-active-press-line); }
 
     .sn-pill-label { color: var(--stp-on-active); }
   }

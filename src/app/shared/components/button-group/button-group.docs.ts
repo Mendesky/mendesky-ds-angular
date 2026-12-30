@@ -15,13 +15,13 @@ export const buttonGroupDoc: ComponentApi = {
       name: 'size',
       type: "'S' | 'M' | 'L'",
       default: "'L'",
-      desc: 'form / view 皆生效。form: L≈46 / M≈36 / S≈26px；view: 按鈕 L=32 / M=28 / S=24px，外框（白底槽）再加上下各 2px，L=36 / M=32 / S=28px。只放圖示的按鈕是正方形。round 不吃 size。',
+      desc: 'form / view 皆生效。form: L≈46 / M≈36 / S≈26px；view: 按鈕 L=32 / M=28 / S=24px，外框（白底槽，深色模式是 --surface/card）再加上下各 2px，L=36 / M=32 / S=28px。只放圖示的按鈕是正方形。round 不吃 size。',
     },
     {
       name: 'color',
       type: "'progress' | 'primary' | 'neutral'",
       default: '不設（form＝progress，view＝neutral）',
-      desc: '選中的底色，看這組選項拿來做什麼。progress＝綠，跟填寫進度有關的作答；form 不設就是這個。primary＝深藍 #1a6489，選了以後畫面上顯示的東西會變（例：篩掉一部分資料、換一種排法）。neutral＝深灰 #686868，只是偏好的設定（例：單位、字級）。view 不拿來作答：不設或設 progress 都是深灰。round 不吃 color。深藍、深灰選中時鍵盤焦點框是白色；強制色彩下 form、view 的選中都改用系統反白色。',
+      desc: '選中的底色，看這組選項拿來做什麼。progress＝綠，跟填寫進度有關的作答；form 不設就是這個。primary＝深藍 #1a6489（深色模式是亮一階的 #287ea9），選了以後畫面上顯示的東西會變（例：篩掉一部分資料、換一種排法）。neutral＝深灰 #686868（深色模式是 #6c7683），只是偏好的設定（例：單位、字級）。view 不拿來作答：不設或設 progress 都是深灰。round 不吃 color。選中時鍵盤焦點框是白色；帶選單的選中項，滑過、按下在淺色模式是底色加深，深色模式是底色不變、裡面加白線；強制色彩下 form、view 的選中都改用系統反白色。',
     },
     {
       name: 'options',

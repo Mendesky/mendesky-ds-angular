@@ -6,6 +6,13 @@
   --bg-accent: var(--color\/calmblue\/80, #1a6489);
   --bg-tray: rgba(255, 255, 255, 0.1);
   --bg-tray-hover: rgba(255, 255, 255, 0.3);
+  // 選中、帶選單那顆的滑過、按下（見下面 .is-menu-trigger）
+  --bg-menu-hover: var(--button\/neutral-darkest-actived, #535353);
+  --bg-menu-press: var(--color\/grey\/100, #333333);
+  --bg-menu-accent-hover: var(--color\/calmblue\/90, #0f4a67);
+  --bg-menu-accent-press: var(--color\/calmblue\/100, #073045);
+  --bg-menu-hover-line: none;
+  --bg-menu-press-line: none;
 }
 
 @include mx.dark {
@@ -13,6 +20,13 @@
   --bg-accent: var(--button\/action-fill, #287ea9);
   --bg-tray: var(--surface\/panel, #232932);
   --bg-tray-hover: var(--surface\/strong, #2d343e);
+  // 再深一階會跟深色的底黏在一起（1.20～2.16），再淺一階白字又不到 4.5。所以底色不變，裡面加白線：滑過 1px、按下 2px
+  --bg-menu-hover: var(--button\/neutral-darker-hover, #6c7683);
+  --bg-menu-press: var(--button\/neutral-darker-hover, #6c7683);
+  --bg-menu-accent-hover: var(--bg-accent);
+  --bg-menu-accent-press: var(--bg-accent);
+  --bg-menu-hover-line: inset 0 0 0 1px var(--text\/on-fill, #ffffff);
+  --bg-menu-press-line: inset 0 0 0 2px var(--text\/on-fill, #ffffff);
 }
 
 // ── Root wrapper ──────────────────────────────────────────────
@@ -101,9 +115,9 @@
   background: var(--button\/neutral-darker-hover, #686868);
 }
 
-// 藍色焦點框在深藍、深灰底上不到 3:1（2.11、1.81），改白框（6.51、5.57）
-.btn-group--form.btn-group--color-primary .btn-group__item.is-selected:focus-visible,
-.btn-group--form.btn-group--color-neutral .btn-group__item.is-selected:focus-visible {
+// 藍色焦點框在綠、深藍、深灰底上都不到 3:1（1.49、2.11、1.81），改白框（4.58、6.51、5.57）
+.btn-group--form .btn-group__item.is-selected:focus-visible,
+.btn-group--round .btn-group__item.is-selected:focus-visible {
   outline-color: var(--text\/on-fill, #ffffff);
 }
 
@@ -267,21 +281,23 @@
 // 深灰 #686868 → 滑過 #535353 → 按下 #333333；深藍 #1a6489 → #0f4a67 → #073045。白字對比都比選中高（深灰 5.57 → 7.69／12.63，深藍 6.51 → 9.56／13.84）
 .btn-group--view .btn-group__item.is-menu-trigger {
   &:hover:not(:active) {
-    background: var(--button\/neutral-darkest-actived, #535353);
+    background: var(--bg-menu-hover);
+    box-shadow: var(--bg-menu-hover-line);
   }
 
   &:active {
-    background: var(--color\/grey\/100, #333333);
+    background: var(--bg-menu-press);
+    box-shadow: var(--bg-menu-press-line);
   }
 }
 
 .btn-group--view.btn-group--color-primary .btn-group__item.is-menu-trigger {
   &:hover:not(:active) {
-    background: var(--color\/calmblue\/90, #0f4a67);
+    background: var(--bg-menu-accent-hover);
   }
 
   &:active {
-    background: var(--color\/calmblue\/100, #073045);
+    background: var(--bg-menu-accent-press);
   }
 }
 

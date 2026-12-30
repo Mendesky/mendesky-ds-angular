@@ -15,7 +15,7 @@ export const collapsibleDoc: ComponentApi = {
       name: 'appearance',
       type: "'section' | 'card' | 'accent'",
       default: "'section'",
-      desc: "外觀。section 是頁面上的大段落（灰底整條、標題粗體）；card 是卡片或清單項目的標頭（沒有底色、滑過淺灰）；accent 是可以拖曳排序的段落（綠底白字）。",
+      desc: "外觀。section 是頁面上的大段落（底色 --surface/strong 整條、標題粗體）；card 是卡片或清單項目的標頭（沒有底色，滑過是 --surface/subtle）；accent 是可以拖曳排序的段落（綠底白字）。",
     },
     {
       name: 'chevronPosition',
@@ -90,7 +90,7 @@ firstOpen = true;`,
     },
     '綠色外觀的尾端放 app-icon-btn 時，元件把圖示改成白色、平時透明底，滑過是白色淡底，propClass 用 SectionBtn 就好。',
     '綠色外觀的 collapsibleLeading 只放拖曳把手（app-icon 用 currentColor）。app-checkbox 放在綠底上看不清楚，要勾選就改用卡片外觀。',
-    '卡片外觀的前置區、尾端區放 propClass="SectionBtn" 的 app-icon-btn 時，滑過用 --color/grey/20，比標頭滑過深一階。',
+    '卡片外觀的前置區、尾端區放 propClass="SectionBtn" 的 app-icon-btn 時，滑過用 --surface/strong，比標頭滑過深一階。',
     '內容區用全域的 .ds-collapse，要載入本體的 core.scss 才有開合轉場與收合時的裁切。',
   ],
 };
