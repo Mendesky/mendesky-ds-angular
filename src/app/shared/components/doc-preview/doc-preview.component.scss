@@ -1,3 +1,9 @@
+@use '../../../../styles/mixins' as mx;
+
+/* 開啟照大型視窗的 450ms，關閉 300ms（同 drawer-shell）。$leave 要跟 doc-preview.component.ts 的 LEAVE_MS 一致 */
+$enter: 450ms;
+$leave: 300ms;
+
 .doc-preview-overlay {
   position: fixed;
   inset: 0;
@@ -8,6 +14,32 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 內容區和導覽列在它裡面，跟著一起淡入淡出 */
+  @include mx.backdrop-enter($enter);
+}
+
+.doc-preview-overlay--leaving {
+  /* 內含 pointer-events: none，淡出中不攔滑鼠 */
+  @include mx.backdrop-exit($leave);
+}
+
+/* 位移只在進出場時加；進場用 backwards，播完不留下 transform */
+.doc-preview-viewport,
+.doc-preview-nav {
+  animation: doc-preview-rise $enter var(--ease-enter) backwards;
+}
+
+.doc-preview-overlay--leaving .doc-preview-viewport,
+.doc-preview-overlay--leaving .doc-preview-nav {
+  animation: doc-preview-sink $leave var(--ease-exit) forwards;
+}
+
+@keyframes doc-preview-rise {
+  from { transform: translateY(20px); }
+}
+
+@keyframes doc-preview-sink {
+  to { transform: translateY(12px); }
 }
 
 .doc-preview-viewport {
@@ -98,6 +130,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .doc-preview-overlay,
+  .doc-preview-overlay .doc-preview-viewport,
+  .doc-preview-overlay .doc-preview-nav {
+    animation: none;
+  }
+
   .doc-preview-skeleton-page::before {
     animation: none;
   }
