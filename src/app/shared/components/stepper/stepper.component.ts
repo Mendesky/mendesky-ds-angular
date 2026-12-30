@@ -106,10 +106,15 @@ export class StepperComponent {
       this.getSubItemStatus(subId) !== 'complete';
   }
 
-  /** 頂層 page pill 是否顯示警告 */
+  /**
+   * 頂層 page pill 是否顯示警告。
+   * 有小節的頁：任一小節有警告就顯示；小節都完成、但整頁還沒完成（例如頁上有不屬於任何小節的必填欄位）也顯示。
+   * 有小節卻沒傳整頁的狀態時只看小節，不把「沒傳」當成未完成。
+   */
   isPageWarning(page: NavPage): boolean {
     if (page.subItems?.length) {
-      return page.subItems.some(s => this.isSubItemWarning(s.id));
+      if (page.subItems.some(s => this.isSubItemWarning(s.id))) return true;
+      if (this.sectionStatuses[page.id] === undefined) return false;
     }
     return this.validationTriggeredIds.includes(page.id) &&
       this.getPageStatus(page.id) !== 'complete';

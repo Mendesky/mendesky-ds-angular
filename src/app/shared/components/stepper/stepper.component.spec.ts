@@ -49,3 +49,51 @@ describe('StepperComponent — nav variant 收合子項不佔 tab 順序', () =>
     expect(collapses()[1].hasAttribute('inert')).toBeFalse();
   });
 });
+
+describe('StepperComponent — nav variant 頁碼的紅色警告', () => {
+  const RED = 'rgb(201, 72, 72)';
+  let fixture: ComponentFixture<StepperComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [StepperComponent] });
+    fixture = TestBed.createComponent(StepperComponent);
+  });
+
+  function isRed(inputs: Partial<Pick<StepperComponent, 'activePage' | 'sectionStatuses' | 'validationTriggeredIds' | 'lockedPageIds'>>): boolean {
+    const all = {
+      variant: 'nav',
+      navSections: [{ pages: [{ id: 'p1', num: '1', label: '資料' }, { id: 'p2', num: '2', label: '項目', subItems: [{ id: 'p2-1', label: '方案' }] }] }],
+      activePage: 'p1',
+      lockedPageIds: [],
+      ...inputs,
+    };
+    for (const [k, v] of Object.entries(all)) fixture.componentRef.setInput(k, v);
+    fixture.detectChanges();
+    const num = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.sn-pill-num')[1];
+    num.style.transition = 'none';
+    return getComputedStyle(num).borderTopColor === RED;
+  }
+
+  it('小節都完成、整頁還沒完成 → 變紅（in-progress、empty 都是）', () => {
+    for (const p2 of ['in-progress', 'empty']) {
+      expect(isRed({ sectionStatuses: { p2, 'p2-1': 'complete' }, validationTriggeredIds: ['p2'] })).withContext(p2).toBeTrue();
+    }
+  });
+
+  it('整頁已完成 → 不變紅', () => {
+    expect(isRed({ sectionStatuses: { p2: 'complete', 'p2-1': 'complete' }, validationTriggeredIds: ['p2'] })).toBeFalse();
+  });
+
+  it('只傳小節的狀態、沒傳整頁的 → 只看小節：都完成不變紅，有未完成的才變紅', () => {
+    expect(isRed({ sectionStatuses: { 'p2-1': 'complete' }, validationTriggeredIds: ['p2', 'p2-1'] })).toBeFalse();
+    expect(isRed({ sectionStatuses: { 'p2-1': 'empty' }, validationTriggeredIds: ['p2-1'] })).toBeTrue();
+  });
+
+  it('沒觸發驗證、目前所在的頁、還沒解鎖的頁 → 不變紅', () => {
+    const sectionStatuses = { p2: 'in-progress', 'p2-1': 'complete' };
+    expect(isRed({ sectionStatuses, validationTriggeredIds: [] })).withContext('沒觸發驗證').toBeFalse();
+    expect(isRed({ sectionStatuses, validationTriggeredIds: ['p2'], activePage: 'p2' })).withContext('目前所在的頁').toBeFalse();
+    expect(isRed({ sectionStatuses, validationTriggeredIds: ['p2'], activePage: 'p2-1' })).withContext('目前在它的小節').toBeFalse();
+    expect(isRed({ sectionStatuses, validationTriggeredIds: ['p2'], lockedPageIds: ['p2'] })).withContext('還沒解鎖').toBeFalse();
+  });
+});

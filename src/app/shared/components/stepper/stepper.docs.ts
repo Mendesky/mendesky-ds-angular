@@ -63,7 +63,7 @@ export const stepperDoc: ComponentApi = {
       name: 'validationTriggeredIds',
       type: 'string[]',
       default: '[]',
-      desc: '已觸發驗證的 section / page ids；列在此的項目顯示紅色警告狀態。搭配 modal.nonlinear-completion pattern 使用',
+      desc: '已觸發驗證的 section / page ids；列在此而且未完成的項目顯示紅色警告狀態，目前所在的項目除外。有小節的頁：任一小節有警告，或 page id 在此、sectionStatuses 傳了這一頁的狀態而且不是 complete（小節都完成但整頁還沒完成），頁碼就變紅。搭配 modal.nonlinear-completion pattern 使用',
     },
     {
       name: 'hideNum',
