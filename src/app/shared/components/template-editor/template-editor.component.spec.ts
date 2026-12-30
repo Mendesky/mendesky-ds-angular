@@ -248,6 +248,28 @@ describe('TemplateEditorComponent — %% autocomplete', () => {
     expect(openAtSpy).not.toHaveBeenCalled();
   });
 
+  it('面板開著、用輸入法選字時：Enter 不插入變數、↑↓ 不移動、Esc 不關面板；選完字 Enter 照舊插入', () => {
+    const tn = setEditorText('%%', 2);
+    component.onInput();
+    const p = panel() as unknown as { isOpen: boolean; inline: boolean; selectActive(): void; moveActive(d: number): void; close(): void };
+    expect(p.isOpen && p.inline).withContext('前提：面板開著').toBeTrue();
+    const select = spyOn(p, 'selectActive');
+    const move = spyOn(p, 'moveActive');
+    const close = spyOn(p, 'close');
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      for (const key of ['Enter', 'ArrowDown', 'ArrowUp', 'Escape']) {
+        const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+        tn.parentElement!.dispatchEvent(e);
+        expect(e.defaultPrevented).withContext(key).toBeFalse();
+      }
+    }
+    expect(select).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    tn.parentElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
   it('（bug）末尾插入變數 → chip 後有 text node、游標落在 chip 之後（非跳開頭）', () => {
     setEditorText('結尾測試', 4); // 游標在末尾
     component.insertVariable('DefaultFromName');

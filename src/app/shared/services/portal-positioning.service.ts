@@ -1,6 +1,7 @@
 import { ElementRef, ErrorHandler, Injectable, NgZone, inject } from '@angular/core';
 import { ModalStackService } from '../../core/services/modal-stack.service';
 import { ModalOpenNotifier } from '../../core/services/modal-open-notifier.service';
+import { isImeKey } from './ime-key';
 
 export type Placement =
   | 'top' | 'bottom' | 'left' | 'right'
@@ -531,7 +532,8 @@ export class PortalPositioningService {
   };
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+    // 用輸入法選字時按 Esc 是取消選字，不關浮層
+    if (e.key !== 'Escape' || isImeKey(e)) return;
     // 只關 topmost：找最後一個（latest attached）closeOnEscape ref
     const candidates = Array.from(this.refs).filter(r => r.isCloseOnEscape);
     const topmost = candidates[candidates.length - 1];

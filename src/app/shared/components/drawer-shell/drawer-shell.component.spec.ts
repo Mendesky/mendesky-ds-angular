@@ -89,4 +89,16 @@ describe('DrawerShellComponent', () => {
     fixture.detectChanges();
     expect(panel()).withContext('重開的抽屜應維持顯示').not.toBeNull();
   }));
+
+  it('用輸入法選字時按 Esc 不關（isComposing、或只有 keyCode 229）；沒在選字時照舊關', () => {
+    setIsOpen(true);
+    const closed = jasmine.createSpy('close');
+    fixture.componentInstance.close.subscribe(closed);
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init }));
+    }
+    expect(closed).not.toHaveBeenCalled();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
 });

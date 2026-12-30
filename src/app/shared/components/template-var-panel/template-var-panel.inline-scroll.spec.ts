@@ -354,6 +354,20 @@ describe('TemplateVarPanelComponent — closed 事件與焦點在面板裡時的
     expect(events).toEqual([{ reason: 'esc', focusInPanel: true }]);
   });
 
+  it('用輸入法選字時按 Esc → 面板不關；選完字再按才關', async () => {
+    await open();
+    chip().focus();
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      chip().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init }));
+    }
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeTrue();
+    expect(events).toEqual([]);
+    esc();
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeFalse();
+  });
+
   it('%% 模式，焦點從面板掉到 body（沒有落到別的元素）→ 仍算在面板裡：Esc 關面板，focusInPanel 為 true', async () => {
     await open();
     chip().focus();

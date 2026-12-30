@@ -394,3 +394,58 @@ describe('AutocompleteComponent — 選項的滑過、移到、按下（提案 C
     expect(found).withContext('找不到自動完成選項的減少動態規則').toBeTrue();
   });
 });
+
+describe('AutocompleteComponent — 用輸入法選字中的按鍵', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let input: HTMLInputElement;
+  let picked: jasmine.Spy;
+  const panel = () => document.querySelector('app-autocomplete-panel:not(.ds-overlay-leaving)');
+  const active = () => panel()?.querySelector('.autocomplete-option--active')?.textContent?.trim();
+  const press = (init: KeyboardEventInit) => {
+    const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    input.dispatchEvent(e);
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    return e;
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.opts = SHORT_STAFF;
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    input = (fixture.nativeElement as HTMLElement).querySelector('input.autocomplete-input') as HTMLInputElement;
+    picked = jasmine.createSpy('selectionChange');
+    fixture.debugElement.query((d) => d.name === 'app-autocomplete').componentInstance.selectionChange.subscribe(picked);
+    press({ key: 'ArrowDown' });
+  });
+
+  afterEach(() => {
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-autocomplete-panel').forEach((el) => el.remove());
+  });
+
+  for (const [name, init] of [['選字中', { isComposing: true }], ['Safari 確定選字（只有 keyCode 229）', { keyCode: 229 }]] as Array<[string, KeyboardEventInit]>) {
+    it(`${name}：Enter、↑↓、Tab、Esc 交給輸入法，清單不動；Enter、Esc 不往外傳；選完字 Enter 照舊選定`, () => {
+      expect(active()).toBe(SHORT_STAFF[0].label);
+      const outer: string[] = [];
+      const listen = (e: KeyboardEvent) => outer.push(e.code || e.key);
+      document.addEventListener('keydown', listen);
+      try {
+        for (const key of ['ArrowDown', 'ArrowUp', 'Tab', 'Enter', 'Escape']) {
+          expect(press({ key, ...init }).defaultPrevented).withContext(key).toBeFalse();
+          expect(active()).withContext(key).toBe(SHORT_STAFF[0].label);
+          expect(picked).withContext(key).not.toHaveBeenCalled();
+        }
+        press({ key: 'Process', code: 'Enter', ...init });
+        press({ key: 'Process', code: 'Escape', ...init });
+      } finally {
+        document.removeEventListener('keydown', listen);
+      }
+      expect(outer).toEqual(['ArrowDown', 'ArrowUp', 'Tab']);
+      press({ key: 'Enter' });
+      expect(picked).toHaveBeenCalledOnceWith([SHORT_STAFF[0]]);
+    });
+  }
+});

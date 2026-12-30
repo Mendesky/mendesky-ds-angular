@@ -12,6 +12,7 @@ import {
  ChangeDetectionStrategy, } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
+import { isImeKey } from '../../services/ime-key';
 
 @Component({
   selector: 'app-drawer-shell',
@@ -72,8 +73,10 @@ export class DrawerShellComponent implements OnChanges, OnDestroy {
     if (this.closeTimer) clearTimeout(this.closeTimer);
   }
 
-  @HostListener('document:keydown.escape')
-  onEsc(): void {
+  @HostListener('document:keydown.escape', ['$event'])
+  onEsc(event?: Event): void {
+    // 用輸入法選字時按 Esc 是取消選字，不關抽屜
+    if (event && isImeKey(event as KeyboardEvent)) return;
     // 有 modal 開啟時，ESC 交給最上層 modal 處理，不連帶關掉底下的 drawer
     if (this.modalStack.hasAny()) return;
     if (this.visible()) this.close.emit();

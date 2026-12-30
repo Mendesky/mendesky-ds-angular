@@ -12,6 +12,7 @@ import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
 import { TEMPLATE_VAR_GROUPS, TEMPLATE_VAR_CONTEXT_TEXT } from './template-var-panel.tokens';
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import { injectRunAfterRender } from '../../services/run-after-render';
+import { isImeKey } from '../../services/ime-key';
 
 /**
  * 面板關閉的原因：
@@ -189,7 +190,8 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   };
 
   private readonly _onKeydown = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !this.showPanel) return;
+    // 用輸入法選字時按 Esc 是取消選字，不關面板
+    if (e.key !== 'Escape' || !this.showPanel || isImeKey(e)) return;
     if (this.inline) {
       // %% 模式焦點在編輯器時，鍵盤由使用端路由；焦點在面板裡（情境下拉）時才由面板關。
       // 下拉的選項清單開著時，Esc 先給下拉收起
