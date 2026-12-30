@@ -986,6 +986,44 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(typing.defaultPrevented).withContext('打字時按住').toBeFalse();
   });
 
+  for (const [name, init] of [['選字中', { isComposing: true }], ['Safari 確定選字（只有 keyCode 229）', { keyCode: 229 }]] as Array<[string, KeyboardEventInit]>) {
+    it(`鍵盤（可輸入模式）：${name}的 Enter、↑↓、Tab、空白鍵、Esc 交給輸入法，清單和打的字都留著`, () => {
+      const r = render({ searchable: true }, 'a');
+      const input = r.trigger() as HTMLInputElement;
+      input.focus();
+      input.value = 'an';
+      input.dispatchEvent(new Event('input'));
+      r.f.detectChanges();
+      appTick();
+      key(r, 'ArrowDown');
+      expect(activeLabel()).toBe('Banana');
+      const outer = jasmine.createSpy('outer');
+      document.addEventListener('keydown', outer);
+      try {
+        for (const k of ['Enter', 'ArrowDown', 'ArrowUp', 'Tab', ' ', 'Escape']) {
+          outer.calls.reset();
+          const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+          input.dispatchEvent(e);
+          r.f.detectChanges();
+          appTick();
+          expect(e.defaultPrevented).withContext(k).toBeFalse();
+          expect(panel()).withContext(k).not.toBeNull();
+          expect(input.value).withContext(k).toBe('an');
+          expect(activeLabel()).withContext(k).toBe('Banana');
+          expect(r.f.componentInstance.value()).withContext(k).toBe('a');
+          expect(document.activeElement).withContext(k).toBe(input);
+          if (k === 'Escape') expect(outer).withContext('Esc 不往外傳').not.toHaveBeenCalled();
+        }
+      } finally {
+        document.removeEventListener('keydown', outer);
+      }
+      // 選完字：Enter 照舊選定
+      key(r, 'Enter');
+      expect(r.f.componentInstance.value()).toBe('b');
+      expect(panel()).toBeNull();
+    });
+  }
+
   it('鍵盤（可輸入模式、開著）：空白鍵是打字，不選定、不關清單，可以搜名稱裡有空白的選項', () => {
     const r = render({ searchable: true, options: [{ value: 'x', label: 'New York' }, { value: 'y', label: 'Newark' }] }, 'y');
     const input = r.trigger() as HTMLInputElement;
