@@ -1,6 +1,6 @@
 import { Component, HostListener } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { waitFrames } from '../../testing/coalescing';
+import { COALESCING_PROVIDERS, attachWithAutoDetect, waitFrames } from '../../testing/coalescing';
 import { AutocompleteComponent, AutocompleteOption } from './autocomplete.component';
 
 @Component({
@@ -140,4 +140,119 @@ describe('AutocompleteComponent — 用鍵盤、報讀軟體按「移除」和�
     await mouse(remove('甲')!);
     expect(labels()).toBe('甲乙丙');
   });
+
+  it('清除全部顯示時欄位變成停用：清除全部收起，按下去也不會清', async () => {
+    input().focus();
+    fixture.detectChanges();
+    const btn = clear()!;
+    host.disabled = true;
+    fixture.detectChanges();
+    expect(clear()).toBeNull();
+    await pressButton(btn);
+    expect(labels()).toBe('甲乙丙');
+  });
+
+  it('停用的移除鈕：游標是禁止', () => {
+    host.disabled = true;
+    fixture.detectChanges();
+    expect(getComputedStyle(remove('甲')!).cursor).toBe('not-allowed');
+  });
+});
+
+/** 使用端每次畫面更新都給新的物件（例如在 getter 裡 map），內容一樣 */
+@Component({
+  standalone: true,
+  imports: [AutocompleteComponent],
+  styles: [':host ::ng-deep .autocomplete-chip__remove { display: flex !important; }'],
+  template: `<app-autocomplete [options]="[]" [value]="value" (selectionChange)="onChange($event)"></app-autocomplete>`,
+})
+class FreshValueHostComponent {
+  labels = ['甲', '乙', '丙'];
+  changes = 0;
+  /** true：不接受修改（例如存檔失敗），畫面上的項目不變 */
+  refuse = false;
+  get value(): AutocompleteOption[] { return this.labels.map((label) => ({ label, value: label })); }
+  onChange(v: AutocompleteOption[]): void {
+    this.changes++;
+    if (!this.refuse) this.labels = v.map((o) => o.label);
+  }
+}
+
+describe('AutocompleteComponent — 報讀軟體按按鈕、合併檢查、每次給新資料', () => {
+  let fixture: ComponentFixture<FreshValueHostComponent>;
+  let host: FreshValueHostComponent;
+  let cleanup: () => void;
+  const q = <T extends HTMLElement>(sel: string) => (fixture.nativeElement as HTMLElement).querySelector<T>(sel);
+  const remove = (label: string) => q<HTMLButtonElement>(`[aria-label="移除 ${label}"]`);
+  const clear = () => q<HTMLButtonElement>('.autocomplete-clear');
+  const input = () => q<HTMLInputElement>('.autocomplete-input')!;
+  /**
+   * 報讀軟體按按鈕：瀏覽器在同一個工作裡連續送出 mousedown、mouseup、click。
+   * detail：舊版 Safari 是 0，Chrome、Edge、新版 Safari 是 1（跟真的滑鼠一樣，分不出來）
+   */
+  const pressByScreenReader = async (el: HTMLElement, detail: number) => {
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail }));
+    }
+    await waitFrames(4);
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [...COALESCING_PROVIDERS] });
+    fixture = TestBed.createComponent(FreshValueHostComponent);
+    // 每次都給新物件，開發模式的二次檢查會報錯；正式環境沒有這道檢查
+    fixture.componentRef.changeDetectorRef.checkNoChanges = () => {};
+    host = fixture.componentInstance;
+    cleanup = attachWithAutoDetect(fixture);
+  });
+
+  afterEach(() => {
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+    cleanup();
+  });
+
+  it('畫面更新、資料換成新物件時，移除鈕上的焦點還在', async () => {
+    const btn = remove('乙')!;
+    btn.focus();
+    fixture.detectChanges();
+    await waitFrames(3);
+    expect(document.activeElement).toBe(btn);
+  });
+
+  it('鍵盤（只有 click）：移除一次，焦點移到下一個', async () => {
+    remove('甲')!.focus();
+    remove('甲')!.click();
+    await waitFrames(4);
+    expect(host.labels.join('')).toBe('乙丙');
+    expect(host.changes).toBe(1);
+    expect(document.activeElement).toBe(remove('乙'));
+  });
+
+  for (const detail of [0, 1]) {
+    it(`報讀軟體按移除（detail ${detail}）：只處理一次，焦點移到下一個，不打開下拉`, async () => {
+      remove('甲')!.focus();
+      await pressByScreenReader(remove('甲')!, detail);
+      expect(host.labels.join('')).toBe('乙丙');
+      expect(host.changes).toBe(1);
+      expect(document.activeElement).toBe(remove('乙'));
+      expect(document.querySelector('app-autocomplete-panel')).toBeNull();
+    });
+
+    it(`報讀軟體按清除全部（detail ${detail}）：只處理一次，焦點回輸入框`, async () => {
+      input().focus();
+      await waitFrames(2);
+      clear()!.focus();
+      await pressByScreenReader(clear()!, detail);
+      expect(host.labels).toEqual([]);
+      expect(host.changes).toBe(1);
+      expect(document.activeElement).toBe(input());
+    });
+
+    it(`使用端不接受修改（detail ${detail}）：一樣只通知一次`, async () => {
+      host.refuse = true;
+      remove('甲')!.focus();
+      await pressByScreenReader(remove('甲')!, detail);
+      expect(host.changes).toBe(1);
+    });
+  }
 });

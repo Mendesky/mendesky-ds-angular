@@ -57,9 +57,10 @@ export class RadioChipComponent implements ControlValueAccessor {
   onCancel(e: MouseEvent): void {
     e.stopPropagation();
     if (this.isDisabled) return;
-    // 鍵盤、報讀軟體按的（detail 是 0）：取消鈕會消失，先把焦點交給標籤本身；
-    // 按住 Enter 的連發會落在標籤上、又選回來，放開前都吃掉
-    if (e.detail === 0) {
+    // 取消鈕會消失。焦點在它上面時（鍵盤、報讀軟體），先把焦點交給標籤本身，不然會掉到頁面最外層；
+    // 按住 Enter 的連發會落在標籤上、又選回來，放開前都吃掉。
+    // 不看 detail：Chrome 和新版 Safari 的報讀軟體送的 click，detail 跟滑鼠一樣是 1
+    if (e.currentTarget === document.activeElement) {
       this.el.nativeElement.querySelector<HTMLElement>('.chip')?.focus();
       this.zone.runOutsideAngular(() => swallowRepeatsUntilKeyup('Enter'));
     }

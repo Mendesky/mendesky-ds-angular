@@ -56,7 +56,15 @@ describe('RadioChipComponent — 取消鈕', () => {
     expect(fixture.componentInstance.on).toBeTrue();
   });
 
-  it('用滑鼠取消：不移動焦點', async () => {
+  it('報讀軟體取消（detail 是 1，跟滑鼠一樣）：焦點在取消鈕上時交給標籤，不會掉到頁面最外層', async () => {
+    cancel()!.focus();
+    cancel()!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(fixture.componentInstance.on).toBeFalse();
+    expect(document.activeElement).toBe(chip());
+  });
+
+  it('焦點不在取消鈕上時用滑鼠取消：不移動焦點', async () => {
     cancel()!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
     expect(fixture.componentInstance.on).toBeFalse();

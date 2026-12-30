@@ -11,7 +11,7 @@
 
       <!-- 已選 chips -->
       <span
-        *ngFor="let item of _selected"
+        *ngFor="let item of _selected; trackBy: trackByValue"
         class="autocomplete-chip"
       >
         <span class="autocomplete-chip__label">{{ item.label }}</span>
@@ -21,7 +21,7 @@
           type="button"
           [attr.aria-label]="'移除 ' + item.label"
           [disabled]="disabled"
-          (mousedown)="removeItem(item, $event)"
+          (mousedown)="onRemovePress(item, $event)"
           (click)="onRemoveClick(item, $event)"
         >
           <app-icon name="No-X-Cancel" size="16"></app-icon>
@@ -45,11 +45,11 @@
     <!-- 右側：清除全部 + 必填 + 下拉箭頭 -->
     <div class="autocomplete-suffix">
       <button
-        *ngIf="focused() && hasSelection && clearable"
+        *ngIf="focused() && hasSelection && clearable && !disabled"
         class="autocomplete-clear"
         type="button"
         aria-label="清除全部"
-        (mousedown)="clearAll($event)"
+        (mousedown)="onClearPress($event)"
         (click)="onClearClick($event)"
         (blur)="onBlur()"
       >

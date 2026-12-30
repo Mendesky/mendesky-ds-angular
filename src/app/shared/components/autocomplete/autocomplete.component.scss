@@ -209,6 +209,12 @@
   opacity: 0.5;
 }
 
+.autocomplete-wrap--disabled .autocomplete-chip__remove {
+  cursor: not-allowed;
+
+  &:hover { background: transparent; }
+}
+
 /* ──────────────────────────────────────────────────────────────
    iOS Safari 緩解（2026-07-27 真機 17 輪二分實測）
    症狀：手機 Safari 上，只要 .autocomplete-content 裡多出一個「佔空間」的元素

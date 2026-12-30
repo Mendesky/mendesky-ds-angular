@@ -20,6 +20,11 @@ export interface AutocompleteOption {
   label: string;
 }
 
+/** 事件發生時，焦點是不是在掛這個事件的元素上 */
+function hasFocus(event: Event): boolean {
+  return event.currentTarget === document.activeElement;
+}
+
 @Component({
   selector: 'app-autocomplete',
   standalone: true,
@@ -234,26 +239,63 @@ export class AutocompleteComponent implements OnDestroy {
     this.syncPanel();
   }
 
-  /**
-   * 鍵盤、報讀軟體按「移除」：只有 click、沒有 mousedown，detail 是 0。滑鼠和觸控在 mousedown 就處理完了，這裡略過。
-   * 按下的鈕會消失，焦點移到同一個位置的下一個移除鈕，沒有就前一個，都沒有就回輸入框。
-   */
+  /** 移除鈕、清除全部的 mousedown 已經處理過的那顆按鈕；同一個工作裡接著來的 click 不再處理一次 */
+  private pressHandledOn: EventTarget | null = null;
+
+  /** 滑鼠、觸控在 mousedown 就移除（等到 click 輸入框已經失焦）。報讀軟體也可能走這裡，見 markPressHandled */
+  onRemovePress(item: AutocompleteOption, event: MouseEvent): void {
+    this.markPressHandled(event);
+    this.removeAndMoveFocus(item, event, hasFocus(event));
+  }
+
+  /** 鍵盤按「移除」只有 click、沒有 mousedown */
   onRemoveClick(item: AutocompleteOption, event: MouseEvent): void {
-    if (event.detail !== 0) return;
-    const index = this._selected.indexOf(item);
+    if (this.isUnhandledKeyPress(event)) this.removeAndMoveFocus(item, event, true);
+  }
+
+  onClearPress(event: MouseEvent): void {
+    this.markPressHandled(event);
+    this.clearAndMoveFocus(event, hasFocus(event));
+  }
+
+  onClearClick(event: MouseEvent): void {
+    if (this.isUnhandledKeyPress(event)) this.clearAndMoveFocus(event, true);
+  }
+
+  /**
+   * 報讀軟體按按鈕時，瀏覽器在同一個工作裡連續送出 mousedown、mouseup、click。click 的 detail 在舊版 Safari 是 0
+   * （跟鍵盤一樣）、在 Chrome 和新版 Safari 是 1（跟滑鼠一樣），所以不能只看 detail，要記住 mousedown 處理過了。
+   * 真的滑鼠放開是之後的工作，那時記號已經清掉，click 的 detail 不是 0，也不會再處理。
+   */
+  private markPressHandled(event: MouseEvent): void {
+    this.pressHandledOn = event.currentTarget;
+    this.zone.runOutsideAngular(() => setTimeout(() => (this.pressHandledOn = null)));
+  }
+
+  private isUnhandledKeyPress(event: MouseEvent): boolean {
+    if (this.pressHandledOn === event.currentTarget) {
+      // 傳到輸入框外框會打開下拉，但焦點不在輸入框
+      event.stopPropagation();
+      return false;
+    }
+    return event.detail === 0;
+  }
+
+  /** 按下的鈕會消失。焦點原本在它上面時，移到同一個位置的下一個移除鈕，沒有就前一個，都沒有就回輸入框 */
+  private removeAndMoveFocus(item: AutocompleteOption, event: MouseEvent, moveFocus: boolean): void {
+    const index = this._selected.findIndex(s => s.value === item.value);
     this.removeItem(item, event);
+    if (!moveFocus) return;
     this.focusAfterClear(() => {
       const buttons = this.el.nativeElement.querySelectorAll('.autocomplete-chip__remove') as NodeListOf<HTMLElement>;
       return buttons[Math.min(index, buttons.length - 1)];
     });
   }
 
-  /** 鍵盤、報讀軟體按「清除全部」（同上）；做完焦點回輸入框 */
-  onClearClick(event: MouseEvent): void {
-    if (event.detail !== 0) return;
-    event.stopPropagation();
+  private clearAndMoveFocus(event: MouseEvent, moveFocus: boolean): void {
+    if (moveFocus) event.stopPropagation();
     this.clearAll(event);
-    this.focusAfterClear(() => undefined);
+    if (moveFocus) this.focusAfterClear(() => undefined);
   }
 
   private focusAfterClear(target: () => HTMLElement | undefined): void {
@@ -266,6 +308,11 @@ export class AutocompleteComponent implements OnDestroy {
       if (active && active !== document.body && !host.contains(active)) return;
       (target() ?? host.querySelector<HTMLElement>('.autocomplete-input'))?.focus();
     });
+  }
+
+  /** 使用端每次給新物件時不重建按鈕，按鈕上的焦點才留得住 */
+  protected trackByValue(_: number, item: AutocompleteOption): string {
+    return item.value;
   }
 
   private openPanel(): void {
