@@ -10,7 +10,8 @@ export const OVERLAY_LEAVE_FALLBACK_MS = 300;
 /** 放回頁面之後、開始播之前，給呼叫端補上複製不到的狀態（例如捲動位置） */
 export type OverlayLeavePrepare = (el: HTMLElement) => void;
 
-export type PlayOverlayLeave = (el: HTMLElement, prepare?: OverlayLeavePrepare) => void;
+/** fallbackMs：動畫比 OVERLAY_LEAVE_FALLBACK_MS 長或一樣長的，要自己給更久的保底時間，不然會提早被移除 */
+export type PlayOverlayLeave = (el: HTMLElement, prepare?: OverlayLeavePrepare, fallbackMs?: number) => void;
 
 /**
  * 取得「播關閉動畫」的函式；這個應用程式不能播時回傳 null。要在建構子或欄位初始值呼叫（需要注入環境）。
@@ -25,7 +26,7 @@ export type PlayOverlayLeave = (el: HTMLElement, prepare?: OverlayLeavePrepare) 
 export function injectOverlayLeave(): PlayOverlayLeave | null {
   if (inject(REMOVE_STYLES_ON_COMPONENT_DESTROY, { optional: true }) !== false) return null;
   const zone = inject(NgZone);
-  return (el, prepare) => zone.runOutsideAngular(() => playOverlayLeave(el, prepare));
+  return (el, prepare, fallbackMs) => zone.runOutsideAngular(() => playOverlayLeave(el, prepare, fallbackMs));
 }
 
 /**
@@ -39,7 +40,7 @@ export function injectOverlayLeave(): PlayOverlayLeave | null {
  *
  * 播放期間面板不能操作、報讀軟體讀不到，也不留 id 與 data-testid（避免跟馬上重開的新面板撞名）。
  */
-export function playOverlayLeave(el: HTMLElement, prepare?: OverlayLeavePrepare): void {
+export function playOverlayLeave(el: HTMLElement, prepare?: OverlayLeavePrepare, fallbackMs = OVERLAY_LEAVE_FALLBACK_MS): void {
   queueMicrotask(() => {
     if (el.isConnected && el.parentNode !== document.body) return;
     if (!el.isConnected) document.body.appendChild(el);
@@ -59,6 +60,6 @@ export function playOverlayLeave(el: HTMLElement, prepare?: OverlayLeavePrepare)
     };
     const onEnd = (e: AnimationEvent) => { if (e.target === el) finish(); };
     el.addEventListener('animationend', onEnd);
-    const timer = setTimeout(finish, OVERLAY_LEAVE_FALLBACK_MS);
+    const timer = setTimeout(finish, fallbackMs);
   });
 }

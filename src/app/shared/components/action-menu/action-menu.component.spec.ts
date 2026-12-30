@@ -2099,6 +2099,29 @@ describe('ActionMenuComponent — 選單模式：按住 Enter 或空白鍵不放
     expect(press('Enter', { repeat: true }).defaultPrevented).toBeFalse();
   });
 
+  it('放開之後，在 window 掛的攔截都拿掉，同一個鍵的連發不再被吃掉', async () => {
+    await openMenu();
+    const live: { type: string; fn: unknown }[] = [];
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    const tracked = (type: string) => ['keydown', 'keyup', 'blur'].includes(type);
+    spyOn(window, 'addEventListener').and.callFake((type: string, fn: EventListenerOrEventListenerObject, opt?: boolean | AddEventListenerOptions) => {
+      if (tracked(type)) live.push({ type, fn });
+      add(type, fn, opt);
+    });
+    spyOn(window, 'removeEventListener').and.callFake((type: string, fn: EventListenerOrEventListenerObject, opt?: boolean | EventListenerOptions) => {
+      const i = live.findIndex((e) => e.type === type && e.fn === fn);
+      if (i >= 0) live.splice(i, 1);
+      remove(type, fn, opt);
+    });
+    press('Enter');
+    fixture.detectChanges();
+    expect(live.map((e) => e.type).sort()).withContext('前提：還按著時有掛攔截').toEqual(['blur', 'keydown', 'keyup']);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+    expect(live.map((e) => e.type)).withContext('放開之後').toEqual([]);
+    expect(press('Enter', { repeat: true }).defaultPrevented).toBeFalse();
+  });
+
   it('收不到放開、又真的按了一次同一個鍵：這一下照常傳下去，之後的連發也不再被吃掉', async () => {
     await openMenu();
     press('Enter');
