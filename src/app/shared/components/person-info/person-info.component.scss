@@ -20,6 +20,8 @@
 .ds-person__units {
   display: flex;
   flex-wrap: wrap;
+  /* 標籤的字跟著外層走，在這裡定住 */
+  font-size: var(--font-size\/md, 14px);
   gap: var(--spacing\/xxs, 4px);
 }
 

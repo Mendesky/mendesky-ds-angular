@@ -75,6 +75,13 @@ describe('PersonInfoComponent', () => {
     expect(host.querySelector('.ds-person__name')!.closest('[aria-hidden]')).toBeNull();
   });
 
+  it('字級固定，不跟著外層放大', () => {
+    host.style.fontSize = '30px';
+    render({ departments: ['台北'], jobTitle: '組長' });
+    const size = (sel: string) => getComputedStyle(host.querySelector(sel)!).fontSize;
+    expect(['.label__text', '.ds-person__name', '.ds-person__details', '.avatar-label'].map(size)).toEqual(['14px', '14px', '12px', '16px']);
+  });
+
   it('不取得焦點', () => {
     render({ departments: ['台北'], extension: '123' });
     expect(host.querySelector('button, a, [tabindex]')).toBeNull();
