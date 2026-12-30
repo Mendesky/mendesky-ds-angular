@@ -26,7 +26,12 @@ describe('StatusDotComponent', () => {
     fixture.detectChanges();
   }
   const svg = () => host.querySelector('svg') as SVGSVGElement;
-  const rgb = () => getComputedStyle(svg()).color.match(/\d+/g)!.slice(0, 3).map(Number);
+  const parse = (color: string) => color.match(/\d+/g)!.slice(0, 3).map(Number);
+  /** 實際畫出來的顏色：實心的取 fill、線條取 stroke（不含圓裡面的勾和驚嘆號） */
+  const drawn = () => [
+    ...Array.from(svg().querySelectorAll('.ds-status-dot__fill'), (el) => parse(getComputedStyle(el).fill)),
+    ...Array.from(svg().querySelectorAll('.ds-status-dot__line'), (el) => parse(getComputedStyle(el).stroke)),
+  ];
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [StatusDotComponent] });
@@ -44,11 +49,43 @@ describe('StatusDotComponent', () => {
     expect(new Set(shapes.values()).size).toBe(5);
   });
 
+  it('每種狀態畫的是自己的形狀和顏色', () => {
+    const parts = (k: StatusKind) => {
+      render(k);
+      return Array.from(svg().children, (el) => `${el.tagName}.${el.getAttribute('class')!.replace('ds-status-dot__', '')}`).join(' ');
+    };
+    const mark = () => svg().querySelector('.ds-status-dot__mark')!.getAttribute('d')!;
+    expect(parts('done')).toBe('circle.fill path.mark');
+    expect(mark()).withContext('勾').toMatch(/^M4\.6 8\.2/);
+    expect(drawn()[0]).withContext('綠').toEqual([90, 140, 44]);
+    expect(parts('part')).toBe('circle.line path.fill');
+    expect(drawn()[0]).withContext('藍').toEqual([40, 126, 169]);
+    expect(parts('empty')).toBe('circle.line');
+    expect(parts('na')).toBe('path.line');
+    expect(parts('warn')).toBe('circle.fill path.mark');
+    expect(mark()).withContext('驚嘆號').toMatch(/^M8 4/);
+    expect(drawn()[0]).withContext('金').toEqual([117, 92, 44]);
+    expect(parts('fail')).toBe('circle.fill path.mark');
+    expect(drawn()[0]).withContext('紅').toEqual([201, 72, 72]);
+  });
+
+  it('不認得的值畫成未完成，不會變成驚嘆號', () => {
+    render('empty');
+    const empty = svg().innerHTML;
+    render(undefined as unknown as StatusKind);
+    expect(svg().innerHTML).toBe(empty);
+  });
+
   it('每種狀態對白底、對選取列底色 #eef9ff 都至少 3:1', () => {
     for (const k of KINDS) {
       render(k);
-      expect(contrast(rgb(), [255, 255, 255])).withContext(`${k} 白底`).toBeGreaterThanOrEqual(3);
-      expect(contrast(rgb(), [238, 249, 255])).withContext(`${k} 選取列`).toBeGreaterThanOrEqual(3);
+      expect(drawn().length).withContext(k).toBeGreaterThan(0);
+      for (const c of drawn()) {
+        expect(contrast(c, [255, 255, 255])).withContext(`${k} 白底`).toBeGreaterThanOrEqual(3);
+        expect(contrast(c, [238, 249, 255])).withContext(`${k} 選取列`).toBeGreaterThanOrEqual(3);
+      }
+      const mark = svg().querySelector('.ds-status-dot__mark');
+      if (mark) expect(contrast(parse(getComputedStyle(mark).stroke), drawn()[0])).withContext(`${k} 圓裡的圖形`).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -57,6 +94,9 @@ describe('StatusDotComponent', () => {
     expect(svg().getAttribute('aria-hidden')).toBe('true');
     expect(host.textContent!.trim()).toBe('狀態文字');
     expect(host.getBoundingClientRect().width).toBeLessThanOrEqual(16);
+    const sr = host.querySelector<HTMLElement>('.ds-status-dot__sr')!;
+    expect(sr.closest('[aria-hidden="true"]')).toBeNull();
+    expect(sr.checkVisibility({ checkVisibilityCSS: true } as CheckVisibilityOptions)).withContext('報讀軟體讀得到').toBeTrue();
   });
 
   it('showLabel：文字出現在點的右邊，只有一份', () => {

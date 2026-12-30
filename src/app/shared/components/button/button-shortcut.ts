@@ -7,7 +7,8 @@ const MAC_MODIFIERS = '⌘⇧⌥⌃';
  * 2. 沒有「+」：⌘ ⇧ ⌥ ⌃ 各自一框，其餘連在一起的字合成一框，例 `⌘⇧P` → ⌘、⇧、P。
  * 3. 其他字串整段一框，例 `F5`。空字串或只有空白 → 沒有框。
  *
- * 不從 src/index.ts 匯出：這是按鈕內部的拆法，不是對外 API。
+ * 不從 src/index.ts 匯出：這是內部的拆法，不是對外 API。
+ * app-keycap 的 keys 字串也用它拆（keycap/key-name.ts 的 splitKeys），改拆法時兩邊都要看。
  */
 export function splitShortcut(shortcut: string): string[] {
   const s = shortcut.trim();

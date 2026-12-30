@@ -8,7 +8,8 @@
     aria-hidden="true"
     focusable="false"
   >
-    @switch (status) {
+    <!-- fail 跟 warn 同一個形狀；不認得的值當成 empty，跟顏色的退路一致 -->
+    @switch (status === 'fail' ? 'warn' : status) {
       @case ('done') {
         <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
         <path class="ds-status-dot__mark" d="M4.6 8.2 7 10.6l4.4-4.9" stroke-linecap="round" stroke-linejoin="round" [attr.stroke-width]="stroke"></path>
@@ -20,13 +21,12 @@
       @case ('na') {
         <path class="ds-status-dot__line" d="M3.5 8h9" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
       }
-      @case ('empty') {
-        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="radius" [attr.stroke-width]="stroke"></circle>
-      }
-      @default {
-        <!-- warn、fail：圓加驚嘆號 -->
+      @case ('warn') {
         <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
         <path class="ds-status-dot__mark" d="M8 4v4.6M8 11.7v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+      }
+      @default {
+        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="radius" [attr.stroke-width]="stroke"></circle>
       }
     }
   </svg>

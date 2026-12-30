@@ -38,7 +38,7 @@ export * from './app/shared/components/inline-edit/inline-edit.component';
 export * from './app/shared/components/input/input.component';
 export * from './app/shared/components/kanban-minimap/kanban-minimap.component';
 export * from './app/shared/components/keyboard-help/keyboard-help.component';
-export * from './app/shared/components/keycap/key-name';
+export { keyFace, keyName, type KeyPlatform } from './app/shared/components/keycap/key-name';
 export * from './app/shared/components/keycap/keycap.component';
 export * from './app/shared/components/label/label.component';
 export * from './app/shared/components/list-tag/list-tag.component';
