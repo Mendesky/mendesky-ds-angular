@@ -766,6 +766,35 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
   const RED = 'rgb(201, 72, 72)';
   const nextFrame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
+  it('用輸入法選字時按 ↑↓ 不增減數字；沒在選字時照舊', () => {
+    const r = render();
+    typeText(r, '5');
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      for (const k of ['ArrowUp', 'ArrowDown']) {
+        const e = new KeyboardEvent('keydown', { key: k, cancelable: true, ...init });
+        r.field.dispatchEvent(e);
+        r.f.detectChanges();
+        expect(e.defaultPrevented).withContext(k).toBeFalse();
+        expect(value(r)).withContext(k).toBe('5');
+      }
+      const outer = jasmine.createSpy('outer');
+      document.addEventListener('keydown', outer);
+      try {
+        document.body.appendChild(r.f.nativeElement);
+        for (const k of [{ key: 'Enter' }, { key: 'Escape' }, { key: 'Process', code: 'Escape' }]) {
+          r.field.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...k, ...init }));
+        }
+        expect(outer).withContext('選字中的 Enter、Esc 不往外傳').not.toHaveBeenCalled();
+        r.field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(outer).withContext('沒在選字的 Esc 照舊往外傳').toHaveBeenCalledTimes(1);
+      } finally {
+        document.removeEventListener('keydown', outer);
+      }
+    }
+    key(r, 'ArrowUp');
+    expect(value(r)).toBe('6');
+  });
+
   it('外框：高度 L 40、M 36（預設）、S 32，圓角 8px', () => {
     const { box } = render();
     expect(box.getBoundingClientRect().height).toBe(36);

@@ -248,6 +248,32 @@ describe('TemplateEditorComponent — %% autocomplete', () => {
     expect(openAtSpy).not.toHaveBeenCalled();
   });
 
+  it('面板開著、用輸入法選字時：Enter 不插入變數、↑↓ 不移動、Esc 不關面板；選完字 Enter 照舊插入', () => {
+    const tn = setEditorText('%%', 2);
+    component.onInput();
+    const p = panel() as unknown as { isOpen: boolean; inline: boolean; selectActive(): void; moveActive(d: number): void; close(): void };
+    expect(p.isOpen && p.inline).withContext('前提：面板開著').toBeTrue();
+    const select = spyOn(p, 'selectActive');
+    const move = spyOn(p, 'moveActive');
+    const close = spyOn(p, 'close');
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      for (const key of ['Enter', 'ArrowDown', 'ArrowUp', 'Escape']) {
+        const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+        const outer = jasmine.createSpy('outer');
+        document.addEventListener('keydown', outer);
+        tn.parentElement!.dispatchEvent(e);
+        document.removeEventListener('keydown', outer);
+        expect(e.defaultPrevented).withContext(key).toBeFalse();
+        expect(outer).withContext(`${key}：Enter、Esc 不往外傳，↑↓ 照舊`).toHaveBeenCalledTimes(key.startsWith('Arrow') ? 1 : 0);
+      }
+    }
+    expect(select).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    tn.parentElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
   it('（bug）末尾插入變數 → chip 後有 text node、游標落在 chip 之後（非跳開頭）', () => {
     setEditorText('結尾測試', 4); // 游標在末尾
     component.insertVariable('DefaultFromName');
@@ -602,6 +628,18 @@ describe('TemplateEditorComponent — Backspace 刪除前方 chip（自訂 handl
     expect(chips().length).withContext('chip 應被移除').toBe(0);
     expect(ev.defaultPrevented).withContext('必須 preventDefault，否則瀏覽器會再做一次 normalize').toBeTrue();
     expect(emitted).withContext('要走 onInput 觸發 emit，否則後端不會知道').toBe('前綴');
+  });
+
+  it('用輸入法選字時按 Backspace（改還沒定的字）→ 不刪前面的 chip、不攔預設行為；選完字再按才刪', () => {
+    setCaret(chips()[0].nextSibling!, 0);
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      const ev = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true, ...init });
+      editorEl().dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBeFalse();
+      expect(chips().length).toBe(1);
+    }
+    pressBackspace();
+    expect(chips().length).toBe(0);
   });
 
   it('游標在編輯器元素層、前一個子節點是 chip → 同樣刪掉', () => {

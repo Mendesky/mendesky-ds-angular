@@ -11,6 +11,7 @@ import { ButtonComponent } from '../button/button.component';
 import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
 import { detectInlineTrigger } from '@mendesky/ds';
 import { splitTemplateVarRe, fullTemplateVarRe, endTemplateVarRe, globalTemplateVarRe } from '@mendesky/ds';
+import { yieldToIme } from '../../services/ime-key';
 
 /** 自訂拖曳型別：只用來讓瀏覽器承認這是合法拖曳，不設 text/plain（避免把 `%Key%` 字面
  *  字串灑進外部 drop target，例如讀 text/plain 決定重排的宿主清單）。 */
@@ -537,6 +538,8 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   onKeydown(event: KeyboardEvent): void {
+    // 選字中的 Backspace 是改輸入法還沒定的字，也不能拿去刪前面的變數
+    if (yieldToIme(event)) return;
     // Backspace 先於 autocomplete 判斷：面板沒開時下面那行會直接 return，chip 刪除就永遠不會執行
     if (event.key === 'Backspace' && this._deleteChipBeforeCaret(event)) return;
 

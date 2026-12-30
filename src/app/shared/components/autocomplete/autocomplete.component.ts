@@ -9,6 +9,7 @@ import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive'
 import { AutocompletePanelComponent } from './autocomplete-panel.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
+import { yieldToIme } from '../../services/ime-key';
 
 export type AutocompleteSize = 'S' | 'M' | 'L';
 
@@ -124,7 +125,7 @@ export class AutocompleteComponent implements OnDestroy {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (this.disabled) return;
+    if (this.disabled || yieldToIme(event)) return;
     const opts = this.filteredOptions;
 
     switch (event.key) {

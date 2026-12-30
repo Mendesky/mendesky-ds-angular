@@ -12,6 +12,7 @@ import { TemplateVarDef, TemplateVarContext } from '@mendesky/ds';
 import { TEMPLATE_VAR_GROUPS, TEMPLATE_VAR_CONTEXT_TEXT } from './template-var-panel.tokens';
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import { injectRunAfterRender } from '../../services/run-after-render';
+import { isImeKey } from '../../services/ime-key';
 
 /**
  * 面板關閉的原因：
@@ -189,7 +190,9 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
   };
 
   private readonly _onKeydown = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !this.showPanel) return;
+    // 用輸入法選字時按 Esc 是取消選字：不關面板，也不往外傳（外層對話框不跟著關）。有的瀏覽器選字時 key 是 "Process"，看 code
+    const composing = isImeKey(e);
+    if (!this.showPanel || (e.key !== 'Escape' && !(composing && e.code === 'Escape'))) return;
     if (this.inline) {
       // %% 模式焦點在編輯器時，鍵盤由使用端路由；焦點在面板裡（情境下拉）時才由面板關。
       // 下拉的選項清單開著時，Esc 先給下拉收起
@@ -198,12 +201,12 @@ export class TemplateVarPanelComponent implements OnDestroy, OnChanges {
       if (document.querySelector('app-select-panel:not(.ds-overlay-leaving)')) {
         // 這次 Esc 給下拉收起清單；下拉收起後會讓自己失焦，焦點掉到 body。先記下來，
         // 下一次 Esc 才認得出「焦點還算在面板裡」（不靠 focusout：視窗沒有焦點時瀏覽器不發焦點事件）
-        this._focusDroppedFromPanel = true;
+        if (!composing) this._focusDroppedFromPanel = true;
         return;
       }
     }
     e.stopPropagation();
-    this.closePanel('esc');
+    if (!composing) this.closePanel('esc');
   };
 
   private readonly _onScroll = (e: Event) => {
