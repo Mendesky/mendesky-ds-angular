@@ -1,0 +1,10 @@
+<span
+  class="ds-channel-icon"
+  [class.ds-channel-icon--on]="state === 'on'"
+  [style.width.px]="size"
+  [style.height.px]="size"
+  aria-hidden="true"
+>
+  <svg [attr.width]="glyphSize" [attr.height]="glyphSize" viewBox="0 0 24 24" fill="none" focusable="false" [innerHTML]="glyph"></svg>
+</span>
+<span [class.ds-channel-icon__label]="showLabel" [class.ds-channel-icon__sr]="!showLabel">{{ label }}</span>
