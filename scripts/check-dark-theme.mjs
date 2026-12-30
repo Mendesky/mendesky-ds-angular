@@ -146,6 +146,25 @@ export async function checkDarkTheme(dir) {
       }
       await page.close();
     }
+    // 日期面板：打開、選一格，再打開量（選中的格子要有才算量到）
+    {
+      const id = 'date-picker--default';
+      const page = await open(id, '.dp-trigger');
+      await page.locator('.dp-trigger').click();
+      await page.locator('.cell-btn:not(:disabled)').first().click();
+      await page.waitForSelector('.dp-panel', { state: 'detached' });
+      await page.locator('.dp-trigger').click();
+      await page.waitForSelector('.cell-btn--selected');
+      for (const [sel, atLeast] of [['.cell-btn:not(:disabled)', 12], ['.cell-btn--selected', 1], ['.dp-panel__header-label', 1]]) {
+        const found = await readAll(page, sel);
+        if (found.length < atLeast) failures.push(`${id} ${sel}：只量到 ${found.length} 個，至少要 ${atLeast} 個`);
+        for (const r of found) add(`${id} ${sel} ${r.text}`, r, 4.5);
+      }
+      const cell = page.locator('.cell-btn:not(:disabled):not(.cell-btn--selected)').first();
+      if (!(await hoverOn(cell))) failures.push(`${id}：格子的 :hover 沒有套上`);
+      for (const r of await readAll(page, '.cell-btn:hover')) add(`${id} 格子滑過 ${r.text}`, r, 4.5);
+      await page.close();
+    }
     const readButton = (page, sel) => page.evaluate((sel) => {
       const btn = document.querySelector(sel);
       const layers = [];
