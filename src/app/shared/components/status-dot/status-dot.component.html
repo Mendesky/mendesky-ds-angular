@@ -8,8 +8,8 @@
     aria-hidden="true"
     focusable="false"
   >
-    <!-- fail 跟 warn 同一個形狀；不認得的值當成 empty，跟顏色的退路一致 -->
-    @switch (status === 'fail' ? 'warn' : status) {
+    <!-- 不認得的值當成 empty，跟顏色的退路一致 -->
+    @switch (status) {
       @case ('done') {
         <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
         <path class="ds-status-dot__mark" d="M4.6 8.2 7 10.6l4.4-4.9" stroke-linecap="round" stroke-linejoin="round" [attr.stroke-width]="stroke"></path>
@@ -22,11 +22,17 @@
         <path class="ds-status-dot__line" d="M3.5 8h9" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
       }
       @case ('warn') {
+        <!-- 同色的描邊只用來把三個角變圓 -->
+        <path class="ds-status-dot__fill ds-status-dot__line" d="M8 2.2 14.3 13.4H1.7Z" stroke-linejoin="round" stroke-width="2"></path>
+        <path class="ds-status-dot__mark" d="M8 5.8v3.6M8 12v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+      }
+      @case ('fail') {
         <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
         <path class="ds-status-dot__mark" d="M8 4v4.6M8 11.7v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
       }
       @default {
-        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="radius" [attr.stroke-width]="stroke"></circle>
+        <!-- 虛線圓：還沒開始。轉一點角度，讓一段線正好在最上面 -->
+        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="dash.r" [attr.stroke-width]="dash.width" [attr.stroke-dasharray]="dash.array" [attr.transform]="dash.turn"></circle>
       }
     }
   </svg>

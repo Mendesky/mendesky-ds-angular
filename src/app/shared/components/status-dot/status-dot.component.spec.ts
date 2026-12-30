@@ -39,20 +39,19 @@ describe('StatusDotComponent', () => {
     host = fixture.nativeElement;
   });
 
-  it('形狀不只靠顏色分辨：除了 warn 和 fail 相同，其他每種都不一樣', () => {
+  it('形狀不只靠顏色分辨：六種都不一樣', () => {
     const shapes = new Map<StatusKind, string>();
     for (const k of KINDS) {
       render(k);
       shapes.set(k, Array.from(svg().children).map((el) => el.outerHTML).join(''));
     }
-    expect(shapes.get('warn')).toBe(shapes.get('fail'));
-    expect(new Set(shapes.values()).size).toBe(5);
+    expect(new Set(shapes.values()).size).toBe(6);
   });
 
   it('每種狀態畫的是自己的形狀和顏色', () => {
     const parts = (k: StatusKind) => {
       render(k);
-      return Array.from(svg().children, (el) => `${el.tagName}.${el.getAttribute('class')!.replace('ds-status-dot__', '')}`).join(' ');
+      return Array.from(svg().children, (el) => `${el.tagName}.${el.getAttribute('class')!.replace(/ds-status-dot__/g, '')}`).join(' ');
     };
     const mark = () => svg().querySelector('.ds-status-dot__mark')!.getAttribute('d')!;
     expect(parts('done')).toBe('circle.fill path.mark');
@@ -61,10 +60,13 @@ describe('StatusDotComponent', () => {
     expect(parts('part')).toBe('circle.line path.fill');
     expect(drawn()[0]).withContext('藍').toEqual([40, 126, 169]);
     expect(parts('empty')).toBe('circle.line');
+    expect(svg().querySelector('circle')!.getAttribute('stroke-dasharray')).withContext('虛線').toMatch(/^[\d.]+ [\d.]+$/);
+    render('part');
+    expect(svg().querySelector('circle')!.hasAttribute('stroke-dasharray')).withContext('半圓的外圈是實線').toBeFalse();
     expect(parts('na')).toBe('path.line');
-    expect(parts('warn')).toBe('circle.fill path.mark');
-    expect(mark()).withContext('驚嘆號').toMatch(/^M8 4/);
-    expect(drawn()[0]).withContext('金').toEqual([117, 92, 44]);
+    expect(parts('warn')).toBe('path.fill line path.mark');
+    expect(mark()).withContext('驚嘆號').toMatch(/^M8 5\.8/);
+    expect(drawn()[0]).withContext('橘').toEqual([194, 101, 10]);
     expect(parts('fail')).toBe('circle.fill path.mark');
     expect(drawn()[0]).withContext('紅').toEqual([201, 72, 72]);
   });
