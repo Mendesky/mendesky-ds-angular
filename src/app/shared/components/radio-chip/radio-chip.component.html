@@ -2,6 +2,7 @@
   class="chip"
   role="button"
   [attr.tabindex]="isDisabled ? -1 : 0"
+  [attr.aria-label]="text || null"
   [attr.aria-pressed]="selected"
   [attr.aria-disabled]="isDisabled || null"
   [ngClass]="hostClasses"
@@ -21,6 +22,7 @@
     *ngIf="showCancel && selected"
     type="button"
     class="chip__cancel"
+    [attr.aria-label]="cancelLabel"
     [disabled]="isDisabled"
     (click)="onCancel($event)">
     <app-icon name="No-X-Cancel" size="16"></app-icon>

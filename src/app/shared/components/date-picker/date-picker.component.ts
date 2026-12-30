@@ -321,7 +321,7 @@ export class DatePickerComponent implements ControlValueAccessor, OnDestroy {
   /**
    * 用 Esc 關掉面板後，按住不放的連發（keydown 的 repeat 為 true）也不往外傳，不然外層視窗會一直收到 Esc。
    * 放開 Esc、按了新的一下 Esc、視窗失去焦點、或元件被移除時停止。
-   * 跟 Action Menu 擋連發同一個做法（action-menu.component.ts 的 swallowRepeatsUntilKeyup）：掛在 window 的捕獲階段、跑在 NgZone 外。
+   * 跟 Action Menu 擋連發同一個做法（services/key-repeat.ts 的 swallowRepeatsUntilKeyup）：掛在 window 的捕獲階段、跑在 NgZone 外。
    */
   private swallowEscapeRepeats(): void {
     this.stopSwallowingEscape?.();
