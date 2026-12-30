@@ -212,8 +212,8 @@ export const ShortcutKeys: Story = {
 
 const SHORTCUT_APPEARANCES: Array<[string, string]> = [
   ['filled', 'primary'], ['filled', 'success'], ['filled', 'danger'], ['filled', 'neutral'],
-  ['tonal', 'primary'], ['tonal', 'neutral'],
-  ['outlined', 'primary'], ['outlined', 'success'], ['outlined', 'neutral'],
+  ['tonal', 'primary'], ['tonal', 'neutral'], ['tonal', 'danger'],
+  ['outlined', 'primary'], ['outlined', 'success'], ['outlined', 'neutral'], ['outlined', 'danger'],
   ['ghost', 'primary'], ['ghost', 'neutral'], ['ghost', 'danger'],
   ['elevated', 'primary'],
 ];
@@ -261,7 +261,7 @@ const DARK_BLUE_APPEARANCES: Array<[string, string]> = [
 ];
 
 /**
- * 雙行模式：快速鍵提示排在說明下面一行，框不被壓扁。13 種外觀各一顆：滑過、按下時標題和說明換回按鈕的文字色，每種外觀都套到。
+ * 雙行模式：快速鍵提示排在說明下面一行，框不被壓扁。15 種外觀各一顆：滑過、按下時標題和說明換回按鈕的文字色，每種外觀都套到。
  * 最後一顆是停用但可點：滑過、按下（含鍵盤按住）時，標題和說明都不換色。
  */
 export const ShortcutWithDescription: Story = {
@@ -323,11 +323,11 @@ export const FullWidth: Story = {
 };
 
 // ── 處理中（loading）─────────────────────────────────
-/** 13 種外觀 × 處理中。2026-12-11 起處理中不設原生 disabled，外觀由 .btn--loading 自己給；scripts/check-button-loading.mjs 量這裡 */
+/** 15 種外觀 × 處理中。2026-12-11 起處理中不設原生 disabled，外觀由 .btn--loading 自己給；scripts/check-button-loading.mjs 量這裡 */
 const LOADING_APPEARANCES: Array<[string, string]> = [
   ['filled', 'primary'], ['filled', 'success'], ['filled', 'danger'], ['filled', 'neutral'],
-  ['tonal', 'primary'], ['tonal', 'neutral'],
-  ['outlined', 'primary'], ['outlined', 'success'], ['outlined', 'neutral'],
+  ['tonal', 'primary'], ['tonal', 'neutral'], ['tonal', 'danger'],
+  ['outlined', 'primary'], ['outlined', 'success'], ['outlined', 'neutral'], ['outlined', 'danger'],
   ['ghost', 'primary'], ['ghost', 'neutral'], ['ghost', 'danger'],
   ['elevated', 'primary'],
 ];
@@ -435,7 +435,7 @@ export const DisabledReason: Story = {
   }),
 };
 
-/** 13 種外觀、5 種尺寸、各種內容 × 停用而且有原因：外觀都跟原生停用一樣。scripts/check-disabled-reason.mjs 量這裡 */
+/** 15 種外觀、5 種尺寸、各種內容 × 停用而且有原因：外觀都跟原生停用一樣。scripts/check-disabled-reason.mjs 量這裡 */
 export const DisabledReasonAppearances: Story = {
   name: '停用：滑過顯示原因（各種外觀）',
   render: () => ({
