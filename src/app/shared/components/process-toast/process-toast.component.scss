@@ -1,4 +1,20 @@
+@use '../../../../styles/mixins' as mx;
 @use '../../../../styles/breakpoints' as bp;
+
+// 只有深色不一樣的顏色
+:host {
+  --pt-bg: var(--surface\/card, #ffffff);
+  --pt-hover: #d1d1d1;
+  --pt-press: #bdbdbd;
+  --pt-press-ink: var(--color\/grey\/100, #333333);
+}
+
+@include mx.dark {
+  --pt-bg: var(--surface\/panel, #232932);
+  --pt-hover: var(--border\/primary-dark, #3a424d);
+  --pt-press: var(--border\/primary-darker, #4b5461);
+  --pt-press-ink: var(--text\/title, #eef1f5);
+}
 
 .toast {
   position: fixed;
@@ -38,8 +54,8 @@
 }
 
 .toast--running {
-  background: #ffffff;
-  color: #686868;
+  background: var(--pt-bg);
+  color: var(--text\/body, #686868);
 }
 
 .toast--success {
@@ -54,8 +70,8 @@
 
 /* loading：中性白底灰字（進行中，非成功/失敗），以旋轉 spinner 表達 */
 .toast--loading {
-  background: #ffffff;
-  color: #686868;
+  background: var(--pt-bg);
+  color: var(--text\/body, #686868);
 }
 
 /* 進行中轉圈是 app-spinner（DS-12），大小跟成功、失敗圖示一樣（S 24、M 36）；顏色繼承 loading 的灰字 */
@@ -159,7 +175,7 @@
 .toast--running .toast__action {
   color: var(--text\/secondary, #535353);
 
-  &:hover { background: #d1d1d1; } /* 白疊 18% 黑 */
+  &:hover { background: var(--pt-hover); } /* 白疊 18% 黑 */
 
   /* 寫在 :hover 後面、具體度相同：焦點和滑過同時發生時以焦點為準 */
   &:focus-visible {
@@ -168,8 +184,8 @@
   }
 
   &:active {
-    background: #bdbdbd; /* 白疊 26% 黑 */
-    color: var(--color\/grey\/100, #333333);
+    background: var(--pt-press); /* 白疊 26% 黑 */
+    color: var(--pt-press-ink);
   }
 
   /* 用鍵盤按下（焦點＋按下）也以焦點為準：藍框在 #bdbdbd 上只有 1.64:1 */

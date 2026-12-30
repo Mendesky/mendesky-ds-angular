@@ -124,6 +124,23 @@ export const CASES = [
   ['progress-bar--default', '.ds-progress__fill', 3, 1, 'fill'],
   ['process-modal--running-open', '.process-modal__text', 4.5, 1],
   ['process-modal--congratulation-open', '.process-modal__text', 4.5, 1],
+  // ── 編輯器、文件預覽、看板縮圖、提示訊息 ──
+  ['rich-text-editor--default', '.rte__body', 3, 1, 'border'],
+  ['rich-text-editor--default', '.ProseMirror h3, .ProseMirror p', 4.5, 3],
+  ['rich-text-editor--default', '.rte__toolbar svg', 3, 8],
+  ['rich-text-editor--table-structure-editing', '.ProseMirror th, .ProseMirror td', 4.5, 6],
+  ['template-editor--default', '.te-box', 3, 1, 'border'],
+  ['template-editor--default', '.te-field', 4.5, 1],
+  ['template-editor--default', '.tpl', 4.5, 2],
+  ['template-editor--error-state', '.te-box', 3, 1, 'border'],
+  ['doc-preview--pdf-error', '.doc-preview-error-card span', 4.5, 1],
+  ['doc-preview--default', '.doc-preview-nav button:not(:disabled) svg', 3, 2],
+  ['kanban-minimap--default', '.minimap--visible', 3, 1, 'border'],
+  ['kanban-minimap--default', '.minimap-viewport', 3, 1, 'border'],
+  ['po-process--all-statuses', '.po-process__text', 4.5, 4],
+  ['process-toast--action-types', '.toast__action', 4.5, 4],
+  ['process-toast--action-types', '.toast--loading, .toast--running', 4.5, 1],
+  ['channel-icon--states', '.ds-channel-icon', 3, 6],
 ];
 /** 滑鼠狀態：[範例, 說明, 滑鼠移到哪個元素, 狀態, 先做什麼, 量哪些 [選擇器, 門檻, 量什麼]]。狀態 hover、press 用真的滑鼠，focus 用鍵盤的 Tab。
  *  先做什麼：不寫是直接量，填選擇器是先點它。每一格都要量到，沒量到會紅 */
@@ -183,6 +200,14 @@ export const STATE_CASES = [
     ['sort-header--default', '排序標題', '.ds-sort-header', state, null, [['.ds-sort-header__label', 4.5]]],
   ]),
   ['tabs--default', '頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'outline']]],
+  ['rich-text-editor--default', '編輯器 輸入中', '.ProseMirror', 'rest', '.ProseMirror', [['.rte__body:focus-within', 3, 'border']]],
+  ['template-editor--default', '範本編輯器', '.te-box', 'hover', null, [['.te-box', 3, 'border']]],
+  ['template-editor--select-chip', '範本編輯器 下拉標籤', '.tpl--select', 'hover', null, [['.tpl--select:hover', 4.5]]],
+  ...['hover', 'press'].flatMap((state) => [
+    ['template-editor--default', '變數面板', '.tvp-chip', state, '.tvp-trigger', [['.tvp-chip__label', 4.5], ['.tvp-chip__key', 4.5]]],
+    ['process-toast--action-types', '處理中訊息的按鈕', ':is(.toast--loading, .toast--running) .toast__action', state, null, [[':is(.toast--loading, .toast--running) .toast__action', 4.5]]],
+  ]),
+  ['template-editor--default', '變數面板的搜尋欄', '.tvp-search', 'rest', '.tvp-trigger', [['.tvp-search', 3, 'border'], ['.tvp-search', 4.5, 'placeholder'], ['.tvp-group__label', 4.5]]],
   ['tabs--pill', '膠囊頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'inline-outline']]],
   // 選中、綠底上的白框：畫在裡面，跟自己的底比
   // 第一個標籤是全圓角時，選中的焦點框畫在頁籤外面、托盤上
@@ -219,6 +244,13 @@ export const DARK_VARS = [
   ['side-nav--with-children', 'app-nav-link-panel', ['--nlp-bg', '--nlp-hover'], '.side-nav__item--current'],
   ['stepper--nav-with-statuses', 'app-stepper', ['--stp-done', '--stp-idle', '--stp-locked', '--stp-on-active', '--stp-dot-edge', '--stp-active-hover', '--stp-active-press', '--stp-active-hover-line', '--stp-active-press-line']],
   ['page-skeleton--default', 'app-page-skeleton', ['--pgsk-page']],
+  ['rich-text-editor--default', 'app-rich-text-editor', ['--rte-focus']],
+  ['template-editor--default', 'app-template-editor', ['--te-tpl-bg', '--te-tpl-hover', '--te-tpl-text']],
+  ['template-editor--default', '.tvp-panel', ['--tvp-bg', '--tvp-hover', '--tvp-press', '--tvp-key'], '.tvp-trigger'],
+  ['doc-preview--default', '.doc-preview-overlay', ['--dp-backdrop', '--dp-tray', '--dp-nav', '--dp-nav-line', '--dp-bone', '--dp-shine']],
+  ['kanban-minimap--default', '.minimap', ['--mm-edge', '--mm-body', '--mm-body-edge', '--mm-col', '--mm-col-edge', '--mm-card', '--mm-view-edge']],
+  ['process-toast--action-types', '.toast', ['--pt-bg', '--pt-hover', '--pt-press', '--pt-press-ink']],
+  ['channel-icon--states', 'app-channel-icon', ['--ci-ink']],
   ['breadcrumb--with-switch', 'app-breadcrumb', ['--bc-hover']],
   ['collapsible--appearances', 'app-collapsible', ['--cl-hover']],
   ['number-list--default', 'app-number-list', ['--nl-hover-10', '--nl-hover-20']],
@@ -238,11 +270,14 @@ export const OPAQUE_CASES = [
   ['side-nav--with-children', 'app-nav-link-panel', '--surface/panel', '.side-nav__item--current'],
   ['tabs--pill', '.tabs--pill', '--surface/panel'],
   ['button-group--round-type', '.btn-group--round', '--surface/panel'],
+  ['template-editor--default', '.tvp-panel', '--surface/panel', '.tvp-trigger'],
+  ['doc-preview--default', '.doc-preview-nav', '--surface/panel'],
 ];
 /** 彈窗後面的遮罩，一組一組比：第一個蓋上去要比頁面暗，後一個要比前一個更暗 */
 export const BACKDROP_CASES = [
   [['modal-shell--default', '.modal-backdrop'], ['modal-shell--dark-backdrop', '.modal-backdrop']],
   [['process-modal--running-open', '.process-modal-overlay']],
+  [['doc-preview--default', '.doc-preview-overlay']],
 ];
 /** 載入骨架的閃光條：[範例, 至少幾條]。漸層的每個顏色跟後面的底要看得出來，但不能亮成一片：對比在 SOFT 的範圍裡 */
 export const SHIMMER_CASES = [

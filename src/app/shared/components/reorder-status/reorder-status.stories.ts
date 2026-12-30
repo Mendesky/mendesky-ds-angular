@@ -10,7 +10,7 @@ import { ButtonComponent, ReorderStatusComponent, reorderMessage } from '../../.
   template: `
     <div style="max-width:480px;display:flex;flex-direction:column;gap:12px;padding:12px;border:1px dashed #d3d3d3;border-radius:8px">
       <app-button text="模擬：項目一移到第 3 個" (btnClick)="announce()"></app-button>
-      <div style="color:#686868">報讀區目前的文字：「{{ status?.text }}」</div>
+      <div style="color:var(--text\\/body, #686868)">報讀區目前的文字：「{{ status?.text }}」</div>
       <app-reorder-status></app-reorder-status>
     </div>
     <p style="color:#939393">焦點移到虛線框外面，或滑鼠移出虛線框，報讀區就清空。</p>

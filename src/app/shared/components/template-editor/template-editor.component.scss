@@ -1,3 +1,18 @@
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的顏色
+:host {
+  --te-tpl-bg: rgba(58, 156, 205, 0.1);
+  --te-tpl-hover: rgba(58, 156, 205, 0.18);
+  --te-tpl-text: var(--button\/action, #3a9ccd);
+}
+
+@include mx.dark {
+  --te-tpl-bg: var(--surface\/selected, #12303f);
+  --te-tpl-hover: var(--button\/primary-pressed, #0f4a67);
+  --te-tpl-text: var(--text\/link, #79d1fc);
+}
+
 /* ── Wrapper ── */
 .te-wrap {
   display: flex;
@@ -11,7 +26,7 @@
   display: flex;
   align-items: flex-start;
   background: var(--input\/background, #ffffff);
-  border: 1px solid var(--border\/primary, #e7e7e7);
+  border: 1px solid var(--border\/control, #e7e7e7);
   border-radius: var(--radious\/md, 8px);
   padding: 4px 16px 4px 20px;
   box-sizing: border-box;
@@ -50,8 +65,8 @@
   display: inline;
   padding: 1px 6px;
   border-radius: var(--radious\/sm, 4px);
-  background: rgba(58, 156, 205, 0.1);
-  color: var(--button\/action, #3a9ccd);
+  background: var(--te-tpl-bg);
+  color: var(--te-tpl-text);
   font-weight: 600;
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
   border: 1px solid rgba(58, 156, 205, 0.18);
@@ -82,7 +97,7 @@
   }
 
   &.tpl--empty {
-    background: var(--color\/white\/20, #f1f3f5);
+    background: var(--surface\/subtle, #f1f3f5);
     color: var(--text\/secondary, #535353);
     border-color: var(--border\/primary-dark, #d3d3d3);
     font-weight: 600;
@@ -96,7 +111,7 @@
     gap: 2px;
 
     &:hover {
-      background: rgba(58, 156, 205, 0.18);
+      background: var(--te-tpl-hover);
     }
 
     .tpl__caret {
@@ -116,12 +131,12 @@
 
 /* Actived（有內容，未聚焦） */
 .te-wrap--actived .te-box {
-  border-color: var(--border\/primary-dark, #d3d3d3);
+  border-color: var(--border\/control-strong, #d3d3d3);
 }
 
 /* Focus */
 .te-wrap--focus .te-box {
-  border-color: var(--border\/primary-dark, #d3d3d3);
+  border-color: var(--border\/control-strong, #d3d3d3);
   outline: 2px solid var(--focus-ring-color, #3a9ccd);
   outline-offset: 0;
   box-shadow: none;
@@ -129,7 +144,7 @@
 
 /* Error */
 .te-wrap--error .te-box {
-  border-color: var(--button\/error, #c94848);
+  border-color: var(--border\/error, #c94848);
 }
 
 /* Disabled */
