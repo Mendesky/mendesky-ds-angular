@@ -54,7 +54,8 @@ describe('DocPreviewComponent — 使用端開了合併檢查（eventCoalescing�
 
   afterEach(async () => {
     cleanup();
-    await Promise.resolve();
+    // 結束時還開著的那一份也會淡出 0.3 秒，這段時間擋著 Esc。等它過了，不影響下一個測試
+    await new Promise((r) => setTimeout(r, 350));
     document.querySelectorAll('.doc-preview-overlay').forEach((el) => el.remove());
   });
 

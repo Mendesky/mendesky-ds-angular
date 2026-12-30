@@ -187,6 +187,25 @@ describe('DocPreviewComponent — 開啟和關閉的漸變', () => {
     expect(host.shellEscapes).toBe(1);
   });
 
+  for (const [how, close] of [
+    ['按 Esc', async () => { await press('Escape'); release('Escape'); }],
+    ['點背景', async () => { find(LIVE)!.click(); fixture.detectChanges(); await flush(); }],
+  ] as const) {
+    it(`${how}關閉，淡出途中按下 Esc、按住到淡出播完之後：連發不會關到底下的視窗，放開再按一次才會`, async () => {
+      create();
+      await close();
+      tick(100);
+      await press('Escape');
+      await press('Escape', { repeat: true });
+      tick(1000);
+      await press('Escape', { repeat: true });
+      expect([host.shellEscapes, host.windowEscapes]).toEqual([0, 0]);
+      release('Escape');
+      await press('Escape');
+      expect(host.shellEscapes).toBe(1);
+    });
+  }
+
   it('上面疊了別的視窗、或輸入法選字中：Esc 不關檢視視窗', async () => {
     create();
     await press('Escape', { isComposing: true });
