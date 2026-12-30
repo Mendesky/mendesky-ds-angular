@@ -60,7 +60,7 @@ export const Default: Story = {
 export const AllColors: Story = {
   render: () => ({
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:8px;padding:16px;background:#f8f9fa;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;padding:16px;background:var(--surface\\/card, #ffffff);">
         <app-label color="LightWhite"  size="L" text="LightWhite"></app-label>
         <app-label color="White"       size="L" text="White"></app-label>
         <app-label color="GreyOutline" size="L" text="GreyOutline"></app-label>
@@ -79,6 +79,27 @@ export const AllColors: Story = {
         <app-label color="Red"         size="L" text="Red（回補）"></app-label>
         <app-label color="Error"       size="L" text="Error"></app-label>
         <app-label color="Transparent" size="L" text="Transparent"></app-label>
+        <app-label color="GreenOutline" size="L" text="GreenOutline"></app-label>
+        <app-label color="Purple"      size="L" text="Purple"></app-label>
+      </div>
+    `,
+    moduleMetadata: { imports: [LabelComponent] },
+  }),
+};
+
+// ── 圖示與編號（scripts/check-dark-theme.mjs 在這頁量圖示和編號的深色對比）──────
+export const IconsAndNumbers: Story = {
+  name: '圖示與編號',
+  render: () => ({
+    template: `
+      <div style="display:flex;flex-wrap:wrap;gap:8px;padding:16px;background:var(--surface\\/card, #ffffff);">
+        <app-label color="White"        size="L" text="White"        [showLeftIcon]="true" [showNumberedList]="true"></app-label>
+        <app-label color="Grey25"       size="L" text="Grey25"       [showLeftIcon]="true" [showNumberedList]="true"></app-label>
+        <app-label color="Transparent"  size="L" text="Transparent"  [showLeftIcon]="true" [showNumberedList]="true"></app-label>
+        <app-label color="LightWhite"   size="L" text="LightWhite"   [showLeftIcon]="true"></app-label>
+        <app-label color="SoftBlue"     size="L" text="SoftBlue"     [showLeftIcon]="true"></app-label>
+        <app-label color="Red"          size="L" text="Red"          [showLeftIcon]="true"></app-label>
+        <app-label color="GreenOutline" size="L" text="GreenOutline" [showLeftIcon]="true"></app-label>
       </div>
     `,
     moduleMetadata: { imports: [LabelComponent] },
@@ -120,7 +141,7 @@ export const Round: Story = {
   name: '全圓角',
   render: () => ({
     template: `
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:#f8f9fa;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:var(--surface\\/card, #ffffff);">
         <app-label color="White"       size="XXS" shape="round" text="10000001"></app-label>
         <app-label color="GreyOutline" size="XXS" shape="round" text="GreyOutline"></app-label>
         <app-label color="LightWhite"  size="XXS" shape="round" text="LightWhite"></app-label>

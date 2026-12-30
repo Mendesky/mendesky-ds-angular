@@ -31,7 +31,7 @@ export const Platforms: Story = {
   render: () => ({
     props: { combos: ['Mod+Enter', 'Alt+P', 'Esc'] },
     template: `
-      <div style="display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:12px;font-size:12px;color:#686868;">
+      <div style="display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:12px;font-size:12px;color:var(--text\\/body, #686868);">
         <span></span><span>Mac</span><span>其他</span>
         @for (c of combos; track c) {
           <span>{{ c }}</span>
@@ -49,7 +49,7 @@ export const WithText: Story = {
   name: '按鍵加說明',
   render: () => ({
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:#686868;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--text\\/body, #686868);">
         <span style="display:inline-flex;align-items:center;gap:4px;"><app-keycap [keys]="['↑']"></app-keycap><app-keycap [keys]="['↓']"></app-keycap>換列</span>
         <span style="display:inline-flex;align-items:center;gap:4px;"><app-keycap keys="Enter"></app-keycap>開啟</span>
         <span style="display:inline-flex;align-items:center;gap:4px;"><app-keycap keys="Esc"></app-keycap>關閉</span>
