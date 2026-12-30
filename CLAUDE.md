@@ -12,10 +12,10 @@
 
 ## 協作流程
 
-- **commit**：格式 `[TAG] short description in English`，TAG 用 `[ADD]`、`[UPDATE]`、`[FIX]`、`[REMOVE]`、`[REFACTOR]`、`[DOCS]`。訊息不加 `Co-Authored-By`，工具預設要加也不加。
+- **commit**：格式 `[TAG] short description in English`，TAG 常用 `[ADD]`、`[UPDATE]`、`[FIX]`、`[REMOVE]`、`[REFACTOR]`、`[DOCS]`。訊息不加 `Co-Authored-By`，工具預設要加也不加。
 - **不直接改 `main`**：從最新的 `main` 開分支，一個用途一個 PR。
 - **開 PR 後必送審**：開 PR 或推上修正後，交給另一個 session 或 agent 審查，不自己審。草稿 PR 等轉成正式 PR 再送。
 - **合併條件**：審查通過、審到的 commit 就是 PR 最新的 commit、CI 全部跑完而且全綠、沒有衝突。缺一項就不合併。維護者授權的 session 在條件都成立時可以直接合併；其他情況等維護者決定。
 - **先停下來問維護者**：這一版移除公開元件、改變既有屬性的意義，或同時有別的 PR 要排合併順序。
-- **版號 tag 推出去就不能移動或刪除**：合併與打 tag 分兩道指令。先確認 PR 已合併、拿到合併 commit，再對那個 commit 打 tag。
-- **這是公開的 repo**：程式、文件、commit、PR 說明都不寫業務內容、客戶或個人資料、內部網址與帳密。範圍見本體貢獻指南「[不放業務內容](https://github.com/Mendesky/mendesky-ds/blob/main/site/guide/contributing.md#不放業務內容)」。
+- **版號 tag 推出去就不能移動或刪除**：正式版（`vX.Y.Z`）的合併與打 tag 分兩道指令：先確認 PR 已合併、拿到合併 commit，再對那個 commit 打 tag。預發布版（`vX.Y.Z-beta.N`）在合併前打在 PR 分支的 commit 上，給使用端先試裝；要換內容就打下一個 N。
+- **這是公開的 repo**：程式、文件、commit、PR 說明都不寫業務內容、客戶或個人資料、內部網址與帳密。業務內容的範圍見本體貢獻指南「[不放業務內容](https://github.com/Mendesky/mendesky-ds/blob/main/site/guide/contributing.md#不放業務內容)」。
