@@ -1,0 +1,28 @@
+<!-- 姓名就在旁邊，頭像不念 -->
+<app-avatar
+  class="ds-person__avatar"
+  aria-hidden="true"
+  [propClass]="photo ? 'Thumb' : 'Text'"
+  [src]="photo"
+  [text]="name"
+  textMode="lastTwo"
+  [size]="44"
+></app-avatar>
+<span class="ds-person__body">
+  @if (units.length) {
+    <span class="ds-person__units">
+      @for (unit of units; track $index) {
+        <app-label class="ds-person__unit" [text]="unit" color="GreyOutline" size="XS" [wrap]="true"></app-label>
+      }
+    </span>
+  }
+  <span class="ds-person__line">
+    <span class="ds-person__name">{{ name }}</span>
+    @if (details.length) {
+      <span class="ds-person__details">{{ details.join('・') }}</span>
+    }
+  </span>
+  @if (note) {
+    <span class="ds-person__details">{{ note }}</span>
+  }
+</span>
