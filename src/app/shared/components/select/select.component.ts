@@ -327,6 +327,9 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
   /** iOS Safari 安全網：選取選項後補 focus 期間，暫時阻擋 onTriggerFocus 重新開啟面板 */
   private _restoring = false;
 
+  /** 清單是用空白鍵打開的，而且那一下還沒放開（放開後第一個空白鍵不是連發，就清掉） */
+  private _openedBySpace = false;
+
   onWrapPointerdown(e: PointerEvent): void {
     e.stopPropagation();
     this._pointerIsDown = true;
@@ -374,6 +377,13 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
         break;
       case 'Enter':
       case ' ':
+        // 可輸入模式開著時，空白鍵是打字（名稱裡有空白的選項才搜得到），交給輸入框。
+        // 用空白鍵打開清單、還按著不放的連發不算打字，吃掉
+        if (e.key === ' ' && this.searchable && this.isOpen()) {
+          if (e.repeat && this._openedBySpace) e.preventDefault();
+          else this._openedBySpace = false;
+          break;
+        }
         if (this.isOpen()) {
           e.preventDefault();
           e.stopPropagation();
@@ -382,6 +392,7 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
           e.preventDefault();
           e.stopPropagation();
           this.open();
+          this._openedBySpace = e.key === ' ';
           if (this.activeIndex() === -1) this.setActiveIndex(0);
         }
         break;
