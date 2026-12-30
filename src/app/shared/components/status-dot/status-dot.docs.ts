@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const statusDotDoc: ComponentApi = {
   id: 'status-dot',
   selector: 'app-status-dot',
-  summary: 'status: done|part|empty|warn|fail|na · label（必填）· size: 10|12|16 · [showLabel]',
+  summary: 'status: done|part|empty|warn|fail|na · label（必填）· size: 12|16|24|32|36|48 · [showLabel]',
   props: [
     {
       name: 'status',
@@ -18,9 +18,9 @@ export const statusDotDoc: ComponentApi = {
     },
     {
       name: 'size',
-      type: "'10' | '12' | '16'",
+      type: "'12' | '16' | '24' | '32' | '36' | '48'",
       default: "'12'",
-      desc: '寬高（px）',
+      desc: '寬高（px），選項跟 app-icon 一樣，但預設是 12，不是 24',
     },
     {
       name: 'showLabel',

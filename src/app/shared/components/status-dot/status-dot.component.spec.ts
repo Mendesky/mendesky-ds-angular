@@ -107,11 +107,19 @@ describe('StatusDotComponent', () => {
     expect(label.left).toBeGreaterThanOrEqual(svg().getBoundingClientRect().right);
   });
 
-  it('尺寸 10、12、16', () => {
-    for (const size of ['10', '12', '16'] as const) {
+  it('尺寸跟圖示一樣：12、16、24、32、36、48', () => {
+    for (const size of ['12', '16', '24', '32', '36', '48'] as const) {
       render('empty', { size });
       expect(svg().getBoundingClientRect().width).toBe(Number(size));
       expect(svg().getBoundingClientRect().height).toBe(Number(size));
+    }
+  });
+
+  it('24 以上線條跟圖示一樣粗（24px 時 2px）', () => {
+    for (const size of ['24', '48'] as const) {
+      render('empty', { size });
+      const drawnWidth = Number(svg().querySelector('circle')!.getAttribute('stroke-width')) * (Number(size) / 16);
+      expect(drawnWidth).withContext(size).toBeCloseTo(Number(size) / 12, 5);
     }
   });
 
