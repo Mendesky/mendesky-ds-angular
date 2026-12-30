@@ -343,8 +343,197 @@
   --option\/danger-pressed: var(--color\/red\/100, #812e2e);
   /* 上面幾種實心底上的字、說明字與圖示。淺灰 #f1f3f5 在中藍上只有 4.06:1，所以一律白字 */
   --option\/text-on-fill: var(--text\/body-lightest, #ffffff);
+  /* ── 用途色（2026-12-30 為深色模式加的） ──
+     元件寫死的顏色、直接用色票的地方，之後分批改用這些名字。淺色值取自元件現在的顏色，加上它們畫面不變。
+     例外：--text/warning 目前沒有元件在用（取 Gold 90），改用前先對過元件原本的提醒字顏色。
+     --input/disabled 這個名字元件早就在引用，所以改它的值，停用的輸入框會馬上跟著變。 */
+  --surface\/page: #eef1f5;
+  --surface\/card: #ffffff;
+  --surface\/panel: #f1f3f5;
+  --surface\/subtle: #f1f3f5;
+  --surface\/strong: #e7e7e7;
+  --surface\/selected: #eef9ff;
+  --text\/on-fill: #ffffff;
+  --text\/link: #1a6489;
+  --text\/error: #c94848;
+  --text\/success: #5a8c2c;
+  --text\/warning: #755c2c;
+  --border\/control: #e7e7e7;
+  --button\/primary: #1a6489;
+  --button\/primary-pressed: #0f4a67;
+  --button\/action-fill: #3a9ccd;
+  --button\/disabled-bg: #e7e7e7;
+  --button\/disabled-text: #d3d3d3;
+  --input\/disabled: #f7f7f7;
+  --option\/text-on-selected: #ffffff;
+  --label\/grey-16: #e8e8e8;
+  --label\/grey-25: #d9d9d9;
+  --label\/text: #686868;
+  --status\/done: #5a8c2c;
+  --status\/part: #287ea9;
+  --status\/empty: #686868;
+  --status\/na: #7d7d7d;
+  --status\/warn: #92753c;
+  --status\/fail: #a53b3b;
 }
 
+/* ── 深色模式 ──
+   開啟方式：產品在 <html> 加 data-theme="dark"（一律深色）或 data-theme="auto"（跟著電腦設定）。不寫就是淺色。
+   只在螢幕上生效，列印一律淺色。
+   只列跟淺色不同的值；色票（--color/色系/階）深淺同值，不在這裡改。
+   對比與「哪些 token 還沒有深色值」由 scripts/dark-theme.test.mjs 檢查。 */
+@media screen {
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --surface\/page: #0f1318;
+    --surface\/card: #1a1f26;
+    --surface\/panel: #232932;
+    --surface\/subtle: #262d37;
+    --surface\/strong: #2d343e;
+    --surface\/selected: #12303f;
+    --bg\/modal-content: #151a20;
+    --text\/title: #eef1f5;
+    --text\/secondary: #c8ced6;
+    --text\/headings: #c8ced6;
+    --text\/body: #b3bac5;
+    --text\/body-light: #98a1ad;
+    --text\/disabled: #6b7480;
+    --text\/link: #79d1fc;
+    --text\/error: #f08080;
+    --text\/success: #8fd053;
+    --text\/warning: #e9c377;
+    --border\/primary: #2d343e;
+    --border\/primary-dark: #3a424d;
+    --border\/primary-darker: #4b5461;
+    --border\/control: #6c7683;
+    --border\/error: #f08080;
+    --border\/white: #323a45;
+    --button\/action-fill: #287ea9;
+    --button\/neutral-dark: #5f6873;
+    --button\/neutral-darker-hover: #6c7683;
+    --button\/neutral-darkest-actived: #4b5461;
+    --button\/neutral-lighter: #6c7683;
+    --button\/disabled-bg: #2d343e;
+    --button\/disabled-text: #6b7480;
+    --input\/background: #14181d;
+    --input\/disabled: #232932;
+    --input\/prompt: #8b94a1;
+    --option\/selected: #a1e0ff;
+    --option\/text-on-selected: #073045;
+    --option\/selected-hover-ring: #1a6489;
+    --label\/primary: #2f7f8a;
+    --label\/accent-golden: #8a6d33;
+    --label\/accent-salmon: #9a5544;
+    --label\/accent-green: #3f7d4c;
+    --label\/accent-green-light: #4a8227;
+    --label\/accent-blue: #0f7f95;
+    --label\/accent-purple: #7b4f81;
+    --label\/grey-80: #5f6873;
+    --label\/secondary-darkest: #5f6873;
+    --label\/secondary: #1a1f26;
+    --label\/secondary-dark: #232932;
+    --label\/grey-16: #2d343e;
+    --label\/grey-25: #3a424d;
+    --label\/text: #c8ced6;
+    --label\/warning: #f08080;
+    --label\/outline-green: #8fd053;
+    --status\/part: #3a9ccd;
+    --status\/empty: #b3bac5;
+    --status\/na: #8b94a1;
+    --status\/fail: #d65c5c;
+    --icon\/body: #b3bac5;
+    --icon\/body-darkest: #c8ced6;
+    --icon\/warning: #f08080;
+    --tooltip\/background: #2a313b;
+    --focus-ring-color: #4fbaef;
+    /* 既有專案 Tokens：中性色對到上面的底色、文字、框線 */
+    --color-bg: #0f1318;
+    --color-card-bg: #1a1f26;
+    --color-sidebar-bg: #1a1f26;
+    --color-text-primary: #eef1f5;
+    --color-text-secondary: #b3bac5;
+    --color-text-muted: #98a1ad;
+    --color-border: #2d343e;
+    --color-border-light: #232932;
+    --color-progress-bg: #2d343e;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-theme=auto] {
+    color-scheme: dark;
+    --surface\/page: #0f1318;
+    --surface\/card: #1a1f26;
+    --surface\/panel: #232932;
+    --surface\/subtle: #262d37;
+    --surface\/strong: #2d343e;
+    --surface\/selected: #12303f;
+    --bg\/modal-content: #151a20;
+    --text\/title: #eef1f5;
+    --text\/secondary: #c8ced6;
+    --text\/headings: #c8ced6;
+    --text\/body: #b3bac5;
+    --text\/body-light: #98a1ad;
+    --text\/disabled: #6b7480;
+    --text\/link: #79d1fc;
+    --text\/error: #f08080;
+    --text\/success: #8fd053;
+    --text\/warning: #e9c377;
+    --border\/primary: #2d343e;
+    --border\/primary-dark: #3a424d;
+    --border\/primary-darker: #4b5461;
+    --border\/control: #6c7683;
+    --border\/error: #f08080;
+    --border\/white: #323a45;
+    --button\/action-fill: #287ea9;
+    --button\/neutral-dark: #5f6873;
+    --button\/neutral-darker-hover: #6c7683;
+    --button\/neutral-darkest-actived: #4b5461;
+    --button\/neutral-lighter: #6c7683;
+    --button\/disabled-bg: #2d343e;
+    --button\/disabled-text: #6b7480;
+    --input\/background: #14181d;
+    --input\/disabled: #232932;
+    --input\/prompt: #8b94a1;
+    --option\/selected: #a1e0ff;
+    --option\/text-on-selected: #073045;
+    --option\/selected-hover-ring: #1a6489;
+    --label\/primary: #2f7f8a;
+    --label\/accent-golden: #8a6d33;
+    --label\/accent-salmon: #9a5544;
+    --label\/accent-green: #3f7d4c;
+    --label\/accent-green-light: #4a8227;
+    --label\/accent-blue: #0f7f95;
+    --label\/accent-purple: #7b4f81;
+    --label\/grey-80: #5f6873;
+    --label\/secondary-darkest: #5f6873;
+    --label\/secondary: #1a1f26;
+    --label\/secondary-dark: #232932;
+    --label\/grey-16: #2d343e;
+    --label\/grey-25: #3a424d;
+    --label\/text: #c8ced6;
+    --label\/warning: #f08080;
+    --label\/outline-green: #8fd053;
+    --status\/part: #3a9ccd;
+    --status\/empty: #b3bac5;
+    --status\/na: #8b94a1;
+    --status\/fail: #d65c5c;
+    --icon\/body: #b3bac5;
+    --icon\/body-darkest: #c8ced6;
+    --icon\/warning: #f08080;
+    --tooltip\/background: #2a313b;
+    --focus-ring-color: #4fbaef;
+    /* 既有專案 Tokens：中性色對到上面的底色、文字、框線 */
+    --color-bg: #0f1318;
+    --color-card-bg: #1a1f26;
+    --color-sidebar-bg: #1a1f26;
+    --color-text-primary: #eef1f5;
+    --color-text-secondary: #b3bac5;
+    --color-text-muted: #98a1ad;
+    --color-border: #2d343e;
+    --color-border-light: #232932;
+    --color-progress-bg: #2d343e;
+  }
+}
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
