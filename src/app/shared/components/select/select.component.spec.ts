@@ -917,6 +917,28 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(panel()).toBeNull();
   });
 
+  it('鍵盤：按住 Enter、空白鍵只打開清單，連發不會接著選到第一項；放開再按才選定', () => {
+    for (const searchable of [false, true]) {
+      for (const k of searchable ? ['Enter'] : ['Enter', ' ']) {
+        const ctx = `${searchable ? '可輸入' : '不可輸入'} ${k}`;
+        const r = render({ searchable });
+        key(r, k);
+        for (let i = 0; i < 3; i++) {
+          const held = new KeyboardEvent('keydown', { key: k, repeat: true, bubbles: true, cancelable: true });
+          r.trigger().dispatchEvent(held);
+          r.f.detectChanges();
+          appTick();
+          expect(held.defaultPrevented).withContext(ctx).toBeTrue();
+        }
+        expect(panel()).withContext(ctx).not.toBeNull();
+        expect(r.f.componentInstance.value()).withContext(ctx).toBeNull();
+        key(r, k);
+        expect(r.f.componentInstance.value()).withContext(ctx).toBe('a');
+        r.f.destroy();
+      }
+    }
+  });
+
   it('鍵盤：清單開著按 Tab 會選定目前移到的選項', () => {
     const r = render();
     key(r, 'ArrowDown');
@@ -1012,8 +1034,13 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
           expect(activeLabel()).withContext(k).toBe('Banana');
           expect(r.f.componentInstance.value()).withContext(k).toBe('a');
           expect(document.activeElement).withContext(k).toBe(input);
-          if (k === 'Escape') expect(outer).withContext('Esc 不往外傳').not.toHaveBeenCalled();
+          if (k === 'Escape' || k === 'Enter') expect(outer).withContext(`${k} 不往外傳`).not.toHaveBeenCalled();
         }
+        outer.calls.reset();
+        for (const code of ['Enter', 'Escape']) {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', code, bubbles: true, cancelable: true, ...init }));
+        }
+        expect(outer).withContext('key 是 Process 的 Enter、Esc 也不往外傳').not.toHaveBeenCalled();
       } finally {
         document.removeEventListener('keydown', outer);
       }

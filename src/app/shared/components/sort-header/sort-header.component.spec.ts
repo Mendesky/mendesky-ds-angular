@@ -608,6 +608,21 @@ describe('SortHeaderComponent 怎麼判斷外層是表格列', () => {
   });
 });
 
+describe('SortHeaderComponent labelBreaks', () => {
+  it('接起來等於 label 才分段；不一樣時照 label 顯示', () => {
+    const f = TestBed.createComponent(SortHeaderComponent);
+    f.componentRef.setInput('label', '預計完成日');
+    f.componentRef.setInput('labelBreaks', ['預計', '完成日']);
+    f.detectChanges();
+    const parts = (): string[] => Array.from((f.nativeElement as HTMLElement).querySelectorAll('.ds-sort-header__part'), (e) => e.textContent!);
+    expect(parts()).toEqual(['預計', '完成日']);
+    f.componentRef.setInput('label', '實際完成日');
+    f.detectChanges();
+    expect(parts()).toEqual([]);
+    expect(f.nativeElement.querySelector('.ds-sort-header__label').textContent).toBe('實際完成日');
+  });
+});
+
 describe('nextSort', () => {
   it('點新的欄從預設方向開始（預設升冪）', () => {
     expect(nextSort(null, 'name')).toEqual({ key: 'name', dir: 'asc' });

@@ -35,7 +35,7 @@
   font: inherit;
   font-weight: 400;
   letter-spacing: 0.02em;
-  color: var(--text\/body-light, #939393);
+  color: var(--ds-sort-header-color, var(--text\/body-light, #939393));
   cursor: pointer;
   transition: background-color 150ms var(--ease-enter), color 150ms var(--ease-enter);
 
@@ -71,7 +71,7 @@
 /* 正在排序的欄：動作色 + 半粗（hover 時仍維持動作色） */
 .ds-sort-header--active,
 .ds-sort-header--active:hover {
-  color: var(--button\/action, #3a9ccd);
+  color: var(--ds-sort-header-active-color, var(--button\/action, #3a9ccd));
   font-weight: 500;
 }
 
@@ -79,6 +79,20 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 有給 labelBreaks：放不下時只在段與段之間換行 */
+.ds-sort-header__label--parts {
+  white-space: normal;
+  text-align: start;
+}
+
+:host(.ds-sort-header--end) .ds-sort-header__label--parts { text-align: end; }
+:host(.ds-sort-header--center) .ds-sort-header__label--parts { text-align: center; }
+
+.ds-sort-header__part {
+  display: inline-block;
   white-space: nowrap;
 }
 
