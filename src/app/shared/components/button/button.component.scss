@@ -97,6 +97,10 @@
 .btn--tonal-neutral { background: #f1f3f5; color: #686868; }
 .btn--tonal-neutral:hover  { background: #7d7d7d; color: #f1f3f5; }
 .btn--tonal-neutral:active { background: #535353; color: #f1f3f5; }
+/* danger 的字用 Red 90：淺灰底上 #c94848 只有 4.19:1，#a53b3b 有 5.74:1。滑過、按下跟 filled danger 同色 */
+.btn--tonal-danger { background: #f1f3f5; color: #a53b3b; }
+.btn--tonal-danger:hover  { background: #a53b3b; color: #ffffff; }
+.btn--tonal-danger:active { background: #812e2e; color: #ffffff; }
 
 /* ── outlined ────────────────────────────── */
 .btn--outlined-primary {
@@ -114,6 +118,15 @@
 }
 .btn--outlined-success:hover  { background: #ffffff; color: #686868; border-color: #538227; }
 .btn--outlined-success:active { background: #355319; color: #ffffff; border-color: transparent; }
+
+/* danger 平常是紅字紅框（字和框線在白底上都是 4.66:1），滑過、按下跟 filled danger 同色 */
+.btn--outlined-danger {
+  background: var(--surface\/card, #ffffff);
+  color: var(--text\/error, #c94848);
+  border: 1px solid var(--border\/error, #c94848);
+}
+.btn--outlined-danger:hover  { background: #a53b3b; color: #ffffff; border-color: transparent; }
+.btn--outlined-danger:active { background: #812e2e; color: #ffffff; border-color: transparent; }
 
 .btn--outlined-neutral {
   background: rgba(255, 255, 255, 0.7);
