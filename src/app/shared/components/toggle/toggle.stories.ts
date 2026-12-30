@@ -51,7 +51,7 @@ export const Interactive: Story = {
             [checked]="checked"
             (checkedChange)="checked = $event"
           ></app-toggle>
-          <span style="font-size:12px;color:#686868;">狀態：{{ checked ? 'On' : 'Off' }}</span>
+          <span style="font-size:12px;color:var(--text\\/body, #686868);">狀態：{{ checked ? 'On' : 'Off' }}</span>
         </div>
       `,
       props: { checked },
@@ -66,19 +66,19 @@ export const AllStates: Story = {
       <div style="display:flex;gap:24px;align-items:center;">
         <div style="text-align:center;">
           <app-toggle [checked]="false"></app-toggle>
-          <div style="font-size:11px;color:#686868;margin-top:6px;">Off</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:6px;">Off</div>
         </div>
         <div style="text-align:center;">
           <app-toggle [checked]="true"></app-toggle>
-          <div style="font-size:11px;color:#686868;margin-top:6px;">On</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:6px;">On</div>
         </div>
         <div style="text-align:center;">
           <app-toggle [checked]="false" [disabled]="true"></app-toggle>
-          <div style="font-size:11px;color:#686868;margin-top:6px;">Disabled Off</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:6px;">Disabled Off</div>
         </div>
         <div style="text-align:center;">
           <app-toggle [checked]="true" [disabled]="true"></app-toggle>
-          <div style="font-size:11px;color:#686868;margin-top:6px;">Disabled On</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:6px;">Disabled On</div>
         </div>
       </div>
     `,

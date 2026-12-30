@@ -36,7 +36,7 @@ export const Default: Story = {
   render: () => ({
     props: { name: '第一季' },
     template: `
-      <div class="noto-14-regular" style="color:#1c1c2e;">
+      <div class="noto-14-regular" style="color:var(--text\\/title, #1c1c2e);">
         <app-inline-edit ariaLabel="名稱" [value]="name" (commit)="name = $event"></app-inline-edit>
       </div>
     `,
@@ -50,7 +50,7 @@ export const Sizes: Story = {
   render: () => ({
     props: { a: '尺寸 S', b: '尺寸 M' },
     template: `
-      <div class="noto-14-regular" style="display:flex;flex-direction:column;gap:12px;color:#1c1c2e;">
+      <div class="noto-14-regular" style="display:flex;flex-direction:column;gap:12px;color:var(--text\\/title, #1c1c2e);">
         <app-inline-edit ariaLabel="名稱" size="S" [value]="a" (commit)="a = $event"></app-inline-edit>
         <app-inline-edit ariaLabel="名稱" size="M" [value]="b" (commit)="b = $event"></app-inline-edit>
       </div>
@@ -66,10 +66,10 @@ export const InheritsTypography: Story = {
     props: { title: '區塊標題', row: '清單項目' },
     template: `
       <div style="display:flex;flex-direction:column;gap:12px;">
-        <div class="noto-16-medium" style="color:#1c1c2e;">
+        <div class="noto-16-medium" style="color:var(--text\\/title, #1c1c2e);">
           <app-inline-edit ariaLabel="標題" [value]="title" (commit)="title = $event"></app-inline-edit>
         </div>
-        <div class="noto-14-regular" style="color:#686868;">
+        <div class="noto-14-regular" style="color:var(--text\\/body, #686868);">
           <app-inline-edit ariaLabel="名稱" [value]="row" (commit)="row = $event"></app-inline-edit>
         </div>
       </div>
@@ -95,7 +95,7 @@ export const Saving: Story = {
       },
     },
     template: `
-      <div class="noto-14-regular" style="display:flex;flex-direction:column;gap:12px;color:#1c1c2e;">
+      <div class="noto-14-regular" style="display:flex;flex-direction:column;gap:12px;color:var(--text\\/title, #1c1c2e);">
         <app-inline-edit ariaLabel="名稱" [value]="name" [saving]="saving" (commit)="rename($event)"></app-inline-edit>
         <app-inline-edit ariaLabel="名稱" value="固定顯示儲存中的樣子" [saving]="true"></app-inline-edit>
       </div>
@@ -116,7 +116,7 @@ export const WithError: Story = {
       },
     },
     template: `
-      <div class="noto-14-regular" style="color:#1c1c2e;padding-bottom:32px;">
+      <div class="noto-14-regular" style="color:var(--text\\/title, #1c1c2e);padding-bottom:32px;">
         <app-inline-edit ariaLabel="名稱" [value]="name" [errorMessage]="error"
           (draftChange)="check($event)"
           (cancel)="check(name)"
@@ -134,9 +134,9 @@ export const LongText: Story = {
   render: () => ({
     props: { name: '這是一段很長很長的名稱用來確認放不下的時候會用刪節號截斷' },
     template: `
-      <div class="noto-14-regular" style="display:flex;align-items:center;gap:8px;max-width:280px;color:#1c1c2e;">
+      <div class="noto-14-regular" style="display:flex;align-items:center;gap:8px;max-width:280px;color:var(--text\\/title, #1c1c2e);">
         <app-inline-edit style="flex:1;min-width:0;" ariaLabel="名稱" [value]="name" (commit)="name = $event"></app-inline-edit>
-        <span style="flex:none;color:#686868;">旁邊的東西</span>
+        <span style="flex:none;color:var(--text\\/body, #686868);">旁邊的東西</span>
       </div>
     `,
     moduleMetadata: { imports: [InlineEditComponent] },
@@ -149,7 +149,7 @@ export const EmptyAndDisabled: Story = {
   render: () => ({
     props: { empty: '' },
     template: `
-      <div class="noto-14-regular" style="display:flex;flex-direction:column;gap:12px;color:#1c1c2e;">
+      <div class="noto-14-regular" style="display:flex;flex-direction:column;gap:12px;color:var(--text\\/title, #1c1c2e);">
         <app-inline-edit ariaLabel="名稱" placeholder="未命名" [value]="empty" (commit)="empty = $event"></app-inline-edit>
         <app-inline-edit ariaLabel="名稱" value="沒有編輯權限時" [disabled]="true"></app-inline-edit>
       </div>
@@ -164,7 +164,7 @@ export const ExternalTrigger: Story = {
   render: () => ({
     props: { name: '第一季', editing: false },
     template: `
-      <div class="noto-14-regular" style="display:flex;align-items:center;gap:12px;color:#1c1c2e;">
+      <div class="noto-14-regular" style="display:flex;align-items:center;gap:12px;color:var(--text\\/title, #1c1c2e);">
         <app-inline-edit ariaLabel="名稱" [value]="name" [(editing)]="editing" (commit)="name = $event"></app-inline-edit>
         <button type="button" (click)="editing = true">重新命名</button>
       </div>

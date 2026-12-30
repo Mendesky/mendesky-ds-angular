@@ -23,6 +23,28 @@ export const CASES = [
   ['divider--with-label', '.divider__badge', 4.5, 1],
   ['status-dot--legend', '.ds-status-dot', 3, 6],
   ['status-dot--on-selected-row', '.ds-status-dot', 3, 1],
+  // ── 表單元件 ──（第五欄：量什麼。不寫是文字色；placeholder 是提示字；border 是框線配外面的底；fill 是底色配外面的底）
+  ['input--all-states', 'app-input input:not(:disabled)', 4.5, 2, 'placeholder'],
+  ['input--all-states', '.input-box:not(:has(input:disabled))', 3, 2, 'border'],
+  ['textarea--all-states', '.textarea-box:not(:has(textarea:disabled))', 3, 4, 'border'],
+  ['date-picker--error-state', '.dp-trigger__text', 4.5, 1],
+  ['textarea--all-states', 'app-textarea textarea:not(:disabled)', 4.5, 4, 'placeholder'],
+  ['number-input--all-states', 'app-number-input input:not(:disabled)', 4.5, 3, 'placeholder'],
+  ['autocomplete--all-sizes', 'app-autocomplete input', 4.5, 3, 'placeholder'],
+  ['search-field--toolbar', 'app-search-field input', 4.5, 1, 'placeholder'],
+  ['field--with-input', '.field-label', 4.5, 1],
+  ['checkbox--all-states', '.checkbox__icon', 3, 3],
+  ['upload-dropzone--default', '.upload-dropzone p', 4.5, 2],
+  ['upload-dropzone--default', '.upload-dropzone', 3, 1, 'border'],
+  ['option-card--all-states', '.option-card:not(.option-card--disabled) .option-card__label', 4.5, 2],
+  ['option-card--all-states', '.option-card--selected', 3, 1, 'border'],
+  ['toggle--all-states', '.toggle-btn:not(.toggle-btn--disabled)', 3, 2, 'fill'],
+  ['radio-chip--selected', '.chip', 4.5, 4],
+];
+/** 選了會變色的元件：[範例, 選擇器, 至少幾個]。用真的滑鼠量平常、滑過、點一下之後、點過再滑過，字都要 4.5:1 */
+export const CLICK_CASES = [
+  ['check-chip--all-themes', 'app-check-chip button.chip', 3],
+  ['radio-chip--all-sizes', 'app-radio-chip .chip', 3],
 ];
 /** icon-btn 的 [範例, data-case]（停用的不量） */
 export const ICON_CASES = [['icon-btn--primary-filled', 'primary-filled'], ...['normal', 'normal-selected', 'warning', 'card-btn', 'card-btn-pd-small', 'card-btn-pd-small-selected', 'modal', 'section-btn', 'drag', 'block', 'block-transparent'].map((c) => ['icon-btn--state-colors', c])];
@@ -34,11 +56,14 @@ export const BUTTON_BORDERED = BUTTON_CASES.filter((n) => n.startsWith('outlined
 export const KNOWN = {};
 const PAGE_BG = '#0f1318';
 
-const readAll = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
+const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
   const layers = [];
-  for (let n = e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
-  return { text: e.textContent.trim(), color: getComputedStyle(e).color, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
-}), sel);
+  const own = getComputedStyle(e);
+  const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, fill: own.backgroundColor }[what];
+  // 框線、底色跟元件外面的底比，文字跟元件自己的底比
+  for (let n = what === 'border' || what === 'fill' ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
+  return { text: e.textContent.trim().slice(0, 30), color, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
+}), [sel, what]);
 
 export async function checkDarkTheme(dir) {
   const server = await serve(path.resolve(dir));
@@ -69,10 +94,10 @@ export async function checkDarkTheme(dir) {
     await Promise.all([...new Set(CASES.map(([id]) => id))].map(async (id) => {
       const own = CASES.filter(([i]) => i === id);
       const page = await open(id, own[0][1]);
-      for (const [, sel, min, atLeast] of own) {
-        const found = await readAll(page, sel);
+      for (const [, sel, min, atLeast, what] of own) {
+        const found = await readAll(page, sel, what);
         if (found.length < atLeast) failures.push(`${id} ${sel}：只量到 ${found.length} 個，至少要 ${atLeast} 個`);
-        for (const r of found) add(`${id} ${sel} ${r.text}`.trim(), r, min);
+        for (const r of found) add(`${id} ${sel} ${what ? `[${what}] ` : ''}${r.text}`.trim(), r, min);
       }
       await page.close();
     }));
@@ -99,6 +124,27 @@ export async function checkDarkTheme(dir) {
       add(`icon-btn ${name} 按下`, await read(page, sel), 3);
       await page.mouse.up();
       await page.mouse.move(0, 0);
+    }
+    for (const [id, sel, atLeast] of CLICK_CASES) {
+      const page = await open(id, sel);
+      const n = await page.locator(sel).count();
+      if (n < atLeast) failures.push(`${id} ${sel}：只量到 ${n} 個，至少要 ${atLeast} 個`);
+      for (let i = 0; i < n; i++) {
+        const el = page.locator(sel).nth(i);
+        const measure = async (state) => add(`${id} ${sel} ${(await el.textContent()).trim()} ${state}`, (await readAll(page, sel))[i], 4.5);
+        await page.mouse.move(0, 0);
+        await measure('平常');
+        if (!(await hoverOn(el))) failures.push(`${id} 第 ${i + 1} 個：:hover 沒有套上`);
+        await measure('滑過');
+        const before = await el.getAttribute('class');
+        await el.click();
+        await page.mouse.move(0, 0);
+        if ((await el.getAttribute('class')) === before) failures.push(`${id} 第 ${i + 1} 個：點了沒有變`);
+        await measure('點過');
+        await hoverOn(el);
+        await measure('點過再滑過');
+      }
+      await page.close();
     }
     const readButton = (page, sel) => page.evaluate((sel) => {
       const btn = document.querySelector(sel);
@@ -135,7 +181,7 @@ export async function checkDarkTheme(dir) {
     await browser.close();
     server.close();
   }
-  for (const [id, sel, , atLeast] of CASES) if (!(atLeast >= 1)) failures.push(`${id} ${sel}：「至少要量到幾個」要 1 以上`);
+  for (const [id, sel, , atLeast] of [...CASES, ...CLICK_CASES.map(([a, b, n]) => [a, b, 0, n])]) if (!(atLeast >= 1)) failures.push(`${id} ${sel}：「至少要量到幾個」要 1 以上`);
   for (const k of Object.keys(KNOWN)) if (!rows.some((r) => r.label === k)) failures.push(`KNOWN 的「${k}」沒有量到`);
   return { rows, failures, notes };
 }

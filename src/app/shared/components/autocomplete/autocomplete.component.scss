@@ -13,7 +13,7 @@
   align-items: center;
   justify-content: space-between;
   background: var(--input\/background, #ffffff);
-  border: 1px solid var(--border\/primary, #e7e7e7);
+  border: 1px solid var(--border\/control, #e7e7e7);
   border-radius: 10px;
   padding: 4px 16px;
   min-height: 40px;
@@ -87,7 +87,7 @@
   flex-shrink: 0;
 
   &:hover {
-    background: var(--color\/grey\/20, #e7e7e7);
+    background: var(--surface\/strong, #e7e7e7);
   }
 }
 
@@ -145,7 +145,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: var(--icon\/white, #ffffff);
+  background: var(--input\/background, #ffffff);
   border: none;
   border-radius: 99px;
   cursor: pointer;
@@ -154,7 +154,7 @@
   transition: background 0.15s;
 
   &:hover {
-    background: var(--color\/white\/20, #f1f3f5);
+    background: var(--surface\/subtle, #f1f3f5);
   }
 }
 

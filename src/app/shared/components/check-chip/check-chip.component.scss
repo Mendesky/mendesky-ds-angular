@@ -1,3 +1,5 @@
+@use '../../../../styles/mixins' as mx;
+
 /* ── Base ── */
 .chip {
   display: inline-flex;
@@ -40,34 +42,40 @@
 
 /* ─────────────── Hover（共用，未選中時） ─────────────── */
 .chip:hover:not(.chip--disabled):not(.chip--selected) {
-  background: var(--button\/white, #ffffff);
-  border-color: var(--button\/neutral-lightest, #e7e7e7);
+  background: var(--surface\/card, #ffffff);
+  border-color: var(--border\/control, #e7e7e7);
 }
 
 /* ─────────────── Theme: default ─────────────── */
 /* 未選：灰底；選中：綠底白字 */
 .chip--default {
-  background: var(--button\/neutral-lightest, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
   color: var(--text\/body, #686868);
 
   &.chip--selected {
     background: var(--button\/success, #538227);
     border-color: transparent;
-    color: #ffffff;
+    color: var(--text\/on-fill, #ffffff);
   }
 }
 
 /* ─────────────── Theme: transparent ─────────────── */
 /* 未選：透明；選中：透明 + 綠字（無底色） */
 .chip--transparent {
+  --chip-on-text: var(--button\/success, #538227);
   background: transparent;
   color: var(--text\/body, #686868);
 
   &.chip--selected {
     background: transparent;
     border-color: transparent;
-    color: var(--button\/success, #538227);
+    color: var(--chip-on-text);
   }
+}
+
+/* 選中的字：淺色沿用按鈕的綠；深底上那個綠看不清楚，換成深色的成功字色 */
+@include mx.dark {
+  .chip--transparent { --chip-on-text: var(--text\/success, #8fd053); }
 }
 
 /* ─────────────── Theme: transparent-grey ─────────────── */
@@ -79,11 +87,11 @@
   &.chip--selected {
     background: var(--button\/neutral-dark, #7d7d7d);
     border-color: transparent;
-    color: #ffffff;
+    color: var(--text\/on-fill, #ffffff);
   }
 
   &.chip--selected:hover:not(.chip--disabled) {
-    background: var(--text\/secondary, #535353);
+    background: var(--button\/neutral-darkest-actived, #535353);
     border-color: transparent;
   }
 }

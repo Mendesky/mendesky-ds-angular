@@ -50,15 +50,15 @@ export const AllSizes: Story = {
       <div style="display:flex; align-items:center; gap:16px; padding:16px; flex-wrap:wrap;">
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
           <app-check-chip text="m 尺寸" size="m" [(ngModel)]="checkedM"></app-check-chip>
-          <span style="font-size:11px;color:#686868;">m</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">m</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
           <app-check-chip text="s 尺寸" size="s" [(ngModel)]="checkedS"></app-check-chip>
-          <span style="font-size:11px;color:#686868;">s（預設）</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">s（預設）</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
           <app-check-chip text="xs 尺寸" size="xs" [(ngModel)]="checkedXs"></app-check-chip>
-          <span style="font-size:11px;color:#686868;">xs</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">xs</span>
         </div>
       </div>
     `,
@@ -76,19 +76,19 @@ export const AllThemes: Story = {
     imports: [FormsModule, CheckChipComponent],
     template: `
       <div style="display:flex; flex-direction:column; gap:12px; padding:16px;">
-        <p style="font-size:12px;color:#686868;margin:0;">點擊切換選取狀態以查看各主題效果：</p>
+        <p style="font-size:12px;color:var(--text\\/body, #686868);margin:0;">點擊切換選取狀態以查看各主題效果：</p>
         <div style="display:flex; gap:12px; flex-wrap:wrap;">
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
             <app-check-chip text="Default" size="s" theme="default" [(ngModel)]="checkedDefault"></app-check-chip>
-            <span style="font-size:11px;color:#686868;">default</span>
+            <span style="font-size:11px;color:var(--text\\/body, #686868);">default</span>
           </div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
             <app-check-chip text="Transparent" size="s" theme="transparent" [(ngModel)]="checkedTransparent"></app-check-chip>
-            <span style="font-size:11px;color:#686868;">transparent</span>
+            <span style="font-size:11px;color:var(--text\\/body, #686868);">transparent</span>
           </div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
             <app-check-chip text="Transparent Grey" size="s" theme="transparent-grey" [(ngModel)]="checkedGrey"></app-check-chip>
-            <span style="font-size:11px;color:#686868;">transparent-grey</span>
+            <span style="font-size:11px;color:var(--text\\/body, #686868);">transparent-grey</span>
           </div>
         </div>
       </div>
@@ -139,7 +139,7 @@ export const Interactive: Story = {
           <app-check-chip text="UI/UX" size="s" [(ngModel)]="uiux"></app-check-chip>
           <app-check-chip text="文案撰寫" size="s" [(ngModel)]="copy"></app-check-chip>
         </app-check-chip-group>
-        <p style="font-size:12px;color:#686868;margin-top:12px;">
+        <p style="font-size:12px;color:var(--text\\/body, #686868);margin-top:12px;">
           已勾選：{{ selectedLabels() }}
         </p>
       </div>
