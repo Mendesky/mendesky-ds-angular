@@ -118,4 +118,7 @@ export const numberInputDoc: ComponentApi = {
 ></app-number-input>`,
     },
   ],
+  usageNotes: [
+    '用注音、拼音選字中的按鍵交給輸入法：↑↓ 不會增減數字。選字中的 Enter、Esc 不往外傳，外層的表單不會送出、對話框不會跟著關。',
+  ],
 };

@@ -649,6 +649,18 @@ describe('PortalPositioningService', () => {
       expect(onClose).toHaveBeenCalledOnceWith('escape');
     });
 
+    it('用輸入法選字時按 Esc 不關（isComposing、或只有 keyCode 229）', () => {
+      const onClose = jasmine.createSpy<(r: CloseReason) => void>();
+      const { ref } = attach({ onClose });
+
+      for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init }));
+      }
+
+      expect(onClose).not.toHaveBeenCalled();
+      ref.detach();
+    });
+
     it('closeOnEscape=false: Esc does NOT close ref', () => {
       const onClose = jasmine.createSpy<(r: CloseReason) => void>();
       const { ref } = attach({ closeOnEscape: false, onClose });

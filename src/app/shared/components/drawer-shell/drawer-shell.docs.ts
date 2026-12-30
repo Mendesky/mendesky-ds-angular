@@ -49,5 +49,6 @@ export const drawerShellDoc: ComponentApi = {
       type: 'info',
       content: '各 Drawer 元件只需在 <app-drawer-shell> 標籤內放自己的內容（ng-content 投影），不需要自己寫 isClosing、setTimeout 或 @HostListener 監聽 ESC——這些 app-drawer-shell 內部已處理。',
     },
+    '在抽屜裡用注音、拼音選字時按 Esc 是取消選字，抽屜不會關。選完字再按一次 Esc 才關。',
   ],
 };

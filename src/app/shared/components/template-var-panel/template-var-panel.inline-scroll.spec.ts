@@ -354,6 +354,20 @@ describe('TemplateVarPanelComponent — closed 事件與焦點在面板裡時的
     expect(events).toEqual([{ reason: 'esc', focusInPanel: true }]);
   });
 
+  it('用輸入法選字時按 Esc → 面板不關；選完字再按才關', async () => {
+    await open();
+    chip().focus();
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      chip().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init }));
+    }
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeTrue();
+    expect(events).toEqual([]);
+    esc();
+    await waitFrames(2);
+    expect(cmp().isOpen).toBeFalse();
+  });
+
   it('%% 模式，焦點從面板掉到 body（沒有落到別的元素）→ 仍算在面板裡：Esc 關面板，focusInPanel 為 true', async () => {
     await open();
     chip().focus();
@@ -395,6 +409,30 @@ describe('TemplateVarPanelComponent — closed 事件與焦點在面板裡時的
     esc();
     await waitFrames(2);
     expect(cmp().isOpen).toBeTrue();
+  });
+
+  it('ⓘ 模式，在搜尋框用輸入法選字時按 Esc → 面板不關、也不往外傳；選完字再按才關', async () => {
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+    trigger.click();
+    await waitFrames(4);
+    const search = panel()!.querySelector('input') as HTMLInputElement;
+    search.focus();
+    const outer = jasmine.createSpy('outer');
+    document.addEventListener('keydown', outer);
+    try {
+      for (const init of [{ key: 'Escape', isComposing: true }, { key: 'Escape', keyCode: 229 }, { key: 'Process', code: 'Escape', keyCode: 229 }]) {
+        search.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      }
+      await waitFrames(2);
+      expect(cmp().isOpen).toBeTrue();
+      expect(outer).not.toHaveBeenCalled();
+      esc();
+      await waitFrames(2);
+      expect(cmp().isOpen).toBeFalse();
+      expect(outer).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', outer);
+    }
   });
 
   it('ⓘ 模式：按鈕不見了（例如切換步驟）→ 捲動時關閉（anchorGone），畫面上的面板也拿掉', async () => {
