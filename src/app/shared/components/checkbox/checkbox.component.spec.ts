@@ -103,11 +103,16 @@ describe('CheckboxComponent', () => {
       expect(getComputedStyle(icon('.model')).color).toBe('rgb(90, 140, 44)');
     });
 
-    it('換成 neutral 只改顏色：圖示、狀態、大小都不變', () => {
-      render({ checked: true });
-      const before = [iconName(), button().getAttribute('aria-checked'), button().offsetWidth, button().offsetHeight];
-      render({ tone: 'neutral' });
-      expect([iconName(), button().getAttribute('aria-checked'), button().offsetWidth, button().offsetHeight]).toEqual(before);
+    it('換成 neutral 只改顏色：三種大小、三種狀態的圖示、狀態、可點範圍都不變', () => {
+      const look = () => [iconName(), button().getAttribute('aria-checked'), button().offsetWidth, button().offsetHeight];
+      for (const size of ['s', 'm', 'l'] as CheckboxSize[]) {
+        for (const state of [{ checked: false, indeterminate: false }, { checked: true, indeterminate: false }, { checked: false, indeterminate: true }]) {
+          render({ size, tone: 'success', ...state });
+          const before = look();
+          render({ tone: 'neutral' });
+          expect(look()).withContext(`${size} ${before[1]}`).toEqual(before);
+        }
+      }
     });
   });
 

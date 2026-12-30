@@ -29,7 +29,7 @@ const meta: Meta<CheckboxComponent> = {
     tone: {
       control: 'select',
       options: ['success', 'neutral'],
-      description: '打勾的顏色：success 綠（表單、完成）／neutral 中性灰（表格、清單裡的選取）',
+      description: '打勾的顏色：success 綠（表單、設定值、完成）／neutral 中性灰（表格、清單裡的選取；全選框和每一列用同一種）',
       table: { defaultValue: { summary: 'success' } },
     },
     label: {
@@ -153,7 +153,7 @@ export const WithNgModel: Story = {
     props: { selected: false },
     template: `
       <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
-        <app-checkbox size="s" [(ngModel)]="selected" ariaLabel="選取這一列"></app-checkbox>
+        <app-checkbox size="s" tone="neutral" [(ngModel)]="selected" ariaLabel="選取這一列"></app-checkbox>
         <span style="font-size:12px;color:var(--text\\/body, #686868);">目前值：{{ selected }}</span>
       </div>
     `,

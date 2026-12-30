@@ -27,7 +27,7 @@ export const checkboxDoc: ComponentApi = {
       name: 'tone',
       type: "'success' | 'neutral'",
       default: "'success'",
-      desc: '打勾和部分的顏色。success（綠）用在表單和「完成」；neutral（中性灰）用在表格、清單裡的「選取」。沒有打勾的框兩種都一樣。兩種都不要放在藍底的列上',
+      desc: '打勾和部分的顏色。success（綠）用在表單、設定值（例：權限清單）和「完成」；neutral（中性灰）用在表格、清單裡的「選取」。同一張表格的全選框和每一列用同一種。沒有打勾的框兩種都一樣。兩種都不要放在藍底的列上',
     },
     {
       name: 'label',
@@ -71,12 +71,8 @@ export const checkboxDoc: ComponentApi = {
 ></app-checkbox>`,
     },
     {
-      label: '表格裡選取一列：用中性灰',
-      code: `<app-checkbox size="s" tone="neutral" [(ngModel)]="selected" ariaLabel="選取 7 月報表"></app-checkbox>`,
-    },
-    {
-      label: '沒有文字時給 ariaLabel',
-      code: `<app-checkbox size="s" [(ngModel)]="selected" ariaLabel="選取這一列"></app-checkbox>`,
+      label: '表格裡選取一列：用中性灰；沒有文字，要給 ariaLabel',
+      code: `<app-checkbox size="s" tone="neutral" [(ngModel)]="selected" ariaLabel="選取這一列"></app-checkbox>`,
     },
   ],
 };

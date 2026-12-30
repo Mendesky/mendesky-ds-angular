@@ -6,7 +6,7 @@ import { IconComponent } from '../icon/icon.component';
 
 export type CheckboxSize = 's' | 'm' | 'l';
 export type CheckboxState = 'off' | 'on' | 'mixed';
-/** 打勾的顏色：success 綠（表單、完成）/ neutral 中性灰（表格、清單裡的選取） */
+/** 打勾的顏色：success 綠（表單、設定值、完成）/ neutral 中性灰（表格、清單裡的選取） */
 export type CheckboxTone = 'success' | 'neutral';
 
 /**
@@ -52,7 +52,7 @@ export class CheckboxComponent implements ControlValueAccessor {
   get indeterminate(): boolean { return this.isIndeterminate; }
   /** s（框約 16.7px）/ m（框 20px，預設）/ l（框約 23.3px） */
   @Input() size: CheckboxSize = 'm';
-  /** 打勾的顏色：success（綠，預設）用在表單和「完成」；neutral（中性灰）用在表格、清單裡的「選取」 */
+  /** 打勾的顏色：success（綠，預設）用在表單、設定值和「完成」；neutral（中性灰）用在表格、清單裡的「選取」，全選框和每一列用同一種 */
   @Input() tone: CheckboxTone = 'success';
   /** 框右邊的文字；點文字也算點勾選框。可省略 */
   @Input() label = '';
