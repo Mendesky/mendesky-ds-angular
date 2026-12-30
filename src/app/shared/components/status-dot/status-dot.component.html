@@ -22,13 +22,14 @@
         <path class="ds-status-dot__line" d="M3.5 8h9" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
       }
       @case ('warn') {
-        <!-- 同色的描邊只用來把三個角變圓 -->
-        <path class="ds-status-dot__fill ds-status-dot__line" d="M8 2.2 14.3 13.4H1.7Z" stroke-linejoin="round" stroke-width="2"></path>
-        <path class="ds-status-dot__mark" d="M8 5.8v3.6M8 12v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+        <path class="ds-status-dot__caution ds-status-dot__line" d="M8 1.6 15 14.1H1Z" stroke-linejoin="round" stroke-width="1.25"></path>
+        @if (cautionMark) {
+          <path class="ds-status-dot__mark ds-status-dot__mark--dark" d="M8 6v3.4M8 11.8v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+        }
       }
       @case ('fail') {
         <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
-        <path class="ds-status-dot__mark" d="M8 4v4.6M8 11.7v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+        <path class="ds-status-dot__mark" d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
       }
       @default {
         <!-- 虛線圓：還沒開始。轉一點角度，讓一段線正好在最上面 -->

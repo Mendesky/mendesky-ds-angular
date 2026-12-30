@@ -12,7 +12,8 @@
  * 顏色放在外層 span，不放在 svg 上：強制色彩模式只替 svg 換「繼承來的」文字色，
  * 直接寫在 svg 上的 color 會照原色畫出來。
  * 對比（白底／選取列淡藍底 #eef9ff），非文字圖形要 3:1：
- * done 4.02／3.76、part 4.52／4.22、empty 5.57／5.21、na 4.12／3.85、warn 4.07／3.80、fail 4.66／4.36
+ * done 4.02／3.76、part 4.52／4.22、empty 5.57／5.21、na 4.12／3.85、fail 6.39／5.97、
+ * warn 靠外框 4.35／4.06（黃底自己只有 1.62）
  */
 .ds-status-dot {
   display: inline-flex;
@@ -24,16 +25,20 @@
 .ds-status-dot--part { color: var(--color\/calmblue\/75, #287ea9); }
 /* 虛線的墨少，看起來比實線淡，所以比 na 深一階 */
 .ds-status-dot--empty { color: var(--text\/body, #686868); }
-.ds-status-dot--warn { color: var(--color\/orange\/80, #c2650a); }
-.ds-status-dot--fail { color: var(--color\/red\/85, #c94848); }
+.ds-status-dot--warn { color: var(--color\/gold\/80, #92753c); }
+.ds-status-dot--fail { color: var(--color\/red\/90, #a53b3b); }
 
 .ds-status-dot__svg { display: block; }
 .ds-status-dot__fill { fill: currentColor; }
+.ds-status-dot__caution { fill: var(--color\/yellow\/50, #ffc21a); }
 .ds-status-dot__line { stroke: currentColor; }
 .ds-status-dot__mark { stroke: var(--text\/body-lightest, #ffffff); }
+/* 黃底上放深灰，7.81:1 */
+.ds-status-dot__mark--dark { stroke: var(--color\/grey\/100, #333333); }
 
-/* 強制色彩：實心的圓和三角形換成系統文字色，裡面的勾和驚嘆號換成系統底色，才不會白配白 */
+/* 強制色彩：實心的圓和三角形換成系統文字色，裡面的勾、✕ 和驚嘆號換成系統底色，才不會白配白 */
 @media (forced-colors: active) {
+  .ds-status-dot__caution { fill: currentColor; }
   .ds-status-dot__mark { stroke: Canvas; }
 }
 

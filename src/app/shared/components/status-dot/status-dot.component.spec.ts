@@ -27,11 +27,12 @@ describe('StatusDotComponent', () => {
   }
   const svg = () => host.querySelector('svg') as SVGSVGElement;
   const parse = (color: string) => color.match(/\d+/g)!.slice(0, 3).map(Number);
-  /** 實際畫出來的顏色：實心的取 fill、線條取 stroke（不含圓裡面的勾和驚嘆號） */
+  /** 實際畫出來的顏色：實心的取 fill、線條取 stroke（不含裡面的勾、✕、驚嘆號，也不含三角形的黃底） */
   const drawn = () => [
     ...Array.from(svg().querySelectorAll('.ds-status-dot__fill'), (el) => parse(getComputedStyle(el).fill)),
     ...Array.from(svg().querySelectorAll('.ds-status-dot__line'), (el) => parse(getComputedStyle(el).stroke)),
   ];
+  const caution = () => parse(getComputedStyle(svg().querySelector('.ds-status-dot__caution')!).fill);
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [StatusDotComponent] });
@@ -64,14 +65,28 @@ describe('StatusDotComponent', () => {
     render('part');
     expect(svg().querySelector('circle')!.hasAttribute('stroke-dasharray')).withContext('半圓的外圈是實線').toBeFalse();
     expect(parts('na')).toBe('path.line');
-    expect(parts('warn')).toBe('path.fill line path.mark');
-    expect(mark()).withContext('驚嘆號').toMatch(/^M8 5\.8/);
-    expect(drawn()[0]).withContext('橘').toEqual([194, 101, 10]);
+    expect(parts('warn')).toBe('path.caution line');
+    expect(drawn()[0]).withContext('外框').toEqual([146, 117, 60]);
+    expect(caution()).withContext('黃').toEqual([255, 194, 26]);
     expect(parts('fail')).toBe('circle.fill path.mark');
-    expect(drawn()[0]).withContext('紅').toEqual([201, 72, 72]);
+    expect(drawn()[0]).withContext('紅').toEqual([165, 59, 59]);
+    expect(mark()).withContext('✕').toMatch(/^M5\.4 5\.4/);
   });
 
-  it('不認得的值畫成未完成，不會變成驚嘆號', () => {
+  it('需注意的驚嘆號 24 以上才畫，在黃底上看得清楚', () => {
+    for (const size of ['12', '16'] as const) {
+      render('warn', { size });
+      expect(svg().querySelector('.ds-status-dot__mark')).withContext(size).toBeNull();
+    }
+    for (const size of ['24', '32', '36', '48'] as const) {
+      render('warn', { size });
+      const mark = svg().querySelector('.ds-status-dot__mark')!;
+      expect(mark.getAttribute('d')).withContext(size).toMatch(/^M8 6/);
+      expect(contrast(parse(getComputedStyle(mark).stroke), caution())).withContext(size).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('不認得的值畫成未完成，不會變成需注意或失敗', () => {
     render('empty');
     const empty = svg().innerHTML;
     render(undefined as unknown as StatusKind);
