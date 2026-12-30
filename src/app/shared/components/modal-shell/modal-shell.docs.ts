@@ -39,7 +39,7 @@ export const modalShellDoc: ComponentApi = {
       name: 'darkBackdrop',
       type: 'boolean',
       default: 'false',
-      desc: '加深 backdrop 為 rgba(15,23,42,0.5)，用於需高度聚焦的彈窗（如版本更新公告）；預設用標準淺色 backdrop（深色模式是半透明黑）',
+      desc: '加深 backdrop 為 rgba(15,23,42,0.5)（深色模式是 rgba(0,0,0,0.7)），用於需高度聚焦的彈窗（如版本更新公告）；預設用標準淺色 backdrop（深色模式是 rgba(0,0,0,0.5)）',
     },
     {
       name: 'canDismiss',
