@@ -61,6 +61,8 @@
 @include mx.dark {
   /* 灰藍遮罩在深色頁面上會比頁面還亮，換成黑 */
   .modal-backdrop:not(.modal-backdrop--dark):not(.modal-backdrop--passthrough) { background: rgba(0, 0, 0, 0.5); }
+  /* 加深的要比一般的更深 */
+  .modal-backdrop--dark:not(.modal-backdrop--passthrough) { background: rgba(0, 0, 0, 0.7); }
   .modal-card--glass { --modal-glass-bg: var(--surface\/card, #1a1f26); }
 }
 
