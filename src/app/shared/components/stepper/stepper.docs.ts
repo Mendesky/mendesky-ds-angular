@@ -57,13 +57,13 @@ export const stepperDoc: ComponentApi = {
       name: 'sectionStatuses',
       type: 'Record<string, string>',
       default: '{}',
-      desc: "子項目狀態 map（key = subItemId，值 = 'empty' | 'in-progress' | 'complete'）",
+      desc: "頁和子項目的狀態 map（key = page id 或 subItemId，值 = 'empty' | 'in-progress' | 'complete'）。有小節的頁也要傳整頁的狀態：complete 時頁碼顯示綠勾；沒傳的話，小節都完成但整頁還沒完成時，頁碼不會變紅",
     },
     {
       name: 'validationTriggeredIds',
       type: 'string[]',
       default: '[]',
-      desc: '已觸發驗證的 section / page ids；列在此的項目顯示紅色警告狀態。搭配 modal.nonlinear-completion pattern 使用',
+      desc: '已觸發驗證的 section / page ids；列在此而且未完成的項目顯示紅色警告狀態，目前所在的項目除外。有小節的頁：任一小節有警告，或 page id 在此、sectionStatuses 傳了這一頁的狀態而且不是 complete（小節都完成但整頁還沒完成），頁碼就變紅。搭配 modal.nonlinear-completion pattern 使用',
     },
     {
       name: 'hideNum',
@@ -113,7 +113,7 @@ navSections = computed((): NavSection[] => [
 ]);
 expandedPageIdsArray = computed(() => Array.from(expandedPages()));
 lockedPageIdsArray   = computed(() => PAGE_ORDER.filter(id => isPageLocked(id)));
-navSectionStatuses   = computed(() => formState.sectionStatuses());`,
+navSectionStatuses   = computed(() => ({ ...formState.sectionStatuses(), ...formState.pageStatuses() })); // 小節＋整頁`,
     },
     {
       label: '介面定義',
