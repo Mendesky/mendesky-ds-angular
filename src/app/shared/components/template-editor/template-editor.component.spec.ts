@@ -259,8 +259,12 @@ describe('TemplateEditorComponent — %% autocomplete', () => {
     for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
       for (const key of ['Enter', 'ArrowDown', 'ArrowUp', 'Escape']) {
         const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+        const outer = jasmine.createSpy('outer');
+        document.addEventListener('keydown', outer);
         tn.parentElement!.dispatchEvent(e);
+        document.removeEventListener('keydown', outer);
         expect(e.defaultPrevented).withContext(key).toBeFalse();
+        expect(outer).withContext(`${key}：Enter、Esc 不往外傳，↑↓ 照舊`).toHaveBeenCalledTimes(key.startsWith('Arrow') ? 1 : 0);
       }
     }
     expect(select).not.toHaveBeenCalled();
@@ -624,6 +628,18 @@ describe('TemplateEditorComponent — Backspace 刪除前方 chip（自訂 handl
     expect(chips().length).withContext('chip 應被移除').toBe(0);
     expect(ev.defaultPrevented).withContext('必須 preventDefault，否則瀏覽器會再做一次 normalize').toBeTrue();
     expect(emitted).withContext('要走 onInput 觸發 emit，否則後端不會知道').toBe('前綴');
+  });
+
+  it('用輸入法選字時按 Backspace（改還沒定的字）→ 不刪前面的 chip、不攔預設行為；選完字再按才刪', () => {
+    setCaret(chips()[0].nextSibling!, 0);
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      const ev = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true, ...init });
+      editorEl().dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBeFalse();
+      expect(chips().length).toBe(1);
+    }
+    pressBackspace();
+    expect(chips().length).toBe(0);
   });
 
   it('游標在編輯器元素層、前一個子節點是 chip → 同樣刪掉', () => {

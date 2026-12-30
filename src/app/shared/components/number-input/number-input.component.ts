@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, SimpleCha
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
-import { isImeKey } from '../../services/ime-key';
+import { yieldToIme } from '../../services/ime-key';
 
 export type NumberInputSize = 'S' | 'M' | 'L';
 
@@ -298,7 +298,7 @@ export class NumberInputComponent implements OnChanges, OnDestroy {
 
   onKeydown(event: KeyboardEvent): void {
     // 用輸入法選字時的 ↑↓ 是挑字，不增減數字
-    if (isImeKey(event)) return;
+    if (yieldToIme(event)) return;
     if (event.key === '-' && this.min !== null && this.min >= 0) {
       event.preventDefault();
       return;

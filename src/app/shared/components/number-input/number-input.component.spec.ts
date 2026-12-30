@@ -777,6 +777,19 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
         expect(e.defaultPrevented).withContext(k).toBeFalse();
         expect(value(r)).withContext(k).toBe('5');
       }
+      const outer = jasmine.createSpy('outer');
+      document.addEventListener('keydown', outer);
+      try {
+        document.body.appendChild(r.f.nativeElement);
+        for (const k of [{ key: 'Enter' }, { key: 'Escape' }, { key: 'Process', code: 'Escape' }]) {
+          r.field.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...k, ...init }));
+        }
+        expect(outer).withContext('選字中的 Enter、Esc 不往外傳').not.toHaveBeenCalled();
+        r.field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(outer).withContext('沒在選字的 Esc 照舊往外傳').toHaveBeenCalledTimes(1);
+      } finally {
+        document.removeEventListener('keydown', outer);
+      }
     }
     key(r, 'ArrowUp');
     expect(value(r)).toBe('6');
