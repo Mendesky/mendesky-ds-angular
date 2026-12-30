@@ -3798,3 +3798,54 @@ describe('ActionMenuComponent — 選單裡的 ghost 按鈕：焦點跟著滑鼠
     }
   });
 });
+
+// ── 焦點在浮層裡的欄位時，滑鼠移過 ghost 按鈕不搶焦點 ──
+@Component({
+  standalone: true,
+  imports: [ActionMenuComponent, ButtonComponent],
+  template: `
+    <app-action-menu [autoCloseOnAction]="false" [autoFocusFirst]="false">
+      <input data-testid="f-input" type="text" />
+      <textarea data-testid="f-textarea"></textarea>
+      <div data-testid="f-editable" contenteditable="true" tabindex="0"></div>
+      <app-button data-testid="f-ghost" variant="ghost" size="S" text="清除"></app-button>
+      <app-button data-testid="f-ghost-2" variant="ghost" size="S" text="還原"></app-button>
+    </app-action-menu>
+  `,
+})
+class FieldsWithGhostHostComponent {}
+
+describe('ActionMenuComponent — 面板裡有輸入框和 ghost 按鈕：打字時滑鼠移過按鈕，焦點留在欄位', () => {
+  let fixture: ComponentFixture<FieldsWithGhostHostComponent>;
+  const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
+  const btn = (id: string) => q(id).querySelector('button') as HTMLButtonElement;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(FieldsWithGhostHostComponent);
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    await nextFrame();
+    await tick();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    document.querySelectorAll('app-action-menu').forEach(el => el.remove());
+  });
+
+  for (const id of ['f-input', 'f-textarea', 'f-editable']) {
+    it(`焦點在 ${id}：滑鼠移過 ghost 按鈕不搶`, () => {
+      q(id).focus();
+      expect(document.activeElement).toBe(q(id));
+      mouseMoveTo(btn('f-ghost'));
+      expect(document.activeElement).toBe(q(id));
+    });
+  }
+
+  it('焦點在按鈕上時照舊跟著滑鼠', () => {
+    btn('f-ghost').focus();
+    mouseMoveTo(btn('f-ghost-2'));
+    expect(document.activeElement).toBe(btn('f-ghost-2'));
+  });
+});

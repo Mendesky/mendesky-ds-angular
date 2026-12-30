@@ -652,6 +652,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
    * 選單裡永遠只有一列有底色（滑過的那一列），Enter 執行的就是看到的那一項，跟 Windows、Mac 內建選單一樣。
    * - 只算滑鼠真的動了（isRealPointerMove）：捲動時滑鼠停著不動，瀏覽器補發的移動事件不搶焦點。
    * - 焦點不在這個選單裡時不搶（例如旁邊打開的面板、autoFocusFirst 設 false 時留在錨點輸入框的焦點）。
+   * - 焦點在浮層裡的輸入框、多行輸入框、下拉、可編輯區時不搶：使用者正在打字，搶走後接著打的字進不了輸入框。
    * - 停用的項目不移過去；包在使用端版面裡的按鈕（面板內容）也不算。
    * - preventScroll：選單捲動中不因為焦點移動而跳。
    * 移出選單不把焦點拉回。報讀軟體會念出滑鼠移到的那一項，這是預期的（原生選單也這樣）
@@ -661,7 +662,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     this._syncKeyboardFocusMark();
     const host = this.el.nativeElement as HTMLElement;
     const active = document.activeElement;
-    if (!active || !host.contains(active)) return;
+    if (!active || !host.contains(active) || isFormFieldTarget(active)) return;
     const target = this._pointerFollowTarget(event.target);
     if (!target || target === active) return;
     target.focus({ preventScroll: true });
