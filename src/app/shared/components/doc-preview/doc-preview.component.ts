@@ -145,7 +145,12 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
     // 淡出途中再按 Esc：畫面看起來還開著，這一下不該關到底下的視窗。這段時間又打開了別的視窗，就交給那個視窗
     const below = this.modalStack.stackSize();
     this.zone.runOutsideAngular(() => {
-      const stop = interceptEscape(() => this.modalStack.stackSize() <= below);
+      const stop = interceptEscape((event) => {
+        if (this.modalStack.stackSize() > below) return false;
+        // 這一下可能按住不放到淡出播完之後，後面的連發也要擋。按住的連發已經有人擋了，不用再掛
+        if (!event.repeat) swallowEscapeRepeats();
+        return true;
+      });
       setTimeout(stop, LEAVE_MS);
     });
   }
