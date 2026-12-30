@@ -133,12 +133,13 @@ export const DateShortcuts: Story = {
 
 // ── 面板（variant="panel"）：外框內距 12px，裡面自己排版，區塊不用再補內距 ─────
 // 標題用 app-field（--text/body #686868，外框後面是白底時 5.57:1），分隔線用 app-divider（裝飾）。
-// 還原預設直接放在外框裡：選單會把裡面的 app-button 撐滿寬度，包一層靠右沒有作用
+// 還原預設直接放在外框裡：選單會把裡面的 app-button 撐滿寬度，包一層靠右沒有作用。
+// max-width：文件網站把範例嵌在約 240px 寬的框裡，沒設的話面板右邊會被切掉（32px 是範例頁左右留白）
 export const Panel: Story = {
   name: '面板（variant="panel"）',
   render: () => ({
     template: `
-      <app-action-menu variant="panel" style="width:320px" [autoCloseOnAction]="false">
+      <app-action-menu variant="panel" style="width:320px;max-width:calc(100vw - 32px)" [autoCloseOnAction]="false">
         <app-field label="尺寸">
           <app-button-group type="form" size="M" color="primary" [options]="sizes" [value]="size" (valueChange)="size = $event"></app-button-group>
         </app-field>

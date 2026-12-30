@@ -21,9 +21,9 @@ test('每個瀏覽器的格數等於腳本裡寫的格子（多寫、少寫一�
   assert.equal(EXPECTED_CELLS, PER_BROWSER * 2 + 2 + IPAD_CELLS);
 });
 
-test('範例的停用外觀用的外觀清單跟處理中一樣（13 種）', () => {
+test('範例的停用外觀用的外觀清單跟處理中一樣（15 種）', () => {
   assert.match(buttonStories, /DisabledReasonAppearances[\s\S]*appearances: LOADING_APPEARANCES/);
-  assert.equal(APPEARANCES.length, 13);
+  assert.equal(APPEARANCES.length, 15);
 });
 
 test('範例裡有腳本量的每個尺寸與內容', () => {

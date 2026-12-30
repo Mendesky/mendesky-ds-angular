@@ -65,6 +65,9 @@ export class SortHeaderComponent implements OnInit, OnChanges {
   /** 欄名前面的圖示名稱；空字串＝不放 */
   @Input() leftIcon = '';
 
+  /** 欄名可以換行的地方，例如「預計」「完成日」，接起來要等於 label，不一樣就當作沒給。空的（預設）＝固定一行 */
+  @Input() labelBreaks: readonly string[] = [];
+
   /** 內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到 */
   @Input() tabIndex: number | null = null;
 
@@ -73,6 +76,9 @@ export class SortHeaderComponent implements OnInit, OnChanges {
 
   /** 外層是不是表格列；ngOnInit 判斷一次 */
   inRow = false;
+
+  /** 外層是不是帶 aria-sort 的原生 <th>（例如資料表格）；排序方向由 <th> 表達，按鈕名稱不重複寫。ngOnInit 判斷一次 */
+  inSortedTh = false;
 
   /** role="status" 區域的文字；平常是空的 */
   statusText = '';
@@ -117,6 +123,11 @@ export class SortHeaderComponent implements OnInit, OnChanges {
     return this.align === 'center';
   }
 
+  /** 要畫的分段；沒給、或接起來跟 label 不一樣，就是空的 */
+  get parts(): readonly string[] {
+    return this.labelBreaks.length > 1 && this.labelBreaks.join('') === this.label ? this.labelBreaks : [];
+  }
+
   /** 這欄正在排序 */
   get active(): boolean {
     return !!this.sort && this.sort.key === this.key;
@@ -136,11 +147,12 @@ export class SortHeaderComponent implements OnInit, OnChanges {
 
   /** 接在按鈕名稱後面、只給報讀軟體的排序狀態；表格列裡由 aria-sort 表達，不重複 */
   get stateText(): string {
-    return this.inRow || !this.active ? '' : `，${this.dirText}`;
+    return this.inRow || this.inSortedTh || !this.active ? '' : `，${this.dirText}`;
   }
 
   ngOnInit(): void {
     this.inRow = !!this.host.nativeElement.parentElement?.closest('[role="row"]');
+    this.inSortedTh = !!this.host.nativeElement.parentElement?.closest('th')?.hasAttribute('aria-sort');
   }
 
   ngOnChanges(changes: SimpleChanges): void {

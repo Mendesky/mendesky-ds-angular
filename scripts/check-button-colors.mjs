@@ -3,8 +3,8 @@
 // 為什麼不放 Karma：Karma 沒辦法讓瀏覽器真的進入滑過（:hover）、按下（:active）、鍵盤焦點（:focus-visible）和強制色彩。
 // 平常狀態、拆鍵、各尺寸排版在 Karma（button-shortcut.spec.ts）；這裡量那四種狀態，另外用瀏覽器真的算出來的報讀名稱比對。
 //
-// 量的範例：button--shortcut-appearances（13 種外觀，每種一顆可用、一顆停用，都帶 ⌘K）、button--shortcut-keys（三種拆鍵）、
-// button--shortcut-with-description（13 種外觀，雙行模式：標題加說明；另一顆停用但可點）、
+// 量的範例：button--shortcut-appearances（15 種外觀，每種一顆可用、一顆停用，都帶 ⌘K）、button--shortcut-keys（三種拆鍵）、
+// button--shortcut-with-description（15 種外觀，雙行模式：標題加說明；另一顆停用但可點）、
 // button--content-colors（會換深藍底的 5 種次要外觀，各一顆帶圖示、一顆放自己的內容）。
 // 每種外觀依序量：平常 → 鍵盤焦點（按 Tab 移過去）→ 滑過（滑鼠移上去）→ 按下（按住滑鼠）。
 // 量之前關掉轉場（transition: none）：轉場 0.15 秒，轉到一半讀到的是中間色。關掉只影響「多久變過去」，不影響變成什麼顏色。
@@ -18,7 +18,7 @@
 //   鍵盤焦點：有焦點框，底色等於平常。
 //   停用：灰底 #e7e7e7、灰字 #d3d3d3，提示跟著灰字、一樣是 2 框，不要求對比。
 //   強制色彩：每種外觀的平常、停用都量，框線對比 ≥ 3、提示字對比 ≥ 4.5（停用不要求字的對比）。
-//   雙行模式（13 種外觀）：平常、滑過、按下（滑鼠）、按下（鍵盤空白鍵）。
+//   雙行模式（15 種外觀）：平常、滑過、按下（滑鼠）、按下（鍵盤空白鍵）。
 //     字色：平常是深色標題 #1c1c2e、灰色說明 #939393（filled primary、filled success、filled danger 例外，用按鈕的白字）；滑過、兩種按下，標題和說明都等於按鈕文字色。
 //     鍵盤按下的標題、說明跟滑鼠按下一樣（鍵盤按下時滑鼠不在按鈕上，只靠按下的規則）。
 //     對比：filled primary 每種狀態、次要按鈕換深藍的狀態（CHANGED）、紅綠換色後的狀態（RECOLORED），標題和說明各自 ≥ 4.5。其他照印、低於 4.5 記下來。
@@ -71,6 +71,7 @@ const T = 'rgba(0, 0, 0, 0)';
  * 範例網站的頁面底色不是白色，透明的按鈕蓋上去會跟著頁面變。對比則用蓋在頁面上之後看到的顏色算。
  * filled primary 是定案的深藍。success 和 danger 是 12-08 換的紅綠：filled success 平常 #538227、滑過 #446b20、按下 #355319，三種狀態都是白字；
  * filled danger 白字，2026-12-28 起平常 #c94848、滑過 #a53b3b、按下 #812e2e；ghost danger 平常字 #c94848，滑過、按下跟 filled danger 同底白字；outlined success 按下改 #355319 底白字。
+ * outlined danger、tonal danger 是 2026-12-30 新加的：平常紅字（outlined 加紅框），滑過、按下跟 filled danger 同色。
  * 其他是改之前 button.component.scss 的值，不能變。
  */
 export const EXPECTED = {
@@ -80,9 +81,11 @@ export const EXPECTED = {
   'filled-neutral': { normal: ['#7d7d7d', L], hover: ['#686868', L], active: ['#535353', L] },
   'tonal-primary': { normal: [L, G], hover: ['#287ea9', W], active: ['#0f4a67', W] },
   'tonal-neutral': { normal: [L, G], hover: ['#7d7d7d', L], active: ['#535353', L] },
+  'tonal-danger': { normal: [L, '#a53b3b'], hover: ['#a53b3b', W], active: ['#812e2e', W] },
   'outlined-primary': { normal: [W, G], hover: ['#287ea9', W], active: ['#0f4a67', W] },
   'outlined-success': { normal: [W, G], hover: [W, G], active: ['#355319', W] },
   'outlined-neutral': { normal: ['rgba(255, 255, 255, 0.7)', G], hover: ['#686868', L], active: ['#0f4a67', W] },
+  'outlined-danger': { normal: [W, '#c94848'], hover: ['#a53b3b', W], active: ['#812e2e', W] },
   'ghost-primary': { normal: [T, G], hover: ['#287ea9', W], active: ['#0f4a67', W] },
   'ghost-neutral': { normal: [T, G], hover: ['#939393', L], active: ['#686868', L] },
   'ghost-danger': { normal: [T, '#c94848'], hover: ['#a53b3b', W], active: ['#812e2e', W] },
@@ -106,7 +109,15 @@ export const RECOLORED = {
   'filled-danger': ['normal', 'hover', 'active'],
   'outlined-success': ['active'],
   'ghost-danger': ['hover', 'active'],
+  'tonal-danger': ['hover', 'active'],
+  'outlined-danger': ['hover', 'active'],
 };
+/**
+ * 平常狀態的字也要 ≥ 4.5 的外觀，只管單行。雙行模式平常的說明是共用的灰字 #939393，本來就不到 4.5，不在這裡擋。
+ */
+export const NORMAL_SINGLE = ['tonal-danger', 'outlined-danger'];
+/** 框線有自己顏色的外觀：平常要等於這個值、跟底色對比 ≥ 3；滑過、按下透明 */
+export const BORDERED = { 'outlined-danger': '#c94848' };
 /**
  * CHANGED、RECOLORED 的外觀名稱要在 EXPECTED 裡、狀態只能是 normal／hover／active。
  * 拼錯的話 enforced() 不會報錯，只會悄悄不擋那一格，所以量之前先檢查，有錯就算失敗。
@@ -129,7 +140,7 @@ const enforced = (name, state) => {
 const DISABLED = ['#e7e7e7', '#d3d3d3'];
 /** 每顆範例按鈕的快速鍵是 ⌘K，應該畫 2 框 */
 const KEYS = 2;
-/** 雙行模式量的外觀和狀態：13 種外觀都量，按下的規則每種外觀都套到。按下分滑鼠和鍵盤兩種：鍵盤按住時滑鼠不在按鈕上，滑過的規則套不到 */
+/** 雙行模式量的外觀和狀態：15 種外觀都量，按下的規則每種外觀都套到。按下分滑鼠和鍵盤兩種：鍵盤按住時滑鼠不在按鈕上，滑過的規則套不到 */
 const DESC_CASES = Object.keys(EXPECTED);
 /** 雙行模式平常的標題、說明色（WHITE_DESC 裡的外觀例外，用按鈕的白字） */
 const DESC_NORMAL = ['#1c1c2e', '#939393'];
@@ -143,12 +154,12 @@ const DESC_STATES = { normal: '平常', hover: '滑過', active: '按下（滑�
 const CTA = { 'primary-filled': 'app-icon-btn PrimaryFilled', cta: '.app-action-cta-btn' };
 const CTA_STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', active: '按下' };
 /**
- * 應該量到的格數：13 種外觀 × 平常、焦點、滑過、按下、停用、強制色彩平常、強制色彩停用 = 91，
- * 加雙行模式 13 種外觀 × 4 種狀態 = 143，加雙行停用但可點的滑過、按下（滑鼠）、按下（鍵盤）= 146，
- * 加新增入口 2 種 × 平常、焦點、滑過、按下、停用 = 156，
- * 加圖示和內容：次要按鈕換深藍的 8 個狀態（CHANGED）× 圖示、內容 = 172；寫死，少量了會失敗
+ * 應該量到的格數：15 種外觀 × 平常、焦點、滑過、按下、停用、強制色彩平常、強制色彩停用 = 105，
+ * 加雙行模式 15 種外觀 × 4 種狀態 = 165，加雙行停用但可點的滑過、按下（滑鼠）、按下（鍵盤）= 168，
+ * 加新增入口 2 種 × 平常、焦點、滑過、按下、停用 = 178，
+ * 加圖示和內容：次要按鈕換深藍的 8 個狀態（CHANGED）× 圖示、內容 = 194；寫死，少量了會失敗
  */
-export const EXPECTED_CELLS = 172;
+export const EXPECTED_CELLS = 194;
 
 // ── 顏色 ──
 export function parse(css) {
@@ -298,8 +309,13 @@ export async function checkButtonColors(dir, { breakCss = '', breakJs = '' } = {
           }
           const changed = (CHANGED[name] ?? []).includes(state);
           if (changed && name.startsWith('outlined-') && parse(r.border)[3] !== 0) failures.push(`${label}：框線 ${r.border}，應該透明`);
+          if (BORDERED[name]) {
+            const wantBorder = state === 'normal' || state === 'focus' ? BORDERED[name] : null;
+            if (wantBorder ? own(r.border) !== wantBorder : parse(r.border)[3] !== 0) failures.push(`${label}：框線 ${r.border}，應該是 ${wantBorder ?? '透明'}`);
+            else if (wantBorder && contrast(parse(r.border), bg) < 3) failures.push(`${label}：框線對比 ${r3(contrast(parse(r.border), bg))}，不到 3`);
+          }
           if (changed && name === 'elevated-primary' && r.shadow !== 'none') failures.push(`${label}：陰影 ${r.shadow}，應該沒有`);
-          if (enforced(name, state)) {
+          if (enforced(name, state) || (NORMAL_SINGLE.includes(name) && (state === 'normal' || state === 'focus'))) {
             // 每種狀態文字、提示各自一條；滑過只多 0.02，一樣要過
             if (row.textContrast < 4.5) failures.push(`${label}：文字對比 ${r3(row.textContrast)}，不到 4.5`);
             if (row.keyContrast === null || row.keyContrast < 4.5) failures.push(`${label}：提示對比 ${r3(row.keyContrast)}，不到 4.5`);
