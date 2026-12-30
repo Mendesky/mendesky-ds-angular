@@ -2,8 +2,7 @@
  * 對比（白底／滑過 #f1f3f5）：
  * 欄名、第二行、muted #686868 5.57／5.01；內文 #535353 7.69／6.92
  * info #1a6489 6.51／5.85；warning #755c2c 6.32／5.68；error #a53b3b 6.39／5.74
- * 表格外框的焦點框 #3a9ccd 對白底 3.08（非文字 3:1）
- * 截斷文字的焦點框 #287ea9 4.52／4.06：列可能同時被滑過，#3a9ccd 在滑過的底色上只有 2.77
+ * 焦點框（表格外框、截斷文字）#287ea9 4.52／4.06：列可能同時被滑過，#3a9ccd 在滑過的底色上只有 2.77
  * 格線 #e7e7e7 只是裝飾，欄和列靠對齊與間距分辨
  */
 :host {
@@ -206,7 +205,7 @@
 
 .dt-ring {
   inset: 0;
-  border: 2px solid var(--button\/action, #3a9ccd);
+  border: 2px solid var(--color\/calmblue\/75, #287ea9);
 }
 
 .dt-scroller:focus-visible ~ .dt-ring { display: block; }
