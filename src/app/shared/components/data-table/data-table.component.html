@@ -1,0 +1,135 @@
+<!-- 欄名：可以排序的用排序表頭，其他是文字 -->
+<ng-template #headLabel let-column>
+  @if (column.sortable) {
+    <app-sort-header [label]="column.label" [labelBreaks]="labelParts(column)" [key]="column.key" [sort]="sort"
+      [align]="column.align ?? 'start'" (sortChange)="onSort(column)"></app-sort-header>
+  } @else {
+    @for (part of labelParts(column); track $index) {<span class="dt-label-part">{{ part }}</span>}
+  }
+</ng-template>
+
+<div #frame class="dt-frame" [class]="'dt-frame--' + density"
+  [class.dt-frame--rows]="view === 'ready' || view === 'loading'" [class.dt-frame--bands]="headSub.length">
+  <div #scroller class="dt-scroller">
+    <table #table class="dt" [attr.aria-label]="ariaLabel" [attr.aria-busy]="view === 'loading' ? 'true' : null">
+      <thead class="dt-head">
+        <tr>
+          @for (h of headTop; track h.key) {
+            @if (h.column; as column) {
+              <th class="dt-th" scope="col" [class.dt-pin]="$first" [class]="'dt-align-' + (column.align ?? 'start')"
+                [attr.rowspan]="headSub.length ? 2 : null" [attr.aria-sort]="ariaSort(column)"
+                [attr.aria-label]="column.sortable ? column.label : null" [style.min-width.rem]="column.minWidth">
+                <ng-container [ngTemplateOutlet]="headLabel" [ngTemplateOutletContext]="{ $implicit: column }"></ng-container>
+              </th>
+            } @else {
+              <th class="dt-th dt-th--band" scope="colgroup" [attr.colspan]="h.span">{{ h.band!.label }}</th>
+            }
+          }
+        </tr>
+        @if (headSub.length) {
+          <tr>
+            @for (column of headSub; track column.key) {
+              <th class="dt-th" scope="col" [class]="'dt-align-' + (column.align ?? 'start')"
+                [attr.aria-sort]="ariaSort(column)" [attr.aria-label]="column.sortable ? column.label : null"
+                [style.min-width.rem]="column.minWidth">
+                <ng-container [ngTemplateOutlet]="headLabel" [ngTemplateOutletContext]="{ $implicit: column }"></ng-container>
+              </th>
+            }
+          </tr>
+        }
+      </thead>
+      @if (view === 'loading') {
+        <tbody aria-hidden="true">
+          @for (r of skeletonRows; track r) {
+            <tr class="dt-row dt-row--skeleton">
+              @for (column of columns; track column.key) {
+                <td class="dt-td" [class.dt-pin]="$first"><span class="dt-bar sk-shimmer"></span></td>
+              }
+            </tr>
+          }
+        </tbody>
+      } @else if (view === 'ready') {
+        <tbody>
+          @for (row of rows; track trackRow(row)) {
+            <tr class="dt-row">
+              @for (column of columns; track column.key) {
+                @if ($first) {
+                  <th class="dt-td dt-pin" scope="row" [class]="'dt-align-' + (column.align ?? 'start')">
+                    <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: column, row: row }"></ng-container>
+                  </th>
+                } @else {
+                  <td class="dt-td" [class]="'dt-align-' + (column.align ?? 'start')">
+                    <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: column, row: row }"></ng-container>
+                  </td>
+                }
+              }
+            </tr>
+          }
+        </tbody>
+      }
+    </table>
+  </div>
+  <div class="dt-fade" aria-hidden="true"></div>
+  <div class="dt-ring" aria-hidden="true"></div>
+</div>
+
+<!-- 一格的內容 -->
+<ng-template #content let-column let-row="row">
+  @if (templateOf(column); as tpl) {
+    <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row }"></ng-container>
+  } @else {
+    @if (cellOf(column, row); as cell) {
+      <div class="dt-cell" [class.dt-cell--max]="column.maxWidth" [style.max-width.rem]="column.maxWidth ?? 40">
+        @if (cell.status || cell.text) {
+          <div class="dt-line" [class]="'dt-tone-' + (cell.tone ?? 'default')" [class.dt-line--status]="cell.status">
+            @if (cell.status) {
+              <!-- 旁邊有文字時點只是輔助，不重複念；只有點的時候念 ariaLabel -->
+              <app-status-dot [status]="cell.status" [label]="cell.text ? '' : (cell.ariaLabel ?? '')"></app-status-dot>
+            }
+            @if (cell.text) {
+              @if (column.maxWidth) {
+                <span class="dt-text dt-text--clip" [appTooltip]="cell.text" [appTooltipOnlyWhenTruncated]="true"
+                  [appTooltipWrap]="true">{{ cell.text }}</span>
+              } @else {
+                <span class="dt-text">{{ cell.text }}</span>
+              }
+            }
+          </div>
+        }
+        @if (cell.subText) {
+          @if (column.maxWidth) {
+            <div class="dt-sub dt-text--clip" [appTooltip]="cell.subText" [appTooltipOnlyWhenTruncated]="true"
+              [appTooltipWrap]="true">{{ cell.subText }}</div>
+          } @else {
+            <div class="dt-sub">{{ cell.subText }}</div>
+          }
+        }
+      </div>
+    }
+  }
+</ng-template>
+
+@if (view === 'empty') {
+  <div class="dt-message">
+    <app-empty-state [message]="emptyMessage"><ng-content select="[tableEmptyActions]"></ng-content></app-empty-state>
+  </div>
+} @else if (view === 'error') {
+  <div class="dt-message">
+    @if (retry.observed) {
+      <app-empty-state variant="error" [title]="errorTitle" [description]="errorDescription" [retrying]="retrying"
+        (retry)="retry.emit()"></app-empty-state>
+    } @else {
+      <app-empty-state variant="error" [title]="errorTitle" [description]="errorDescription"></app-empty-state>
+    }
+  </div>
+}
+
+@if (legend.length) {
+  <div class="dt-legend">
+    @for (item of legend; track item.status) {
+      <app-status-dot [status]="item.status" [label]="item.label" [showLabel]="true"></app-status-dot>
+    }
+  </div>
+}
+
+<span class="dt-sr" role="status">{{ statusText }}</span>
