@@ -321,6 +321,8 @@
     --text\/body: var(--option\/text-on-fill, #ffffff);
     --text\/title: var(--option\/text-on-fill, #ffffff);
     --text\/body-light: var(--option\/text-on-fill, #ffffff);
+    --label-dot-bg: var(--option\/text-on-fill, #ffffff);
+    --label-dot-text: var(--button\/neutral-darker-hover, #686868);
     background: var(--button\/neutral-darker-hover, #686868);
     color: var(--option\/text-on-fill, #ffffff);
     font-weight: 500;

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
-import { LabelComponent } from '../../../../index';
+import { LabelComponent, MenuItemComponent } from '../../../../index';
 
 const meta: Meta<LabelComponent> = {
   title: '展示元件/Label',
@@ -103,6 +103,23 @@ export const IconsAndNumbers: Story = {
       </div>
     `,
     moduleMetadata: { imports: [LabelComponent] },
+  }),
+};
+
+// ── 編號放在選單項目上（scripts/check-dark-theme.mjs 用真的滑鼠量滑過、按下、選中）──────
+// 透明底的標籤反白：圓形用那一列的字色，數字用那一列的底色。有自己底色的標籤不變
+export const NumberOnRows: Story = {
+  name: '編號放在選單項目上',
+  render: () => ({
+    template: `
+      <div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px;background:var(--surface\\/card, #ffffff);">
+        <app-menu-item data-row="一般" label="一般"><app-label color="Transparent" size="S" text="透明" [showNumberedList]="true"></app-label></app-menu-item>
+        <app-menu-item data-row="選中" label="選中" [selected]="true"><app-label color="Transparent" size="S" text="透明" [showNumberedList]="true"></app-label></app-menu-item>
+        <app-menu-item data-row="危險" label="危險" tone="danger"><app-label color="Transparent" size="S" text="透明" [showNumberedList]="true"></app-label></app-menu-item>
+        <app-menu-item data-row="灰底標籤" label="灰底標籤" [selected]="true"><app-label color="Grey25" size="S" text="灰底" [showNumberedList]="true"></app-label></app-menu-item>
+      </div>
+    `,
+    moduleMetadata: { imports: [LabelComponent, MenuItemComponent] },
   }),
 };
 

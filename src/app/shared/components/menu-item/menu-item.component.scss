@@ -13,6 +13,8 @@
 }
 
 .mi {
+  /* 實心底色上的字色。選中的列在深色模式是淺藍底，下面換成深藍字；淺色兩個都是白 */
+  --mi-on-fill: var(--option\/text-on-fill, #ffffff);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -117,10 +119,12 @@
 .mi:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
 .mi:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
 .mi--panel-open:not(.mi--disabled):not(.mi--selected) {
+  --label-dot-text: var(--option\/hover, #287ea9);
   background: var(--option\/hover, #287ea9);
   color: var(--option\/text-on-fill, #ffffff);
 }
 .mi:not(.mi--disabled):not(.mi--selected):active {
+  --label-dot-text: var(--option\/pressed, #1a6489);
   background: var(--option\/pressed, #1a6489);
   color: var(--option\/text-on-fill, #ffffff);
 }
@@ -134,10 +138,12 @@
 .mi--danger:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
 .mi--danger:not(.mi--disabled):not(.mi--selected):focus-visible:where(:not(.mi--in-menu)),
 .mi--danger.mi--panel-open:not(.mi--disabled):not(.mi--selected) {
+  --label-dot-text: var(--option\/danger-hover, #a53b3b);
   background: var(--option\/danger-hover, #a53b3b);
   color: var(--option\/text-on-fill, #ffffff);
 }
 .mi--danger:not(.mi--disabled):not(.mi--selected):active {
+  --label-dot-text: var(--option\/danger-pressed, #812e2e);
   background: var(--option\/danger-pressed, #812e2e);
   color: var(--option\/text-on-fill, #ffffff);
 }
@@ -146,8 +152,10 @@
 //    最深藍已經是色票最後一階，再換底就沒有更深的；內框用焦點框色，對深藍 4.49:1、對外側白底 3.08:1。
 //    鍵盤焦點的外側焦點框也換成這個內框（同一條 outline）
 .mi--selected:not(.mi--disabled) {
+  --mi-on-fill: var(--option\/text-on-selected, #ffffff);
+  --label-dot-text: var(--option\/selected, #073045);
   background: var(--option\/selected, #073045);
-  color: var(--option\/text-on-fill, #ffffff);
+  color: var(--mi-on-fill);
 }
 .mi--selected:not(.mi--disabled):hover:where(:not([data-kb-mode])),
 .mi--selected:not(.mi--disabled)[data-kb-focus],
@@ -167,9 +175,10 @@
 .mi:not(.mi--disabled):active,
 .mi--selected:not(.mi--disabled),
 .mi--panel-open:not(.mi--disabled) {
-  --text\/body: var(--option\/text-on-fill, #ffffff);
-  --text\/title: var(--option\/text-on-fill, #ffffff);
-  --text\/body-light: var(--option\/text-on-fill, #ffffff);
+  --text\/body: var(--mi-on-fill);
+  --text\/title: var(--mi-on-fill);
+  --text\/body-light: var(--mi-on-fill);
+  --label-dot-bg: var(--mi-on-fill);
 
   .mi__label,
   .mi__desc { color: inherit; }

@@ -1,18 +1,18 @@
 .label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--spacing\/xxs, 4px);
   border-radius: var(--radious\/sm, 4px);
   white-space: nowrap;
   box-sizing: border-box;
 }
 
 /* ─── Sizes ─── */
-.label--l   { padding: 8px 12px; }
-.label--m   { padding: 6px 8px; }
-.label--s   { padding: 4px 8px; }
-.label--xs  { padding: 0 4px; }
-.label--xxs { padding: 0 4px; }
+.label--l   { padding: var(--spacing\/xs, 8px) var(--spacing\/sm, 12px); }
+.label--m   { padding: 6px var(--spacing\/xs, 8px); }
+.label--s   { padding: var(--spacing\/xxs, 4px) var(--spacing\/xs, 8px); }
+.label--xs  { padding: 0 var(--spacing\/xxs, 4px); }
+.label--xxs { padding: 0 var(--spacing\/xxs, 4px); }
 
 /* ─── Shape ─── */
 /* 全圓角（shape="round"）：上下內距照尺寸，左右至少 8px，字不貼到圓弧。L 本來 12px，維持 */
@@ -23,13 +23,13 @@
 .label--round.label--xs,
 .label--round.label--xxs {
   /* 跟上面尺寸同樣用左右兩個屬性寫，不混用 padding-inline，誰蓋誰一眼看得出 */
-  padding-left: 8px;
-  padding-right: 8px;
+  padding-left: var(--spacing\/xs, 8px);
+  padding-right: var(--spacing\/xs, 8px);
 }
 
 /* XXS：縮小字體（12px + medium），優先級高於 color text class */
 .label--xxs .label__text {
-  font-size: 12px;
+  font-size: var(--font-size\/sm, 12px);
   font-weight: 500;
 }
 
@@ -45,6 +45,8 @@
   --text\/body: initial;
   --text\/title: initial;
   --text\/body-light: initial;
+  --label-dot-bg: initial;
+  --label-dot-text: initial;
 }
 
 /* 底色會跟著深淺換的標籤：深字也要跟著換，用標籤自己的字色。
@@ -219,15 +221,16 @@
 }
 
 /* ─── Numbered list badge ───
-   已知問題：淺色時會疊色，透明底的標籤放在選單的實心藍底上，白色數字會被壓成藍色，
-   對比推算只有 2.94（滑過）、2.32（按下）、1.35（選取），不到 4.5。拿掉疊色會改到其他淺色標籤上的數字顏色，要先看過畫面再決定 */
+   預設深灰圓、白字。透明底的標籤放在有實心底色的列上（選單項目、結果清單、頁籤選中）時反白：
+   圓形用那一列的字色，數字用那一列的底色。兩個顏色由那一列給：--label-dot-bg、--label-dot-text。
+   有自己底色的標籤不跟著變，在上面跟 --text/* 一起還原 */
 .label__number-badge {
   width: 16px;
   height: 16px;
   border-radius: 99px;
-  background: var(--button\/neutral-darker-hover, #686868);
-  color: var(--text\/on-fill, #ffffff);
-  font-size: 10px;
+  background: var(--label-dot-bg, var(--button\/neutral-darker-hover, #686868));
+  color: var(--label-dot-text, var(--text\/on-fill, #ffffff));
+  font-size: var(--font-size\/2xs, 10px);
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
   font-weight: 600;
   display: flex;
@@ -236,17 +239,15 @@
   flex-shrink: 0;
   padding: 2px;
   box-sizing: border-box;
-  mix-blend-mode: multiply;
 }
 
-/* 深色時不疊色：疊在深底上，白色數字會被壓成底色，看不到 */
-:host-context([data-theme='dark']) .label__number-badge {
-  mix-blend-mode: normal;
-}
-@media (prefers-color-scheme: dark) {
-  :host-context([data-theme='auto']) .label__number-badge {
-    mix-blend-mode: normal;
-  }
+/* 數字置中：Noto Sans TC 的數字在行框裡偏低，不修正會比圓心低約 1.4px。
+   行高固定，再往上提；拆成 margin 和 transform 兩段，三個瀏覽器在 1、2、3 倍螢幕上，「01」的誤差都在 0.5px 內 */
+.label__number {
+  display: block;
+  line-height: 12px;
+  margin-top: -1px;
+  transform: translateY(-0.4px);
 }
 
 .label__icon {
