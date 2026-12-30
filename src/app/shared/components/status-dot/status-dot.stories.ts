@@ -25,7 +25,7 @@ const meta: Meta<StatusDotComponent> = {
     label: { control: 'text', description: '狀態的文字，必填；沒顯示時報讀軟體照念' },
     size: {
       control: 'select',
-      options: ['10', '12', '16'],
+      options: ['12', '16', '24', '32', '36', '48'],
       description: '寬高（px）',
       table: { defaultValue: { summary: '12' } },
     },
@@ -63,9 +63,9 @@ export const Legend: Story = {
 
 // ── 尺寸 ───────────────────────────────────────────────
 export const Sizes: Story = {
-  name: '尺寸',
+  name: '尺寸（跟圖示相同）',
   render: () => ({
-    props: { kinds: KINDS, sizes: ['10', '12', '16'] },
+    props: { kinds: KINDS, sizes: ['12', '16', '24', '32', '36', '48'] },
     template: `
       <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:#686868;">
         @for (s of sizes; track s) {

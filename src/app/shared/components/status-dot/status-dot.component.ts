@@ -3,11 +3,16 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 /** 一筆作業走到哪一步：完成、部分完成、未完成、需注意、失敗、不適用 */
 export type StatusKind = 'done' | 'part' | 'empty' | 'warn' | 'fail' | 'na';
 
-/** 寬高（px） */
-export type StatusDotSize = '10' | '12' | '16';
+/** 寬高（px），跟 app-icon 的一般尺寸相同（20、28 是 app-checkbox 專用，不放） */
+export type StatusDotSize = '12' | '16' | '24' | '32' | '36' | '48';
 
-/** viewBox 固定 16，線寬照尺寸換算：縮到 10px 時畫出來仍有約 1.25px，細圈才看得清楚 */
-const STROKE: Record<StatusDotSize, number> = { '10': 2, '12': 1.75, '16': 1.5 };
+/** 24 以上跟圖示一樣粗：圖示在 24 格線上線寬 2，換算到這裡的 16 格線 */
+const ICON_STROKE = (2 / 24) * 16;
+
+/** viewBox 固定 16。12、16 畫粗一點，細圈縮小後才看得清楚 */
+const STROKE: Record<StatusDotSize, number> = {
+  '12': 1.75, '16': 1.5, '24': ICON_STROKE, '32': ICON_STROKE, '36': ICON_STROKE, '48': ICON_STROKE,
+};
 
 /**
  * app-status-dot — 狀態點
@@ -35,7 +40,7 @@ export class StatusDotComponent {
   /** 狀態的文字，一定要給。沒顯示在畫面上時報讀軟體照念 */
   @Input({ required: true }) label!: string;
 
-  /** 寬高：10／12（預設）／16 */
+  /** 寬高：12（預設）／16／24／32／36／48，跟 app-icon 相同 */
   @Input() size: StatusDotSize = '12';
 
   /** 在點的右邊顯示 label */
