@@ -1,5 +1,3 @@
-@use '../../../../styles/mixins' as mx;
-
 .label {
   display: inline-flex;
   align-items: center;
@@ -242,8 +240,13 @@
 }
 
 /* 深色時不疊色：疊在深底上，白色數字會被壓成底色，看不到 */
-@include mx.dark {
-  .label__number-badge { mix-blend-mode: normal; }
+:host-context([data-theme='dark']) .label__number-badge {
+  mix-blend-mode: normal;
+}
+@media (prefers-color-scheme: dark) {
+  :host-context([data-theme='auto']) .label__number-badge {
+    mix-blend-mode: normal;
+  }
 }
 
 .label__icon {
