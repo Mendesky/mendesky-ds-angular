@@ -56,8 +56,8 @@
     box-shadow: none;
   }
 
-  /* 打開時還有錯誤：框線維持紅色，跟 app-input、app-select 一樣，外圈照常是焦點框 */
-  &--error#{&}--open { border-color: var(--border\/error, #c94848); }
+  /* 打開時還有錯誤：框線維持紅色，跟 app-input、app-select 一樣，外圈照常是焦點框。打開途中變成停用時用停用的灰框 */
+  &--error#{&}--open:not(#{&}--disabled) { border-color: var(--border\/error, #c94848); }
 
   &__text {
     flex: 1;

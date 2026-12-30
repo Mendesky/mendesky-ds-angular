@@ -136,8 +136,8 @@
   }
 }
 
-/* 觸控裝置點完後 :hover 會一直留著，浮起的白底會蓋掉選中的底色，看不出選了哪一張。
-   有說明文字時，說明那一塊維持滑過的底色：說明的字在淺藍底上只有 3.88:1，在白底是 5.57:1 */
+/* 觸控裝置點完後 :hover 會一直留著，浮起的白底會蓋掉選中的底色，只剩外框和右上角的勾看得出選中。
+   有說明文字時，說明那一塊維持滑過的底色：淺色模式下，說明的字在淺藍底上只有 3.88:1，在白底是 5.57:1 */
 @include touch.touch-only {
   .option-card--selected:hover:not(.option-card--disabled) {
     background: var(--option-card-selected);
