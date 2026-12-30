@@ -67,7 +67,8 @@
   font-size: 1em;
   font-weight: 400;
   font-family: 'Noto Sans TC', sans-serif;
-  color: var(--text\/body, #686868);
+  /* 自己有底色，字色不跟外層換：選單項目、結果清單的列滑過時會把 --text/body 換成白色 */
+  color: var(--label\/text, #686868);
   letter-spacing: 0.24px;
   white-space: nowrap;
   overflow: hidden;

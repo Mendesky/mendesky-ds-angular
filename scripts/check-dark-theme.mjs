@@ -13,18 +13,19 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { serve, parse, hex, over, effectiveBg, contrast, hoverOn, pressOn } from './check-button-colors.mjs';
 
-/** [範例, 選擇器, 門檻, 至少要量到幾個] */
+/** [範例, 選擇器, 門檻, 至少要量到幾個]。至少 1：寫 0 的話，範例改名或選擇器打錯也不會發現 */
 export const CASES = [
-  ['label--all-colors', '.label__text', 4.5, 18],
-  ['label--all-colors', '.label__icon', 3, 0],
+  ['label--all-colors', '.label__text', 4.5, 20],
+  ['label--icons-and-numbers', '.label__icon', 3, 7],
+  ['label--icons-and-numbers', '.label__number-badge', 4.5, 3],
   ['label--default', '.label__text', 4.5, 1],
   ['badge--count-rules', '.ds-badge--number', 4.5, 1],
   ['divider--with-label', '.divider__badge', 4.5, 1],
   ['status-dot--legend', '.ds-status-dot', 3, 6],
   ['status-dot--on-selected-row', '.ds-status-dot', 3, 1],
 ];
-/** icon-btn--state-colors 的 data-case（停用的不量） */
-export const ICON_CASES = ['normal', 'normal-selected', 'warning', 'card-btn', 'card-btn-pd-small', 'card-btn-pd-small-selected', 'modal', 'section-btn', 'drag', 'block', 'block-transparent'];
+/** icon-btn 的 [範例, data-case]（停用的不量） */
+export const ICON_CASES = [['icon-btn--primary-filled', 'primary-filled'], ...['normal', 'normal-selected', 'warning', 'card-btn', 'card-btn-pd-small', 'card-btn-pd-small-selected', 'modal', 'section-btn', 'drag', 'block', 'block-transparent'].map((c) => ['icon-btn--state-colors', c])];
 /** 還沒過的，附理由。鍵是「範例 選擇器 文字」 */
 export const KNOWN = {};
 const PAGE_BG = '#0f1318';
@@ -71,21 +72,27 @@ export async function checkDarkTheme(dir) {
       }
       await page.close();
     }));
-    const page = await open('icon-btn--state-colors', 'app-icon-btn[data-case="block-transparent-disabled"] button.icon-btn app-icon svg');
-    const read = (sel) => page.evaluate((sel) => {
+    const read = (page, sel) => page.evaluate((sel) => {
       const btn = document.querySelector(sel);
       const layers = [];
       for (let n = btn; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
       return { color: getComputedStyle(btn.querySelector('app-icon svg')).color, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
     }, sel);
-    for (const name of ICON_CASES) {
+    let page;
+    let current = '';
+    for (const [id, name] of ICON_CASES) {
       const sel = `app-icon-btn[data-case="${name}"] button.icon-btn`;
+      if (id !== current) {
+        await page?.close();
+        page = await open(id, `${sel} app-icon svg`);
+        current = id;
+      }
       const btn = page.locator(sel);
-      add(`icon-btn ${name} 平常`, await read(sel), 3);
+      add(`icon-btn ${name} 平常`, await read(page, sel), 3);
       if (!(await hoverOn(btn))) failures.push(`icon-btn ${name}：:hover 沒有套上`);
-      add(`icon-btn ${name} 滑過`, await read(sel), 3);
+      add(`icon-btn ${name} 滑過`, await read(page, sel), 3);
       if (!(await pressOn(page, btn))) failures.push(`icon-btn ${name}：:active 沒有套上`);
-      add(`icon-btn ${name} 按下`, await read(sel), 3);
+      add(`icon-btn ${name} 按下`, await read(page, sel), 3);
       await page.mouse.up();
       await page.mouse.move(0, 0);
     }
@@ -93,6 +100,7 @@ export async function checkDarkTheme(dir) {
     await browser.close();
     server.close();
   }
+  for (const [id, sel, , atLeast] of CASES) if (!(atLeast >= 1)) failures.push(`${id} ${sel}：「至少要量到幾個」要 1 以上`);
   for (const k of Object.keys(KNOWN)) if (!rows.some((r) => r.label === k)) failures.push(`KNOWN 的「${k}」沒有量到`);
   return { rows, failures, notes };
 }

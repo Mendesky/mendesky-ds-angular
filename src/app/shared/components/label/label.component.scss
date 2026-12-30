@@ -218,7 +218,9 @@
   .label__text { overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* ─── Numbered list badge ─── */
+/* ─── Numbered list badge ───
+   已知問題：淺色時會疊色，透明底的標籤放在選單的實心藍底上，白色數字會被壓成藍色，
+   對比推算只有 2.94（滑過）、2.32（按下）、1.35（選取），不到 4.5。拿掉疊色會改到其他淺色標籤上的數字顏色，要先看過畫面再決定 */
 .label__number-badge {
   width: 16px;
   height: 16px;
