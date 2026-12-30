@@ -3802,18 +3802,24 @@ describe('ActionMenuComponent — 選單裡的 ghost 按鈕：焦點跟著滑鼠
 // ── 焦點在浮層裡的欄位時，滑鼠移過 ghost 按鈕不搶焦點 ──
 @Component({
   standalone: true,
-  imports: [ActionMenuComponent, ButtonComponent],
+  imports: [ActionMenuComponent, ButtonComponent, SelectComponent, DatePickerComponent],
   template: `
     <app-action-menu [autoCloseOnAction]="false" [autoFocusFirst]="false">
       <input data-testid="f-input" type="text" />
       <textarea data-testid="f-textarea"></textarea>
       <div data-testid="f-editable" contenteditable="true" tabindex="0"></div>
+      <select data-testid="f-native-select"><option>甲</option></select>
+      <app-select data-testid="f-select" [options]="options"></app-select>
+      <app-date-picker data-testid="f-date"></app-date-picker>
+      <input data-testid="f-checkbox" type="checkbox" />
       <app-button data-testid="f-ghost" variant="ghost" size="S" text="清除"></app-button>
       <app-button data-testid="f-ghost-2" variant="ghost" size="S" text="還原"></app-button>
     </app-action-menu>
   `,
 })
-class FieldsWithGhostHostComponent {}
+class FieldsWithGhostHostComponent {
+  options = [{ value: 'a', label: '甲' }, { value: 'b', label: '乙' }];
+}
 
 describe('ActionMenuComponent — 面板裡有輸入框和 ghost 按鈕：打字時滑鼠移過按鈕，焦點留在欄位', () => {
   let fixture: ComponentFixture<FieldsWithGhostHostComponent>;
@@ -3834,7 +3840,7 @@ describe('ActionMenuComponent — 面板裡有輸入框和 ghost 按鈕：打字
     document.querySelectorAll('app-action-menu').forEach(el => el.remove());
   });
 
-  for (const id of ['f-input', 'f-textarea', 'f-editable']) {
+  for (const id of ['f-input', 'f-textarea', 'f-editable', 'f-native-select']) {
     it(`焦點在 ${id}：滑鼠移過 ghost 按鈕不搶`, () => {
       q(id).focus();
       expect(document.activeElement).toBe(q(id));
@@ -3842,6 +3848,40 @@ describe('ActionMenuComponent — 面板裡有輸入框和 ghost 按鈕：打字
       expect(document.activeElement).toBe(q(id));
     });
   }
+
+  for (const id of ['f-select', 'f-date']) {
+    it(`焦點在 ${id} 的觸發區：滑鼠移過 ghost 按鈕不搶`, () => {
+      const trigger = q(id).querySelector('[role="combobox"]') as HTMLElement;
+      trigger.focus();
+      expect(document.activeElement).toBe(trigger);
+      mouseMoveTo(btn('f-ghost'));
+      expect(document.activeElement).toBe(trigger);
+    });
+  }
+
+  it('app-select 的清單開著，滑鼠移過 ghost 按鈕：焦點和清單都留著，Enter 選定清單裡的選項，不會按到按鈕', () => {
+    const trigger = q('f-select').querySelector('[role="combobox"]') as HTMLElement;
+    const clicked = jasmine.createSpy('clicked');
+    btn('f-ghost').addEventListener('click', clicked);
+    trigger.focus();
+    const press = (k: string) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    press('ArrowDown');
+    expect(document.querySelector('app-select-panel')).not.toBeNull();
+    mouseMoveTo(btn('f-ghost'));
+    expect(document.activeElement).toBe(trigger);
+    press('Enter');
+    expect(clicked).not.toHaveBeenCalled();
+    expect(trigger.textContent!.trim()).toBe('甲');
+  });
+
+  it('焦點在勾選框時照舊跟著滑鼠（不打字）', () => {
+    q('f-checkbox').focus();
+    mouseMoveTo(btn('f-ghost'));
+    expect(document.activeElement).toBe(btn('f-ghost'));
+  });
 
   it('焦點在按鈕上時照舊跟著滑鼠', () => {
     btn('f-ghost').focus();
