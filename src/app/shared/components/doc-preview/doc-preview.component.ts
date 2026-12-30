@@ -1,11 +1,12 @@
 import {
   Component, Input, Output, EventEmitter,
-  OnInit, AfterViewInit, OnDestroy, HostListener, signal, computed, inject, ElementRef,
+  OnInit, AfterViewInit, OnDestroy, HostListener, NgZone, signal, computed, inject, ElementRef,
  ChangeDetectionStrategy, } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { IconBtnComponent } from '../icon-btn/icon-btn.component';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
+import { injectOverlayLeave } from '../../services/overlay-leave';
 import * as pdfjsLib from 'pdfjs-dist';
 import { loadPdfDocument } from '@mendesky/ds';
 
@@ -27,6 +28,35 @@ export interface DocPreviewItem {
 /** 淡出的時長，要跟 doc-preview.component.scss 的 $leave 一致 */
 const LEAVE_MS = 300;
 
+/** 在 window 的捕獲階段聽 Esc，比底下的視窗先收到。swallow 回傳 true 就吃掉這一下；回傳的函式用來停止 */
+function interceptEscape(swallow: (event: KeyboardEvent) => boolean): () => void {
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !swallow(event)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  window.addEventListener('keydown', onKeydown, true);
+  return () => window.removeEventListener('keydown', onKeydown, true);
+}
+
+/** 用 Esc 關掉之後按住不放：連發不往外傳，不然底下的視窗會跟著關。放開、再按一次、或視窗失去焦點時停止 */
+function swallowEscapeRepeats(): void {
+  const stopIntercept = interceptEscape((event) => {
+    if (!event.repeat) stop();
+    return event.repeat;
+  });
+  const onKeyup = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') stop();
+  };
+  const stop = (): void => {
+    stopIntercept();
+    window.removeEventListener('keyup', onKeyup, true);
+    window.removeEventListener('blur', stop);
+  };
+  window.addEventListener('keyup', onKeyup, true);
+  window.addEventListener('blur', stop);
+}
+
 @Component({
   selector: 'app-doc-preview',
   standalone: true,
@@ -38,16 +68,17 @@ const LEAVE_MS = 300;
 export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input({ required: true }) docs: DocPreviewItem[] = [];
   @Input() startIndex = 0;
-  /** 淡出播完才發出，只發一次；父層收到後把元件移除。系統開了「減少動態」時不播淡出，立刻發出 */
+  /** 按 Esc 或點背景時當場發出。父層收到後把元件移除，淡出由元件自己播完 */
   @Output() closed = new EventEmitter<void>();
 
   private el = inject(ElementRef);
   private modalStack = inject(ModalStackService);
+  private readonly zone = inject(NgZone);
+  /** 播淡出；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
+  private readonly playLeave = injectOverlayLeave();
+  /** 捲到哪裡：元素從頁面拿掉時會歸零，淡出前要補回去 */
+  private scrollTop = 0;
   private readonly modalId = `doc-preview-${Math.random().toString(36).slice(2)}`;
-
-  /** 淡出中：畫面還在，但 Esc、點背景、左右鍵、切換和下載都不作用 */
-  protected readonly isLeaving = signal(false);
-  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   currentIndex = signal(0);
   isLoading = signal(false);
@@ -81,12 +112,14 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     document.body.appendChild(this.el.nativeElement);
+    const viewport = this.part('.doc-preview-viewport');
+    this.zone.runOutsideAngular(() =>
+      viewport?.addEventListener('scroll', () => { if (viewport.isConnected) this.scrollTop = viewport.scrollTop; }, { passive: true }));
   }
 
   ngOnDestroy(): void {
-    // 淡出途中被父層移除：不再發出 closed
-    if (this.leaveTimer) clearTimeout(this.leaveTimer);
     this.modalStack.unregister(this.modalId);
+    this.leave();
     this.cancelPendingRenders();
     if (document.body.contains(this.el.nativeElement)) {
       document.body.removeChild(this.el.nativeElement);
@@ -95,14 +128,36 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
     this.pdfCache.clear();
   }
 
+  private part(selector: string): HTMLElement | null {
+    return (this.el.nativeElement as HTMLElement).querySelector<HTMLElement>(selector);
+  }
+
+  /** 元件移除時把畫面留下來淡出。父層已經當它關了，所以淡出途中可以馬上打開另一份 */
+  private leave(): void {
+    const overlay = this.part('.doc-preview-overlay');
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!this.playLeave || !overlay || reduced) return;
+    const { scrollTop } = this;
+    this.playLeave(overlay, (el) => {
+      const viewport = el.querySelector('.doc-preview-viewport');
+      if (viewport) viewport.scrollTop = scrollTop;
+    }, LEAVE_MS + 100);
+    // 淡出途中再按 Esc：畫面看起來還開著，這一下不該關到底下的視窗。這段時間又打開了別的視窗，就交給那個視窗
+    const below = this.modalStack.stackSize();
+    this.zone.runOutsideAngular(() => {
+      const stop = interceptEscape(() => this.modalStack.stackSize() <= below);
+      setTimeout(stop, LEAVE_MS);
+    });
+  }
+
   prev(): void {
-    if (this.isLeaving() || this.isFirst()) return;
+    if (this.isFirst()) return;
     this.currentIndex.update(i => i - 1);
     this.triggerLoad();
   }
 
   next(): void {
-    if (this.isLeaving() || this.isLast()) return;
+    if (this.isLast()) return;
     this.currentIndex.update(i => i + 1);
     this.triggerLoad();
   }
@@ -120,7 +175,6 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   download(): void {
-    if (this.isLeaving()) return;
     const doc = this.currentDoc();
     if (!doc) return;
     const a = document.createElement('a');
@@ -131,31 +185,23 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onBackdropClick(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('doc-preview-overlay')) {
-      this.close();
+      this.closed.emit();
     }
   }
 
-  /**
-   * 先淡出，播完才發出 closed。
-   * 淡出途中不從 ModalStack 移除：這段時間再按一次 Esc，底下的視窗不是最上層，不會跟著關。元件銷毀時才移除。
-   */
-  private close(): void {
-    if (this.isLeaving()) return;
-    this.isLeaving.set(true);
-    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.closed.emit();
-      return;
-    }
-    this.leaveTimer = setTimeout(() => {
-      this.leaveTimer = null;
-      this.closed.emit();
-    }, LEAVE_MS);
+  private onEscape(event: KeyboardEvent): void {
+    // 輸入法選字中按 Esc 是取消選字；上面疊了別的視窗時由那個視窗處理（同 modal-shell）
+    if (event.isComposing || event.keyCode === 229 || !this.modalStack.isTopmost(this.modalId)) return;
+    // 告訴外層這一下已經用掉了，底下的視窗不要跟著關
+    event.preventDefault();
+    this.zone.runOutsideAngular(() => swallowEscapeRepeats());
+    this.closed.emit();
   }
 
   @HostListener('document:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
     switch (event.key) {
-      case 'Escape':    this.close(); break;
+      case 'Escape':    this.onEscape(event); break;
       case 'ArrowLeft': this.prev(); break;
       case 'ArrowRight': this.next(); break;
     }

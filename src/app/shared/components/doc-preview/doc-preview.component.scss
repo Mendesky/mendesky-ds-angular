@@ -18,8 +18,8 @@ $leave: 300ms;
   @include mx.backdrop-enter($enter);
 }
 
-.doc-preview-overlay--leaving {
-  /* 內含 pointer-events: none，淡出中不攔滑鼠 */
+.doc-preview-overlay.ds-overlay-leaving {
+  /* class 由 services/overlay-leave.ts 加上。內含 pointer-events: none，淡出中不攔滑鼠 */
   @include mx.backdrop-exit($leave);
 }
 
@@ -29,8 +29,8 @@ $leave: 300ms;
   animation: doc-preview-rise $enter var(--ease-enter) backwards;
 }
 
-.doc-preview-overlay--leaving .doc-preview-viewport,
-.doc-preview-overlay--leaving .doc-preview-nav {
+.doc-preview-overlay.ds-overlay-leaving .doc-preview-viewport,
+.doc-preview-overlay.ds-overlay-leaving .doc-preview-nav {
   animation: doc-preview-sink $leave var(--ease-exit) forwards;
 }
 

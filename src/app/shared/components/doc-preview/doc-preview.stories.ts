@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/angular';
+import { REMOVE_STYLES_ON_COMPONENT_DESTROY } from '@angular/platform-browser';
+import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { ButtonComponent, DocPreviewComponent, DocPreviewItem } from '../../../../index';
 
 // 說明：
@@ -41,6 +42,8 @@ const meta: Meta<DocPreviewComponent> = {
   id: 'doc-preview',
   component: DocPreviewComponent,
   tags: ['autodocs'],
+  // 關閉時的淡出要使用端開這個設定才會播
+  decorators: [applicationConfig({ providers: [{ provide: REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false }] })],
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -67,7 +70,7 @@ const meta: Meta<DocPreviewComponent> = {
       description: '初始顯示第幾份（0 起算）',
       table: { defaultValue: { summary: '0' } },
     },
-    closed: { action: 'closed', description: '按 Esc 或點背景後，淡出播完才發出；父層負責把元件移除' },
+    closed: { action: 'closed', description: '按 Esc 或點背景時當場發出；父層負責把元件移除，淡出由元件自己播完' },
   },
   args: {
     docs: imageDocs,
