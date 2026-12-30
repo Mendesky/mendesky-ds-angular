@@ -50,6 +50,19 @@ describe('overlay-leave', () => {
     jasmine.clock().uninstall();
   });
 
+  it('呼叫端給了更久的保底時間：照它的時間才移除', async () => {
+    jasmine.clock().install();
+    const el = document.createElement('div');
+    el.className = 't-panel';
+    playOverlayLeave(el, undefined, 400);
+    await flush();
+    jasmine.clock().tick(399);
+    expect(el.isConnected).toBeTrue();
+    jasmine.clock().tick(1);
+    expect(el.isConnected).toBeFalse();
+    jasmine.clock().uninstall();
+  });
+
   it('動畫播完（animationend）就移除，不等期限；子元素的 animationend 不算', async () => {
     const el = document.createElement('div');
     el.className = 't-panel';

@@ -20,7 +20,7 @@ export const docPreviewDoc: ComponentApi = {
     {
       name: '(closed)',
       type: 'EventEmitter<void>',
-      desc: '關閉時 emit（ESC 或關閉鈕）。父層負責把元件從 DOM 移除',
+      desc: '按 Esc 或點背景時當場發出。父層收到後把元件移除，淡出由元件自己播完',
       isOutput: true,
     },
   ],
@@ -46,6 +46,10 @@ export const docPreviewDoc: ComponentApi = {
     },
   ],
   usageNotes: [
+    {
+      type: 'info',
+      content: '開啟淡入 0.45 秒，關閉淡出 0.3 秒。淡出途中畫面不能操作，但可以馬上打開另一份；再按 Esc 不會關到底下的視窗。系統開了「減少動態」時直接開、直接關。淡出要使用端在 app.config 的 providers 加 { provide: REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false }，沒加就直接消失。',
+    },
     {
       type: 'info',
       content: 'app-doc-preview 內部注入 ModalStackService 登記自己，所以它算在 modal 堆疊裡：ESC 只關最上層、開啟時外層 modal 不會同時被關。',
