@@ -99,6 +99,15 @@ export const FILL_CASES = [
   ['search-field--default', 'app-search-field input', '.search-field', '文字'],
   ['select--interactive', '.select-box', '.select-box', null],
 ];
+/** 框線讀本體 --border/control-strong 的其他地方：[範例, 量框線的那一層, 要先點什麼]。FILL_CASES 的欄位也一起對。
+ *  只看對比不夠：名稱寫錯時會用備用的淺灰，深色底上對比反而更高 */
+export const STRONG = '--border/control-strong';
+export const STRONG_CASES = [
+  ['input--in-field', '.input-wrap--readonly .input-box'],
+  ['date-picker--default', '.dp-trigger', '.dp-trigger'],
+  ['upload-dropzone--default', '.upload-dropzone'],
+  ['button--shortcut-appearances', 'app-button[data-case="outlined-neutral"] button.btn'],
+];
 /** 選了會變色的元件：[範例, 選擇器, 至少幾個]。用真的滑鼠量平常、滑過、點一下之後、點過再滑過，字都要 4.5:1 */
 export const CLICK_CASES = [
   ['check-chip--all-themes', 'app-check-chip button.chip', 3],
@@ -127,11 +136,12 @@ const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [.
 
 /** 樣式檔裡，每一段 @include mx.dark { … } 設定了哪些變數。數大括號找結尾，寫成一行、縮排不同都找得到 */
 export function darkVarsIn(scss) {
-  const code = scss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  return [...code.matchAll(/@include\s+mx\.dark\s*\{/g)].flatMap((m) => {
+  // 字串、兩種註解照出現的順序一起認：分開拿的話，// 裡的 /* 會吃掉後面的程式，字串裡的 // 會被當成註解
+  const code = scss.replace(/"[^"\n]*"|'[^'\n]*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  return [...code.matchAll(/@include\s+mx\.dark\s*(?:\(\s*\)\s*)?\{/g)].flatMap((m) => {
     let end = m.index + m[0].length;
     for (let depth = 1; depth && end < code.length; end++) depth += { '{': 1, '}': -1 }[code[end]] ?? 0;
-    return [...code.slice(m.index, end).matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)].map((v) => v[1]);
+    return [...code.slice(m.index, end).matchAll(/(?<![\w-])(--(?:[\w-]|\\.)+)\s*:/g)].map((v) => v[1]);
   });
 }
 
@@ -159,6 +169,31 @@ export async function checkDarkTheme(dir) {
     const body = hex(parse(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)));
     if (body !== PAGE_BG) failures.push(`${id}：頁面底色是 ${body}，沒有切到深色（應該是 ${PAGE_BG}）`);
     return page;
+  };
+  /** 框線要等於 STRONG 當下的值。深色、跟著電腦、列印都量，量完切回深色 */
+  const strongBorder = async (page, box, label) => {
+    const look = async (theme, media) => {
+      await page.emulateMedia({ media: 'screen', colorScheme: 'light', ...media });
+      return page.evaluate(([box, name, theme]) => {
+        const root = document.documentElement;
+        if (theme) root.setAttribute('data-theme', theme);
+        else root.removeAttribute('data-theme');
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = getComputedStyle(root).getPropertyValue(name).trim();
+        const want = probe.style.color && getComputedStyle(probe).color;
+        probe.remove();
+        return { got: getComputedStyle(document.querySelector(box)).borderTopColor, want };
+      }, [box, STRONG, theme]);
+    };
+    const light = await look('');
+    const dark = await look('dark');
+    if (!light.want || !dark.want || light.want === dark.want) failures.push(`${STRONG}：本體沒有給深淺兩個值（${light.want || '空的'}、${dark.want || '空的'}）`);
+    for (const [what, r, want] of [
+      ['淺色', light, light.want], ['深色', dark, dark.want],
+      ['跟著電腦，電腦是深色', await look('auto', { colorScheme: 'dark' }), dark.want], ['跟著電腦，電腦是淺色', await look('auto'), light.want],
+      ['列印（跟著電腦）', await look('auto', { colorScheme: 'dark', media: 'print' }), light.want], ['列印（一律深色）', await look('dark', { media: 'print' }), light.want],
+    ]) if (r.got !== want) failures.push(`${label} ${what}：框線是 ${r.got}，應該是 ${STRONG} 的 ${want}`);
+    await look('dark');
   };
   try {
     await Promise.all([...new Set(CASES.map(([id]) => id))].map(async (id) => {
@@ -204,6 +239,7 @@ export async function checkDarkTheme(dir) {
         const [b] = await readAll(page, box, 'border');
         if (!b?.line) failures.push(`${id} ${box} ${state}：沒有框線`);
         add(`${id} ${box} ${state} [border]`, b, 3);
+        await strongBorder(page, box, `${id} ${box} ${state}`);
       };
       if (value === null) {
         await el.click();
@@ -261,6 +297,13 @@ export async function checkDarkTheme(dir) {
         for (const r of found) add(`${label} ${sel} ${what ? `[${what}] ` : ''}${r.text}`.trim(), r, min);
       }
       if (state === 'press') await page.mouse.up();
+      await page.close();
+    }
+    for (const [id, box, click] of STRONG_CASES) {
+      const page = await open(id, box);
+      if (click) await page.locator(click).first().click();
+      await page.mouse.move(0, 0);
+      await strongBorder(page, box, `${id} ${box}`);
       await page.close();
     }
     for (const [id, sel, names] of DARK_VARS) {
