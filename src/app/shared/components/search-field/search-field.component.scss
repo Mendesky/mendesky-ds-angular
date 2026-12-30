@@ -1,7 +1,5 @@
 @use '../../../../styles/mixins' as mx;
 
-@include mx.field-border-strong;
-
 :host {
   display: block;
   min-width: 0;
@@ -30,11 +28,11 @@
 }
 
 .search-field--filled {
-  border-color: var(--field-border-strong);
+  border-color: var(--border\/control-strong, #d3d3d3);
 }
 
 .search-field--focus {
-  border-color: var(--field-border-strong);
+  border-color: var(--border\/control-strong, #d3d3d3);
   outline: 2px solid var(--focus-ring-color, #3a9ccd);
   outline-offset: 0;
 }

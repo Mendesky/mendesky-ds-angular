@@ -32,6 +32,10 @@ export const CASES = [
   ['input--all-states', 'app-input input:not(:disabled)', 4.5, 2, 'placeholder'],
   ['input--all-states', '.input-box:not(:has(input:disabled))', 3, 2, 'border'],
   ['textarea--all-states', '.textarea-box:not(:has(textarea:disabled))', 3, 4, 'border'],
+  ['number-input--all-states', '.number-input-box:not(:has(input:disabled))', 3, 1, 'border'],
+  ['select--interactive', '.select-box', 3, 1, 'border'],
+  ['autocomplete--all-sizes', '.autocomplete-box', 3, 3, 'border'],
+  ['search-field--default', '.search-field', 3, 1, 'border'],
   ['date-picker--error-state', '.dp-trigger__text', 4.5, 1],
   ['textarea--all-states', 'app-textarea textarea:not(:disabled)', 4.5, 4, 'placeholder'],
   ['number-input--all-states', 'app-number-input input:not(:disabled)', 4.5, 3, 'placeholder'],
@@ -77,21 +81,14 @@ export const STATE_CASES = [
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'focus', null, [['.inline-edit__display:focus-visible', 3, 'border'], ['.inline-edit__display:focus-visible .inline-edit__text', 4.5]]],
   ['inline-edit--empty-and-disabled', 'inline-edit 沒有值', '.inline-edit__display:not(:disabled)', 'hover', null, [['.inline-edit__display:hover .inline-edit__text--placeholder', 4.5]]],
 ];
-/** 用到共用 mx.dark、mx.field-border-strong 的元件：[範例, 元件根層, 變數]。
+/** 用到共用 mx.dark 的元件：[範例, 元件根層, 變數]。
  *  變數深色要跟淺色不同；auto 要跟著電腦；列印一律淺色。元件樣式裡每多一處 mx.dark 就要加進來（下面會對） */
 export const DARK_VARS = [
-  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-tonal-danger', '--btn-outlined-neutral-bg', '--btn-outlined-neutral-border', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
+  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
   ['option-card--all-states', '.option-card', ['--option-card-hover', '--option-card-selected']],
-  ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-border', '--dropzone-hover']],
+  ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-hover']],
   ['check-chip--all-themes', '.chip--transparent', ['--chip-on-text']],
   ['radio-chip--with-cancel', '.chip', ['--chip-cancel-hover']],
-  ['input--default', 'app-input', ['--field-border-strong']],
-  ['textarea--all-states', 'app-textarea', ['--field-border-strong']],
-  ['number-input--all-states', 'app-number-input', ['--field-border-strong']],
-  ['select--interactive', 'app-select', ['--field-border-strong']],
-  ['autocomplete--all-sizes', 'app-autocomplete', ['--field-border-strong']],
-  ['search-field--default', 'app-search-field', ['--field-border-strong']],
-  ['date-picker--default', 'app-date-picker', ['--field-border-strong']],
 ];
 /** 欄位填了值、離開後的框線：[範例, 欄位裡的輸入框, 量框線的那一層, 填什麼]。填 null 是打開選第一項 */
 export const FILL_CASES = [
@@ -101,6 +98,15 @@ export const FILL_CASES = [
   ['autocomplete--all-sizes', 'app-autocomplete input', '.autocomplete-box', null],
   ['search-field--default', 'app-search-field input', '.search-field', '文字'],
   ['select--interactive', '.select-box', '.select-box', null],
+];
+/** 框線讀本體 --border/control-strong 的其他地方：[範例, 量框線的那一層, 要先點什麼]。FILL_CASES 的欄位也一起對。
+ *  只看對比不夠：名稱寫錯時會用備用的淺灰，深色底上對比反而更高 */
+export const STRONG = '--border/control-strong';
+export const STRONG_CASES = [
+  ['input--in-field', '.input-wrap--readonly .input-box'],
+  ['date-picker--default', '.dp-trigger', '.dp-trigger'],
+  ['upload-dropzone--default', '.upload-dropzone'],
+  ['button--shortcut-appearances', 'app-button[data-case="outlined-neutral"] button.btn'],
 ];
 /** 選了會變色的元件：[範例, 選擇器, 至少幾個]。用真的滑鼠量平常、滑過、點一下之後、點過再滑過，字都要 4.5:1 */
 export const CLICK_CASES = [
@@ -128,6 +134,17 @@ const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [.
   return { text: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30), color, line: (([style, width]) => style !== 'none' && parseFloat(width) > 0)({ underline: [own.borderBottomStyle, own.borderBottomWidth], outline: [own.outlineStyle, own.outlineWidth] }[what] ?? [own.borderTopStyle, own.borderTopWidth]), layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
 }), [sel, what]);
 
+/** 樣式檔裡，每一段 @include mx.dark { … } 設定了哪些變數。數大括號找結尾，寫成一行、縮排不同都找得到 */
+export function darkVarsIn(scss) {
+  // 字串、兩種註解照出現的順序一起認：分開拿的話，// 裡的 /* 會吃掉後面的程式，字串裡的 // 會被當成註解
+  const code = scss.replace(/"[^"\n]*"|'[^'\n]*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  return [...code.matchAll(/@include\s+mx\.dark\s*(?:\(\s*\)\s*)?\{/g)].flatMap((m) => {
+    let end = m.index + m[0].length;
+    for (let depth = 1; depth && end < code.length; end++) depth += { '{': 1, '}': -1 }[code[end]] ?? 0;
+    return [...code.slice(m.index, end).matchAll(/(?<![\w-])(--(?:[\w-]|\\.)+)\s*:/g)].map((v) => v[1]);
+  });
+}
+
 export async function checkDarkTheme(dir) {
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&globals=theme:dark&id=`;
@@ -152,6 +169,31 @@ export async function checkDarkTheme(dir) {
     const body = hex(parse(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)));
     if (body !== PAGE_BG) failures.push(`${id}：頁面底色是 ${body}，沒有切到深色（應該是 ${PAGE_BG}）`);
     return page;
+  };
+  /** 框線要等於 STRONG 當下的值。深色、跟著電腦、列印都量，量完切回深色 */
+  const strongBorder = async (page, box, label) => {
+    const look = async (theme, media) => {
+      await page.emulateMedia({ media: 'screen', colorScheme: 'light', ...media });
+      return page.evaluate(([box, name, theme]) => {
+        const root = document.documentElement;
+        if (theme) root.setAttribute('data-theme', theme);
+        else root.removeAttribute('data-theme');
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = getComputedStyle(root).getPropertyValue(name).trim();
+        const want = probe.style.color && getComputedStyle(probe).color;
+        probe.remove();
+        return { got: getComputedStyle(document.querySelector(box)).borderTopColor, want };
+      }, [box, STRONG, theme]);
+    };
+    const light = await look('');
+    const dark = await look('dark');
+    if (!light.want || !dark.want || light.want === dark.want) failures.push(`${STRONG}：本體沒有給深淺兩個值（${light.want || '空的'}、${dark.want || '空的'}）`);
+    for (const [what, r, want] of [
+      ['淺色', light, light.want], ['深色', dark, dark.want],
+      ['跟著電腦，電腦是深色', await look('auto', { colorScheme: 'dark' }), dark.want], ['跟著電腦，電腦是淺色', await look('auto'), light.want],
+      ['列印（跟著電腦）', await look('auto', { colorScheme: 'dark', media: 'print' }), light.want], ['列印（一律深色）', await look('dark', { media: 'print' }), light.want],
+    ]) if (r.got !== want) failures.push(`${label} ${what}：框線是 ${r.got}，應該是 ${STRONG} 的 ${want}`);
+    await look('dark');
   };
   try {
     await Promise.all([...new Set(CASES.map(([id]) => id))].map(async (id) => {
@@ -197,6 +239,7 @@ export async function checkDarkTheme(dir) {
         const [b] = await readAll(page, box, 'border');
         if (!b?.line) failures.push(`${id} ${box} ${state}：沒有框線`);
         add(`${id} ${box} ${state} [border]`, b, 3);
+        await strongBorder(page, box, `${id} ${box} ${state}`);
       };
       if (value === null) {
         await el.click();
@@ -254,6 +297,13 @@ export async function checkDarkTheme(dir) {
         for (const r of found) add(`${label} ${sel} ${what ? `[${what}] ` : ''}${r.text}`.trim(), r, min);
       }
       if (state === 'press') await page.mouse.up();
+      await page.close();
+    }
+    for (const [id, box, click] of STRONG_CASES) {
+      const page = await open(id, box);
+      if (click) await page.locator(click).first().click();
+      await page.mouse.move(0, 0);
+      await strongBorder(page, box, `${id} ${box}`);
       await page.close();
     }
     for (const [id, sel, names] of DARK_VARS) {
@@ -390,8 +440,7 @@ export async function checkDarkTheme(dir) {
   for (const file of readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.scss'))) {
     const name = file.split(path.sep)[0];
     const scss = readFileSync(path.join(src, file), 'utf8');
-    const vars = [...scss.matchAll(/@include mx\.dark \{([\s\S]*?)\n\}/g)].flatMap((m) => [...m[1].matchAll(/(--[\w-]+):\s/g)].map((v) => v[1]));
-    if (scss.includes('@include mx.field-border-strong')) vars.push('--field-border-strong');
+    const vars = darkVarsIn(scss);
     const listed = DARK_VARS.filter(([id]) => id.startsWith(`${name}--`)).flatMap(([, , v]) => v);
     for (const v of vars) if (!listed.includes(v)) failures.push(`${name} 的 ${v} 有深色值，要加進 DARK_VARS`);
   }

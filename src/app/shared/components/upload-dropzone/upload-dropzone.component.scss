@@ -1,9 +1,8 @@
 @use '../../../../styles/mixins' as mx;
 
 .upload-dropzone {
-  --dropzone-border: var(--border\/primary-dark, #d3d3d3);
   --dropzone-hover: var(--color\/white\/10, #f0f6fc);
-  border: 2px dashed var(--dropzone-border);
+  border: 2px dashed var(--border\/control-strong, #d3d3d3);
   border-radius: var(--radious\/md, 8px);
   padding: 28px 24px;
   display: flex;
@@ -37,7 +36,6 @@
 
 @include mx.dark {
   .upload-dropzone {
-    --dropzone-border: var(--border\/control, #6c7683);
     --dropzone-hover: var(--surface\/selected, #12303f);
   }
 }
