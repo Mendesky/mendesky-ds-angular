@@ -4,14 +4,14 @@
 // 已經改用深淺兩套色值的元件列在 CASES；之後每改一批就加進來。
 //
 // 文字要 4.5:1（WCAG 1.4.3），圖示與狀態點要 3:1（1.4.11）。停用狀態不要求，不量。
-// icon-btn 另外用真的滑鼠量滑過、按下。
+// icon-btn、button 另外用真的滑鼠量滑過、按下；button 的單行、雙行都量，平常的框線也量（3:1）。
 // 例外只有 KNOWN 列的：印出來、不擋；其中有過門檻的要拿掉，所以過了反而會紅。
 //
 // 用法：node scripts/check-dark-theme.mjs [storybook-static 目錄]
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { serve, parse, hex, over, effectiveBg, contrast, hoverOn, pressOn } from './check-button-colors.mjs';
+import { EXPECTED, serve, parse, hex, over, effectiveBg, contrast, hoverOn, pressOn } from './check-button-colors.mjs';
 
 /** [範例, 選擇器, 門檻, 至少要量到幾個]。至少 1：寫 0 的話，範例改名或選擇器打錯也不會發現 */
 export const CASES = [
@@ -26,6 +26,10 @@ export const CASES = [
 ];
 /** icon-btn 的 [範例, data-case]（停用的不量） */
 export const ICON_CASES = [['icon-btn--primary-filled', 'primary-filled'], ...['normal', 'normal-selected', 'warning', 'card-btn', 'card-btn-pd-small', 'card-btn-pd-small-selected', 'modal', 'section-btn', 'drag', 'block', 'block-transparent'].map((c) => ['icon-btn--state-colors', c])];
+/** button 的外觀，跟 check-button-colors.mjs 同一份名單。單行和雙行（標題加說明）都量平常、滑過、按下；停用的不量 */
+export const BUTTON_CASES = Object.keys(EXPECTED);
+/** 平常有框線的 button：框線配按鈕底色要 3:1 */
+export const BUTTON_BORDERED = BUTTON_CASES.filter((n) => n.startsWith('outlined-'));
 /** 還沒過的，附理由。鍵是「範例 選擇器 文字」 */
 export const KNOWN = {};
 const PAGE_BG = '#0f1318';
@@ -95,6 +99,37 @@ export async function checkDarkTheme(dir) {
       add(`icon-btn ${name} 按下`, await read(page, sel), 3);
       await page.mouse.up();
       await page.mouse.move(0, 0);
+    }
+    const readButton = (page, sel) => page.evaluate((sel) => {
+      const btn = document.querySelector(sel);
+      const layers = [];
+      for (let n = btn; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
+      const color = (cls) => { const el = btn.querySelector(cls); return el ? getComputedStyle(el).color : null; };
+      return { text: color('.btn__text'), key: color('.btn__key'), desc: color('.btn__desc'), border: getComputedStyle(btn).borderTopColor, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
+    }, sel);
+    for (const [id, prefix, parts] of [['button--shortcut-appearances', '', ['text', 'key']], ['button--shortcut-with-description', 'desc-', ['text', 'desc']]]) {
+      const page = await open(id, `app-button[data-case="${prefix}${BUTTON_CASES[0]}"] button.btn`);
+      for (const name of BUTTON_CASES) {
+        const sel = `app-button[data-case="${prefix}${name}"] button.btn`;
+        const btn = page.locator(sel);
+        const measure = async (state) => {
+          const r = await readButton(page, sel);
+          for (const part of parts) {
+            const label = `button ${prefix}${name} ${{ text: '文字', key: '快速鍵', desc: '說明' }[part]} ${state}`;
+            if (r[part]) add(label, { ...r, color: r[part] }, 4.5);
+            else failures.push(`${label}：沒有量到`);
+          }
+          if (!prefix && state === '平常' && BUTTON_BORDERED.includes(name)) add(`button ${name} 框線 ${state}`, { ...r, color: r.border }, 3);
+        };
+        await measure('平常');
+        if (!(await hoverOn(btn))) failures.push(`button ${prefix}${name}：:hover 沒有套上`);
+        await measure('滑過');
+        if (!(await pressOn(page, btn))) failures.push(`button ${prefix}${name}：:active 沒有套上`);
+        await measure('按下');
+        await page.mouse.up();
+        await page.mouse.move(0, 0);
+      }
+      await page.close();
     }
   } finally {
     await browser.close();
