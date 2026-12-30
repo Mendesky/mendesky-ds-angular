@@ -111,10 +111,10 @@
 }
 
 .textarea-wrap--error .textarea-field {
-  color: var(--text\/error, #c94848);
+  color: var(--border\/error, #c94848);
 
   &::placeholder {
-    color: var(--text\/error, #c94848);
+    color: var(--border\/error, #c94848);
   }
 }
 

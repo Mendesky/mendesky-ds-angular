@@ -1,5 +1,5 @@
-// 正本在本體套件 @mendesky/ds（styles/_mixins.scss）。這裡只轉接，
-// 讓使用端的 includePaths 與元件樣式的 @use 路徑不用改。
+// 前半轉接本體套件 @mendesky/ds 的 styles/_mixins.scss（正本在本體），
+// 讓使用端的 includePaths 與元件樣式的 @use 路徑不用改。後半的 dark、field-border-strong 是這個 repo 自己的。
 @forward '@mendesky/ds/styles/mixins';
 
 /// 深色模式才套用的樣式。給沒有合用的用途色、淺色與深色要各指定一個值的地方用；能用本體用途色的就不要用這個。

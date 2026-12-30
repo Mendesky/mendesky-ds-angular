@@ -72,15 +72,6 @@
    顏色用本體的用途色，深色的值由本體給（data-theme）。備用色碼就是淺色的值。
    字用 --label/text，不用 --text/body：選單項目、結果清單的列滑過時會把 --text/body 換成白色，有自己底色的按鈕會變成白字配白底。
    下面這幾個沒有淺深都合用的用途色，淺色、深色各指定一個。--btn- 開頭的只在這個元件裡用 */
-@mixin dark {
-  @media screen {
-    :host-context([data-theme='dark']) { @content; }
-  }
-  @media screen and (prefers-color-scheme: dark) {
-    :host-context([data-theme='auto']) { @content; }
-  }
-}
-
 .btn {
   --btn-on-neutral: #f1f3f5;
   --btn-tonal-danger: #a53b3b;
@@ -90,7 +81,7 @@
   --btn-ghost-neutral-active: var(--button\/neutral-darker-hover, #686868);
   --btn-elevated-hover: rgba(255, 255, 255, 0.5);
 }
-@include dark {
+@include mx.dark {
   .btn {
     --btn-on-neutral: var(--text\/on-fill, #ffffff);
     --btn-tonal-danger: var(--text\/error, #f08080);

@@ -9,6 +9,7 @@
 // 例外只有 KNOWN 列的：印出來、不擋；其中有過門檻的要拿掉，所以過了反而會紅。
 //
 // 用法：node scripts/check-dark-theme.mjs [storybook-static 目錄]
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -42,6 +43,49 @@ export const CASES = [
   ['option-card--all-states', '.option-card--selected', 3, 1, 'border'],
   ['toggle--all-states', '.toggle-btn:not(.toggle-btn--disabled)', 3, 2, 'fill'],
   ['radio-chip--selected', '.chip', 4.5, 4],
+  ['input--in-field', '.input-wrap--readonly .input-box', 3, 1, 'border'],
+  ['input--in-field', '.input-wrap--readonly input', 4.5, 1],
+  ['cell-btn--all-states', '.cell-btn:not(:disabled)', 4.5, 2],
+  ['cell-btn--all-states', 'app-cell-btn + span', 4.5, 3],
+  ['cell-btn--month-grid', '#storybook-root p', 4.5, 1],
+  ['inline-edit--default', '.inline-edit__text', 4.5, 1],
+  ['inline-edit--empty-and-disabled', '.inline-edit__text--placeholder', 4.5, 1],
+];
+/** 滑鼠狀態：[範例, 說明, 滑鼠移到哪個元素, 狀態, 先做什麼, 量哪些 [選擇器, 門檻, 量什麼]]。狀態 hover、press 用真的滑鼠，focus 用鍵盤的 Tab。
+ *  先做什麼：不寫是直接量，填選擇器是先點它。每一格都要量到，沒量到會紅 */
+export const STATE_CASES = [
+  ['input--default', 'input 空的', '.input-box', 'hover', null, [['.input-box', 3, 'border']]],
+  ['date-picker--default', 'date-picker 空的', '.dp-trigger', 'rest', null, [['.dp-trigger', 3, 'border'], ['.dp-trigger__text', 4.5]]],
+  ['date-picker--default', 'date-picker 空的', '.dp-trigger', 'hover', null, [['.dp-trigger', 3, 'border']]],
+  ['date-picker--default', 'date-picker 打開', '.dp-trigger', 'rest', '.dp-trigger', [['.dp-trigger--open', 3, 'border'], ['.dp-trigger--open', 3, 'outline']]],
+  ['cell-btn--all-states', 'cell-btn', '.cell-btn:not(.cell-btn--selected):not(:disabled)', 'hover', null, [['.cell-btn:hover', 4.5]]],
+  ['cell-btn--all-states', 'cell-btn', '.cell-btn:not(.cell-btn--selected):not(:disabled)', 'press', null, [['.cell-btn:active', 4.5]]],
+  ['checkbox--all-states', 'checkbox', '.checkbox:not(:disabled)', 'hover', null, [['.checkbox:hover .checkbox__icon', 3], ['.checkbox:hover', 3, 'border']]],
+  ['checkbox--all-states', 'checkbox 勾選', '.checkbox--on:not(:disabled)', 'hover', null, [['.checkbox--on:hover .checkbox__icon', 3]]],
+  ['option-card--all-states', 'option-card', '.option-card:not(.option-card--selected):not(.option-card--disabled)', 'hover', null, [['.option-card:hover .option-card__label', 4.5], ['.option-card:hover .option-card__desc', 4.5]]],
+  ['option-card--all-states', 'option-card 選中', '.option-card--selected', 'hover', null, [['.option-card:hover .option-card__label', 4.5], ['.option-card:hover .option-card__desc', 4.5], ['.option-card:hover', 3, 'border']]],
+  ['upload-dropzone--default', 'upload-dropzone', '.upload-dropzone', 'hover', null, [['.upload-dropzone:hover', 3, 'border'], ['.upload-dropzone:hover', 3, 'edge'], ['.upload-dropzone:hover p', 4.5]]],
+  ['radio-chip--with-cancel', 'radio-chip 取消鈕', '.chip', 'rest', '.chip', [['.chip__cancel app-icon', 3]]],
+  ['radio-chip--with-cancel', 'radio-chip 取消鈕', '.chip__cancel', 'hover', '.chip', [['.chip__cancel:hover app-icon', 3]]],
+  ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'hover', null, [['.inline-edit__display:hover', 3, 'border'], ['.inline-edit__display:hover .inline-edit__text', 4.5]]],
+  ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'focus', null, [['.inline-edit__display:focus-visible', 3, 'border'], ['.inline-edit__display:focus-visible .inline-edit__text', 4.5]]],
+  ['inline-edit--empty-and-disabled', 'inline-edit 沒有值', '.inline-edit__display:not(:disabled)', 'hover', null, [['.inline-edit__display:hover .inline-edit__text--placeholder', 4.5]]],
+];
+/** 用到共用 mx.dark、mx.field-border-strong 的元件：[範例, 元件根層, 變數]。
+ *  變數深色要跟淺色不同；auto 要跟著電腦；列印一律淺色。元件樣式裡每多一處 mx.dark 就要加進來（下面會對） */
+export const DARK_VARS = [
+  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-tonal-danger', '--btn-outlined-neutral-bg', '--btn-outlined-neutral-border', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
+  ['option-card--all-states', '.option-card', ['--option-card-hover', '--option-card-selected']],
+  ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-border', '--dropzone-hover']],
+  ['check-chip--all-themes', '.chip--transparent', ['--chip-on-text']],
+  ['radio-chip--with-cancel', '.chip', ['--chip-cancel-hover']],
+  ['input--default', 'app-input', ['--field-border-strong']],
+  ['textarea--all-states', 'app-textarea', ['--field-border-strong']],
+  ['number-input--all-states', 'app-number-input', ['--field-border-strong']],
+  ['select--interactive', 'app-select', ['--field-border-strong']],
+  ['autocomplete--all-sizes', 'app-autocomplete', ['--field-border-strong']],
+  ['search-field--default', 'app-search-field', ['--field-border-strong']],
+  ['date-picker--default', 'app-date-picker', ['--field-border-strong']],
 ];
 /** 欄位填了值、離開後的框線：[範例, 欄位裡的輸入框, 量框線的那一層, 填什麼]。填 null 是打開選第一項 */
 export const FILL_CASES = [
@@ -66,14 +110,16 @@ export const BUTTON_BORDERED = BUTTON_CASES.filter((n) => n.startsWith('outlined
 /** 還沒過的，附理由。鍵是「範例 選擇器 文字」 */
 export const KNOWN = {};
 const PAGE_BG = '#0f1318';
+/** 量線的幾種：線不見了就要紅 */
+const LINES = ['border', 'underline', 'outline', 'edge'];
 
 const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
   const layers = [];
   const own = getComputedStyle(e);
-  const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, underline: own.borderBottomColor, fill: own.backgroundColor }[what];
-  // 框線、底色跟元件外面的底比，文字跟元件自己的底比
-  for (let n = what === 'border' || what === 'underline' || what === 'fill' ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
-  return { text: e.textContent.trim().slice(0, 30), color, line: own.borderTopStyle !== 'none' && parseFloat(own.borderTopWidth) > 0, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
+  const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, underline: own.borderBottomColor, fill: own.backgroundColor, outline: own.outlineColor, edge: own.borderTopColor }[what];
+  // 框線、底色跟元件外面的底比；文字跟元件自己的底比，edge 是框線跟元件自己的底比
+  for (let n = ['border', 'underline', 'fill', 'outline'].includes(what) ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
+  return { text: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30), color, line: (([style, width]) => style !== 'none' && parseFloat(width) > 0)({ underline: [own.borderBottomStyle, own.borderBottomWidth], outline: [own.outlineStyle, own.outlineWidth] }[what] ?? [own.borderTopStyle, own.borderTopWidth]), layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
 }), [sel, what]);
 
 export async function checkDarkTheme(dir) {
@@ -108,7 +154,7 @@ export async function checkDarkTheme(dir) {
       for (const [, sel, min, atLeast, what] of own) {
         const found = await readAll(page, sel, what);
         if (found.length < atLeast) failures.push(`${id} ${sel}：只量到 ${found.length} 個，至少要 ${atLeast} 個`);
-        if (what === 'border' && found.some((r) => !r.line)) failures.push(`${id} ${sel}：沒有框線`);
+        if (LINES.includes(what) && found.some((r) => !r.line)) failures.push(`${id} ${sel}：沒有框線`);
         for (const r of found) add(`${id} ${sel} ${what ? `[${what}] ` : ''}${r.text}`.trim(), r, min);
       }
       await page.close();
@@ -179,9 +225,46 @@ export async function checkDarkTheme(dir) {
         await page.mouse.move(0, 0);
         if ((await el.getAttribute('class')) === before) failures.push(`${id} 第 ${i + 1} 個：點了沒有變`);
         await measure('點過');
-        await hoverOn(el);
+        if (!(await hoverOn(el))) failures.push(`${id} 第 ${i + 1} 個：點過後 :hover 沒有套上`);
         await measure('點過再滑過');
       }
+      await page.close();
+    }
+    for (const [id, name, target, state, click, parts] of STATE_CASES) {
+      const page = await open(id, target.startsWith('.chip__') ? click : target);
+      const label = `${name} ${{ rest: '平常', hover: '滑過', press: '按下', focus: '鍵盤焦點' }[state]}`;
+      if (click) {
+        await page.locator(click).first().click();
+        await page.mouse.move(0, 0);
+      }
+      const el = page.locator(target).first();
+      if (state === 'hover' && !(await hoverOn(el))) failures.push(`${label}：:hover 沒有套上`);
+      if (state === 'press' && !(await pressOn(page, el))) failures.push(`${label}：:active 沒有套上`);
+      if (state === 'focus') await page.keyboard.press('Tab');
+      for (const [sel, min, what] of parts) {
+        const found = await readAll(page, sel, what);
+        if (!found.length) failures.push(`${label} ${sel}：沒有量到`);
+        if (LINES.includes(what) && found.some((r) => !r.line)) failures.push(`${label} ${sel}：沒有${what === 'outline' ? '焦點框' : '框線'}`);
+        for (const r of found) add(`${label} ${sel} ${what ? `[${what}] ` : ''}${r.text}`.trim(), r, min);
+      }
+      if (state === 'press') await page.mouse.up();
+      await page.close();
+    }
+    for (const [id, sel, names] of DARK_VARS) {
+      const page = await open(id, sel);
+      const look = (theme, media) => page.emulateMedia({ media: 'screen', colorScheme: 'light', ...media }).then(() => page.evaluate(([sel, names, theme]) => {
+        if (theme) document.documentElement.setAttribute('data-theme', theme);
+        else document.documentElement.removeAttribute('data-theme');
+        const c = getComputedStyle(document.querySelector(sel));
+        return names.map((n) => c.getPropertyValue(n).trim());
+      }, [sel, names, theme]));
+      const light = await look('');
+      const dark = await look('dark');
+      names.forEach((n, i) => { if (!light[i] && n !== '--chip-cancel-hover') failures.push(`${id} ${n}：淺色沒有值`); if (!dark[i] || dark[i] === light[i]) failures.push(`${id} ${n}：深色沒有換值（${dark[i] || '空的'}）`); });
+      for (const [what, theme, media, want] of [
+        ['跟著電腦，電腦是深色', 'auto', { colorScheme: 'dark' }, dark], ['跟著電腦，電腦是淺色', 'auto', {}, light],
+        ['列印（跟著電腦）', 'auto', { colorScheme: 'dark', media: 'print' }, light], ['列印（一律深色）', 'dark', { media: 'print' }, light],
+      ]) (await look(theme, media)).forEach((v, i) => { if (v !== want[i]) failures.push(`${id} ${names[i]} ${what}：${v || '空的'}，應該是 ${want[i] || '空的'}`); });
       await page.close();
     }
     // 日期面板：打開、選一格，再打開量（選中的格子要有才算量到）
@@ -269,6 +352,16 @@ export async function checkDarkTheme(dir) {
   } finally {
     await browser.close();
     server.close();
+  }
+  // 用到共用深色樣式的元件都要在 DARK_VARS，新的元件忘了加就會紅
+  const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src/app/shared/components');
+  for (const file of readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.scss'))) {
+    const name = file.split(path.sep)[0];
+    const scss = readFileSync(path.join(src, file), 'utf8');
+    const vars = [...scss.matchAll(/@include mx\.dark \{([\s\S]*?)\n\}/g)].flatMap((m) => [...m[1].matchAll(/(--[\w-]+):\s/g)].map((v) => v[1]));
+    if (scss.includes('@include mx.field-border-strong')) vars.push('--field-border-strong');
+    const listed = DARK_VARS.filter(([id]) => id.startsWith(`${name}--`)).flatMap(([, , v]) => v);
+    for (const v of vars) if (!listed.includes(v)) failures.push(`${name} 的 ${v} 有深色值，要加進 DARK_VARS`);
   }
   for (const [id, sel, , atLeast] of [...CASES, ...CLICK_CASES.map(([a, b, n]) => [a, b, 0, n])]) if (!(atLeast >= 1)) failures.push(`${id} ${sel}：「至少要量到幾個」要 1 以上`);
   for (const k of Object.keys(KNOWN)) if (!rows.some((r) => r.label === k)) failures.push(`KNOWN 的「${k}」沒有量到`);
