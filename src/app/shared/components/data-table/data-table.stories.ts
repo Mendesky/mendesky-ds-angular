@@ -18,15 +18,13 @@ const LABEL: Record<StatusKind, string> = {
   done: '完成', part: '部分完成', empty: '未完成', warn: '需注意', fail: '失敗', na: '不適用',
 };
 const KINDS: StatusKind[] = ['done', 'part', 'empty', 'warn', 'fail', 'na'];
-/** 只放圖示的欄用這四種：「需注意」和「失敗」形狀相同，旁邊一定要有文字 */
-const ICON_ONLY: StatusKind[] = ['done', 'part', 'empty', 'na'];
 
 const items = (n: number): Item[] => Array.from({ length: n }, (_, i) => ({
   id: `r${i}`,
   name: `範例項目 ${String(i + 1).padStart(2, '0')}`,
   code: `A-${1001 + i}`,
   progress: KINDS[i % 6],
-  review: ICON_ONLY[(i * 3 + 2) % 4],
+  review: KINDS[(i * 5 + 2) % 6],
   due: `2027/0${(i % 9) + 1}/${10 + (i % 18)}`,
   count: (i * 7919) % 100000,
   note: i % 3 ? '一般' : '這一段備註比較長，欄位放不下時用刪節號，滑過看全文',
@@ -85,12 +83,12 @@ export const Bands: Story = {
     props: {
       rowKey, rows: items(30),
       bands: [{ key: 'a', label: '第一階段' }, { key: 'b', label: '第二階段' }],
-      legend: ICON_ONLY.map((status) => ({ status, label: LABEL[status] })),
+      legend: KINDS.map((status) => ({ status, label: LABEL[status] })),
       columns: [
         COLUMNS[0],
         ...['a', 'b'].flatMap((band) => ['準備', '送出', '回覆', '確認'].map((label, i): DataTableColumn<Item> => ({
           key: `${band}${i}`, band, label, minWidth: 7, align: 'center',
-          cell: (r) => { const s = ICON_ONLY[(Number(r.id.slice(1)) + i) % 4]; return { status: s, ariaLabel: LABEL[s] }; },
+          cell: (r) => { const s = KINDS[(Number(r.id.slice(1)) + i) % 6]; return { status: s, ariaLabel: LABEL[s] }; },
         }))),
         COLUMNS[4],
       ],
