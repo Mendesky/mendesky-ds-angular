@@ -20,6 +20,9 @@ export const CASES = [
   ['label--all-colors', '.label__text', 4.5, 20],
   ['label--icons-and-numbers', '.label__icon', 3, 7],
   ['label--icons-and-numbers', '.label__number-badge', 4.5, 3],
+  ['label--number-on-solid', '.label__number-badge', 4.5, 22],
+  // 圓形跟標籤底色。沒列到的八種是已知限制（見 label.component.scss）：反白後淺色的數字不到 4.5，所以圓形維持深灰
+  ['label--number-on-solid', 'app-label:is([data-color="Salmon90"], [data-color="Grey80"], [data-color="Error"], [data-color="Purple"], [data-color="Grey25"], [data-color="Grey16"], [data-color="White"], [data-color="Green"], [data-color="Red"], [data-color="GreenOutline"], [data-color^="Kanban"]:not([data-color="KanbanDealClosed"])) .label__number-badge', 3, 14, 'fill'],
   ['label--default', '.label__text', 4.5, 1],
   ['badge--count-rules', '.ds-badge--number', 4.5, 1],
   ['divider--with-label', '.divider__badge', 4.5, 1],

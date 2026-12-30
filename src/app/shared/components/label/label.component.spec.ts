@@ -318,6 +318,26 @@ describe('LabelComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(s.mixBlendMode).toBe('normal');
   });
 
+  it('編號：反白的六種標籤，圓形是標籤的字色、數字是標籤的底色；數字都有 4.5:1', () => {
+    const lum = (c: string) => {
+      const [r, g, b] = c.match(/\d+/g)!.map((v) => { const x = +v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    const INVERTED = ['Salmon90', 'Grey80', 'Error', 'Purple', 'KanbanArchiving', 'KanbanArchived'];
+    const colors = Object.keys((TestBed.createComponent(LabelComponent).componentInstance as unknown as { COLOR_CSS: Record<string, string> }).COLOR_CSS);
+    for (const color of colors) {
+      const { box } = render({ color: color as LabelComponent['color'], showNumberedList: true });
+      const dot = getComputedStyle(box.querySelector('.label__number-badge')!);
+      expect(ratio(dot.backgroundColor, dot.color)).withContext(color).toBeGreaterThanOrEqual(4.5);
+      if (INVERTED.includes(color)) {
+        const label = box.matches('.label') ? box : box.querySelector('.label')!;
+        expect(dot.backgroundColor).withContext(color).toBe(getComputedStyle(box.querySelector('.label__text')!).color);
+        expect(dot.color).withContext(color).toBe(getComputedStyle(label).backgroundColor);
+      }
+    }
+  });
+
   it('編號的數字往上提，抵銷字型在行框裡偏低', () => {
     const badge = render({ showNumberedList: true, color: 'White' }).box.querySelector('.label__number-badge') as HTMLElement;
     const mid = (e: Element) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
@@ -422,7 +442,7 @@ describe('LabelComponent — 放在會把文字變數換成白色的底上（選
       return out;
     };
     for (const c of CLEAR) expect(dot(c)).withContext(c).toEqual([WHITE, 'rgb(40, 126, 169)']);
-    for (const c of ['White', 'Grey25', 'SoftBlue']) expect(dot(c)).withContext(c).toEqual(['rgb(104, 104, 104)', WHITE]);
+    for (const c of ['White', 'Grey25', 'SoftBlue', 'KanbanDraft']) expect(dot(c)).withContext(c).toEqual(['rgb(104, 104, 104)', WHITE]);
   });
 
   it('每一種顏色：有自己底色的標籤字與圖示不變；透明底（LightWhite、Transparent、GreyOutline）的字與圖示跟著變白', () => {

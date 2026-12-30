@@ -106,6 +106,40 @@ export const IconsAndNumbers: Story = {
   }),
 };
 
+// ── 編號放在有底色的標籤上（scripts/check-dark-theme.mjs 在這頁量數字和圓形）──────
+export const NumberOnSolid: Story = {
+  name: '編號放在有底色的標籤上',
+  render: () => ({
+    template: `
+      <div style="display:flex;flex-wrap:wrap;gap:8px;padding:16px;background:var(--surface\\/card, #ffffff);">
+        <app-label data-color="SoftBlue" color="SoftBlue" size="L" text="SoftBlue" [showNumberedList]="true"></app-label>
+        <app-label data-color="Blue" color="Blue" size="L" text="Blue" [showNumberedList]="true"></app-label>
+        <app-label data-color="SeaGreen" color="SeaGreen" size="L" text="SeaGreen" [showNumberedList]="true"></app-label>
+        <app-label data-color="GreenAll" color="GreenAll" size="L" text="GreenAll" [showNumberedList]="true"></app-label>
+        <app-label data-color="Golden" color="Golden" size="L" text="Golden" [showNumberedList]="true"></app-label>
+        <app-label data-color="Salmon" color="Salmon" size="L" text="Salmon" [showNumberedList]="true"></app-label>
+        <app-label data-color="Salmon90" color="Salmon90" size="L" text="Salmon90" [showNumberedList]="true"></app-label>
+        <app-label data-color="Grey70" color="Grey70" size="L" text="Grey70" [showNumberedList]="true"></app-label>
+        <app-label data-color="Grey80" color="Grey80" size="L" text="Grey80" [showNumberedList]="true"></app-label>
+        <app-label data-color="Error" color="Error" size="L" text="Error" [showNumberedList]="true"></app-label>
+        <app-label data-color="Purple" color="Purple" size="L" text="Purple" [showNumberedList]="true"></app-label>
+        <app-label data-color="KanbanDealClosed" color="KanbanDealClosed" size="L" text="KanbanDealClosed" [showNumberedList]="true"></app-label>
+        <app-label data-color="KanbanArchiving" color="KanbanArchiving" size="L" text="KanbanArchiving" [showNumberedList]="true"></app-label>
+        <app-label data-color="KanbanArchived" color="KanbanArchived" size="L" text="KanbanArchived" [showNumberedList]="true"></app-label>
+        <app-label data-color="Grey25" color="Grey25" size="L" text="Grey25" [showNumberedList]="true"></app-label>
+        <app-label data-color="Grey16" color="Grey16" size="L" text="Grey16" [showNumberedList]="true"></app-label>
+        <app-label data-color="KanbanDraft" color="KanbanDraft" size="L" text="KanbanDraft" [showNumberedList]="true"></app-label>
+        <app-label data-color="KanbanOpened" color="KanbanOpened" size="L" text="KanbanOpened" [showNumberedList]="true"></app-label>
+        <app-label data-color="White" color="White" size="L" text="White" [showNumberedList]="true"></app-label>
+        <app-label data-color="Green" color="Green" size="L" text="Green" [showNumberedList]="true"></app-label>
+        <app-label data-color="Red" color="Red" size="L" text="Red" [showNumberedList]="true"></app-label>
+        <app-label data-color="GreenOutline" color="GreenOutline" size="L" text="GreenOutline" [showNumberedList]="true"></app-label>
+      </div>
+    `,
+    moduleMetadata: { imports: [LabelComponent] },
+  }),
+};
+
 // ── 編號放在選單項目上（scripts/check-dark-theme.mjs 用真的滑鼠量滑過、按下、選中）──────
 // 透明底的標籤反白：圓形用那一列的字色，數字用那一列的底色。有自己底色的標籤不變
 export const NumberOnRows: Story = {
