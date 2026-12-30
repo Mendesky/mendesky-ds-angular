@@ -5,6 +5,7 @@
 //
 // 文字要 4.5:1（WCAG 1.4.3），圖示與狀態點要 3:1（1.4.11）。停用狀態不要求，不量。
 // icon-btn、button 另外用真的滑鼠量滑過、按下；button 的單行、雙行都量，平常的框線也量（3:1）。
+// 另外驗：data-theme="auto" 跟著電腦、列印一律淺色、按鈕字色不跟外層改寫的 --text/body 變。
 // 例外只有 KNOWN 列的：印出來、不擋；其中有過門檻的要拿掉，所以過了反而會紅。
 //
 // 用法：node scripts/check-dark-theme.mjs [storybook-static 目錄]
@@ -62,7 +63,7 @@ const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [.
   const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, fill: own.backgroundColor }[what];
   // 框線、底色跟元件外面的底比，文字跟元件自己的底比
   for (let n = what === 'border' || what === 'fill' ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
-  return { text: e.textContent.trim().slice(0, 30), color, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
+  return { text: e.textContent.trim().slice(0, 30), color, line: own.borderTopStyle !== 'none' && parseFloat(own.borderTopWidth) > 0, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
 }), [sel, what]);
 
 export async function checkDarkTheme(dir) {
@@ -97,6 +98,7 @@ export async function checkDarkTheme(dir) {
       for (const [, sel, min, atLeast, what] of own) {
         const found = await readAll(page, sel, what);
         if (found.length < atLeast) failures.push(`${id} ${sel}：只量到 ${found.length} 個，至少要 ${atLeast} 個`);
+        if (what === 'border' && found.some((r) => !r.line)) failures.push(`${id} ${sel}：沒有框線`);
         for (const r of found) add(`${id} ${sel} ${what ? `[${what}] ` : ''}${r.text}`.trim(), r, min);
       }
       await page.close();
@@ -170,7 +172,7 @@ export async function checkDarkTheme(dir) {
       const layers = [];
       for (let n = btn; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
       const color = (cls) => { const el = btn.querySelector(cls); return el ? getComputedStyle(el).color : null; };
-      return { text: color('.btn__text'), key: color('.btn__key'), desc: color('.btn__desc'), border: getComputedStyle(btn).borderTopColor, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
+      return { text: color('.btn__text'), key: color('.btn__key'), desc: color('.btn__desc'), border: getComputedStyle(btn).borderTopColor, line: getComputedStyle(btn).borderTopStyle !== 'none' && parseFloat(getComputedStyle(btn).borderTopWidth) > 0, layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
     }, sel);
     for (const [id, prefix, parts] of [['button--shortcut-appearances', '', ['text', 'key']], ['button--shortcut-with-description', 'desc-', ['text', 'desc']]]) {
       const page = await open(id, `app-button[data-case="${prefix}${BUTTON_CASES[0]}"] button.btn`);
@@ -184,6 +186,7 @@ export async function checkDarkTheme(dir) {
             if (r[part]) add(label, { ...r, color: r[part] }, 4.5);
             else failures.push(`${label}：沒有量到`);
           }
+          if (!prefix && state === '平常' && BUTTON_BORDERED.includes(name) && !r.line) failures.push(`button ${name}：沒有框線`);
           if (!prefix && state === '平常' && BUTTON_BORDERED.includes(name)) add(`button ${name} 框線 ${state}`, { ...r, color: r.border }, 3);
         };
         await measure('平常');
@@ -194,6 +197,37 @@ export async function checkDarkTheme(dir) {
         await page.mouse.up();
         await page.mouse.move(0, 0);
       }
+      await page.close();
+    }
+    // ── 開關與外層 ── 每種外觀讀按鈕平常的底色、字色、框線，比對整組
+    {
+      const page = await open('button--shortcut-appearances', 'app-button[data-case] button.btn');
+      const looks = () => page.evaluate((names) => names.map((n) => {
+        const c = getComputedStyle(document.querySelector(`app-button[data-case="${n}"] button.btn`));
+        return `${n}：底 ${c.backgroundColor}、字 ${c.color}、框 ${c.borderTopColor}`;
+      }), BUTTON_CASES);
+      const theme = (v) => page.evaluate((v) => (v ? document.documentElement.setAttribute('data-theme', v) : document.documentElement.removeAttribute('data-theme')), v);
+      const same = (label, got, want) => got.forEach((g, i) => { if (g !== want[i]) failures.push(`${label}：${g}，應該是 ${want[i]}`); });
+      await theme('dark');
+      const dark = await looks();
+      await theme('');
+      const light = await looks();
+      if (dark.some((d, i) => d === light[i] && !['filled-primary', 'filled-success', 'filled-danger'].includes(BUTTON_CASES[i]))) failures.push('開關：有外觀切成深色後跟淺色一樣');
+      await theme('auto');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      same('跟著電腦，電腦是深色', await looks(), dark);
+      await page.emulateMedia({ colorScheme: 'light' });
+      same('跟著電腦，電腦是淺色', await looks(), light);
+      await page.emulateMedia({ colorScheme: 'dark', media: 'print' });
+      same('列印（跟著電腦）', await looks(), light);
+      await theme('dark');
+      same('列印（一律深色）', await looks(), light);
+      await page.emulateMedia({ colorScheme: null, media: null });
+      // 選單項目、結果清單的列滑過時會把這三個字色換成白色；按鈕有自己的底色，不能跟著變
+      await page.evaluate(() => ['body', 'title', 'body-light'].forEach((n) => document.documentElement.style.setProperty(`--text/${n}`, '#ffffff')));
+      same('外層把 --text/body 換成白色（深色）', await looks(), dark);
+      await theme('');
+      same('外層把 --text/body 換成白色（淺色）', await looks(), light);
       await page.close();
     }
   } finally {
