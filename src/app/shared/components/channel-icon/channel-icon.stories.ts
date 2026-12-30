@@ -70,9 +70,9 @@ export const List: Story = {
       rows: [
         { name: '項目一', line: 'on', email: 'on' },
         { name: '項目二', line: 'on', email: 'off' },
-        { name: '項目三', line: 'unset', email: 'on' },
+        { name: '項目三', line: 'off', email: 'on' },
       ],
-      word: { on: '有', off: '沒有', unset: '未設定' },
+      word: { on: '有', off: '沒有' },
     },
     template: `
       <ul style="margin:0;padding:0;list-style:none;font-size:14px;color:#535353;">

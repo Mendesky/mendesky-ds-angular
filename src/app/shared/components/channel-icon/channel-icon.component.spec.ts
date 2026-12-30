@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ICON_REGISTRY } from '@mendesky/ds';
 import { ChannelIconComponent, ChannelIconSize, ChannelKind, ChannelState } from './channel-icon.component';
@@ -14,6 +15,26 @@ function contrast(a: number[], b: number[]): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+@Component({
+  standalone: true,
+  imports: [ChannelIconComponent],
+  template: `<div class="row" style="display:flex;gap:4px;width:160px;font-size:14px;">
+    <span>這是一個很長很長很長很長很長很長的名稱</span>
+    <app-channel-icon channel="line" state="on" label="LINE：有"></app-channel-icon>
+    <app-channel-icon channel="email" state="on" label="Email：有"></app-channel-icon>
+  </div>`,
+})
+class NarrowRowComponent {}
+
+@Component({
+  standalone: true,
+  imports: [ChannelIconComponent],
+  template: `<div class="row" style="display:flex;width:80px;font-size:14px;line-height:20px;">
+    <app-channel-icon channel="email" state="unset" label="Email：很長很長的說明文字，要換行" [showLabel]="true"></app-channel-icon>
+  </div>`,
+})
+class NarrowLabelComponent {}
 
 describe('ChannelIconComponent', () => {
   let fixture: ComponentFixture<ChannelIconComponent>;
@@ -84,6 +105,41 @@ describe('ChannelIconComponent', () => {
       const box = tile().getBoundingClientRect();
       expect([box.width, box.height]).toEqual([Number(size), Number(size)]);
     }
+  });
+
+  it('圖形的寬高是色塊的四分之三', () => {
+    for (const size of ['16', '20', '24', '32', '36', '48'] as const) {
+      render('line', 'on', { size });
+      const box = svg().getBoundingClientRect();
+      expect([box.width, box.height]).withContext(size).toEqual([Number(size) * 0.75, Number(size) * 0.75]);
+    }
+  });
+
+  it('沒給 state 時是未設定（灰色）', () => {
+    fixture.componentRef.setInput('label', '管道文字');
+    fixture.componentRef.setInput('channel', 'line');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.state).toBe('unset');
+    expect(colors()).toEqual({ fg: [125, 125, 125], bg: [231, 231, 231] });
+  });
+
+  it('窄列：相鄰的色塊不重疊，也不超出列外', () => {
+    const row = TestBed.createComponent(NarrowRowComponent);
+    row.detectChanges();
+    const box = row.nativeElement.querySelector('.row').getBoundingClientRect();
+    const tiles = Array.from(row.nativeElement.querySelectorAll('.ds-channel-icon') as NodeListOf<HTMLElement>, (e) => e.getBoundingClientRect());
+    expect(tiles.map((t) => t.width)).toEqual([20, 20]);
+    expect(tiles[1].left).toBeGreaterThanOrEqual(tiles[0].right + 4);
+    expect(tiles[1].right).toBeLessThanOrEqual(box.right);
+  });
+
+  it('窄的地方：顯示的文字換行，不超出容器', () => {
+    const row = TestBed.createComponent(NarrowLabelComponent);
+    row.detectChanges();
+    const box = row.nativeElement.querySelector('.row').getBoundingClientRect();
+    const label = row.nativeElement.querySelector('.ds-channel-icon__label').getBoundingClientRect();
+    expect(label.right).toBeLessThanOrEqual(box.right);
+    expect(label.height).toBeGreaterThan(30);
   });
 
   it('沒顯示文字時報讀軟體照念 label，畫面上不佔位置', () => {
