@@ -16,17 +16,17 @@
   transition: background 150ms, color 150ms, border-color 150ms;
 
   &:hover:not(.cell-btn--selected):not(:disabled) {
-    background: var(--color\/white\/20, #f1f3f5);
+    background: var(--surface\/subtle, #f1f3f5);
   }
 
   &:active:not(.cell-btn--selected):not(:disabled) {
-    background: var(--color\/grey\/20, #e7e7e7);
+    background: var(--surface\/strong, #e7e7e7);
   }
 
   &--selected {
-    background: var(--button\/action, #3a9ccd);
-    color: #fff;
-    border-color: var(--button\/action, #3a9ccd);
+    background: var(--button\/action-fill, #3a9ccd);
+    color: var(--text\/on-fill, #ffffff);
+    border-color: var(--button\/action-fill, #3a9ccd);
   }
 
   &:disabled {

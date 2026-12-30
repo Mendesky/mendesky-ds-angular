@@ -11,7 +11,7 @@
 }
 
 .dp-panel {
-  background: white;
+  background: var(--surface\/card, #ffffff);
   border: 1px solid var(--border\/primary, #e7e7e7);
   border-radius: var(--radious\/md, 8px);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
@@ -46,7 +46,7 @@
 
     app-icon { color: var(--text\/body-light, #939393); }
 
-    &:hover { background: var(--color\/white\/20, #f1f3f5); }
+    &:hover { background: var(--surface\/subtle, #f1f3f5); }
     &:focus-visible {
       outline: 2px solid var(--border\/teal, #4a9d9c);
       outline-offset: 1px;

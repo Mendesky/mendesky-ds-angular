@@ -1,3 +1,24 @@
-// 正本在本體套件 @mendesky/ds（styles/_mixins.scss）。這裡只轉接，
-// 讓使用端的 includePaths 與元件樣式的 @use 路徑不用改。
+// 前半轉接本體套件 @mendesky/ds 的 styles/_mixins.scss（正本在本體），
+// 讓使用端的 includePaths 與元件樣式的 @use 路徑不用改。後半的 dark、field-border-strong 是這個 repo 自己的。
 @forward '@mendesky/ds/styles/mixins';
+
+/// 深色模式才套用的樣式。給沒有合用的用途色、淺色與深色要各指定一個值的地方用；能用本體用途色的就不要用這個。
+/// 對應 <html data-theme="dark"> 與 data-theme="auto"（跟著電腦）。只在螢幕上生效，列印一律淺色，跟本體一致。
+/// 只能放在有 Angular 樣式封裝的元件樣式裡（:host-context）。
+/// 用法：@include mx.dark { .chip { --chip-x: ...; } }
+@mixin dark {
+  @media screen {
+    :host-context([data-theme='dark']) { @content; }
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    :host-context([data-theme='auto']) { @content; }
+  }
+}
+
+/// 輸入框類有值、聚焦、唯讀時的框線色，元件用 var(--field-border-strong) 讀。
+/// 淺色比空的欄位深一階；深色沿用空欄位的框線色，因為 --border/primary-dark 的深色值對底色不到 3:1。
+/// 用法：在元件樣式最上面 @include mx.field-border-strong;
+@mixin field-border-strong {
+  :host { --field-border-strong: var(--border\/primary-dark, #d3d3d3); }
+  @include dark { --field-border-strong: var(--border\/control, #6c7683); }
+}

@@ -106,15 +106,15 @@ export const AllStates: Story = {
     template: `
       <div style="display:flex;flex-direction:column;gap:12px;width:300px;padding:16px;">
         <div>
-          <div style="font-size:11px;color:#939393;margin-bottom:4px;">Normal</div>
+          <div style="font-size:11px;color:var(--text\\/body-light, #939393);margin-bottom:4px;">Normal</div>
           <app-input size="L" placeholder="Placeholder"></app-input>
         </div>
         <div>
-          <div style="font-size:11px;color:#939393;margin-bottom:4px;">Error</div>
+          <div style="font-size:11px;color:var(--text\\/body-light, #939393);margin-bottom:4px;">Error</div>
           <app-input size="L" placeholder="Placeholder" errorMessage="此欄位為必填"></app-input>
         </div>
         <div>
-          <div style="font-size:11px;color:#939393;margin-bottom:4px;">Disabled</div>
+          <div style="font-size:11px;color:var(--text\\/body-light, #939393);margin-bottom:4px;">Disabled</div>
           <app-input size="L" placeholder="不可輸入" [disabled]="true"></app-input>
         </div>
       </div>

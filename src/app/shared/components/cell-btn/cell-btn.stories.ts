@@ -75,15 +75,15 @@ export const AllStates: Story = {
       <div style="${GRID_BASE}grid-template-columns:repeat(3,80px);gap:12px;align-items:start;">
         <div style="display:flex;flex-direction:column;align-items:stretch;gap:6px;">
           <app-cell-btn text="3 月"></app-cell-btn>
-          <span style="font-size:11px;color:#686868;text-align:center;">一般</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);text-align:center;">一般</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:stretch;gap:6px;">
           <app-cell-btn text="3 月" [selected]="true"></app-cell-btn>
-          <span style="font-size:11px;color:#686868;text-align:center;">選中</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);text-align:center;">選中</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:stretch;gap:6px;">
           <app-cell-btn text="3 月" [disabled]="true"></app-cell-btn>
-          <span style="font-size:11px;color:#686868;text-align:center;">停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);text-align:center;">停用</span>
         </div>
       </div>
     `,
@@ -111,7 +111,7 @@ export const MonthGrid: Story = {
             </app-cell-btn>
           }
         </div>
-        <p style="font-size:12px;color:#686868;margin-top:12px;">已選：{{ selected }} 月</p>
+        <p style="font-size:12px;color:var(--text\\/body, #686868);margin-top:12px;">已選：{{ selected }} 月</p>
       </div>
     `,
     moduleMetadata: { imports: [CellBtnComponent] },
