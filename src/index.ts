@@ -11,6 +11,7 @@ export * from './app/shared/components/button-group/button-group.component';
 export * from './app/shared/components/button/button.component';
 export * from './app/shared/components/carousel-dot/carousel-dot.component';
 export * from './app/shared/components/cell-btn/cell-btn.component';
+export * from './app/shared/components/channel-icon/channel-icon.component';
 export * from './app/shared/components/check-chip/check-chip.component';
 export * from './app/shared/components/check-chip-group/check-chip-group.component';
 export * from './app/shared/components/checkbox/checkbox.component';
