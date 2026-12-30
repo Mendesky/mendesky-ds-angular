@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { StatusDotComponent, StatusDotSize, StatusKind } from './status-dot.component';
 
@@ -13,6 +14,26 @@ function contrast(a: number[], b: number[]): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+@Component({
+  standalone: true,
+  imports: [StatusDotComponent],
+  template: `<div class="row" style="display:flex;gap:4px;width:160px;font-size:14px;">
+    <span>這是一個很長很長很長很長很長很長的名稱</span>
+    <app-status-dot status="done" size="24" label="完成"></app-status-dot>
+    <app-status-dot status="warn" size="24" label="需注意"></app-status-dot>
+  </div>`,
+})
+class NarrowRowComponent {}
+
+@Component({
+  standalone: true,
+  imports: [StatusDotComponent],
+  template: `<div class="row" style="display:flex;width:80px;font-size:14px;line-height:20px;">
+    <app-status-dot status="done" label="很長很長的說明文字，一行放不下" [showLabel]="true"></app-status-dot>
+  </div>`,
+})
+class NarrowLabelComponent {}
 
 describe('StatusDotComponent', () => {
   let fixture: ComponentFixture<StatusDotComponent>;
@@ -143,6 +164,25 @@ describe('StatusDotComponent', () => {
       const outline = Number(svg().querySelector('.ds-status-dot__line')!.getAttribute('stroke-width')) * (Number(size) / 16);
       expect(outline).withContext(`三角形外框 ${size}`).toBeCloseTo(Number(size) / 12, 5);
     }
+  });
+
+  it('窄列：相鄰的點不重疊，也不超出列外', () => {
+    const row = TestBed.createComponent(NarrowRowComponent);
+    row.detectChanges();
+    const box = row.nativeElement.querySelector('.row').getBoundingClientRect();
+    const dots = Array.from(row.nativeElement.querySelectorAll('svg') as NodeListOf<SVGSVGElement>, (e) => e.getBoundingClientRect());
+    expect(dots.map((d) => d.width)).toEqual([24, 24]);
+    expect(dots[1].left).toBeGreaterThanOrEqual(dots[0].right + 4);
+    expect(dots[1].right).toBeLessThanOrEqual(box.right);
+  });
+
+  it('窄的地方：顯示的文字換行，不超出容器', () => {
+    const row = TestBed.createComponent(NarrowLabelComponent);
+    row.detectChanges();
+    const box = row.nativeElement.querySelector('.row').getBoundingClientRect();
+    const label = row.nativeElement.querySelector('.ds-status-dot__label').getBoundingClientRect();
+    expect(label.right).toBeLessThanOrEqual(box.right);
+    expect(label.height).toBeGreaterThan(30);
   });
 
   it('不取得焦點', () => {

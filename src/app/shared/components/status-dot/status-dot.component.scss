@@ -4,7 +4,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--spacing\/xxs, 4px);
-  min-width: 0;
+  /* 不寫 min-width: 0：放在窄的 flex 列裡會縮得比圖形還小，相鄰的點會疊在一起 */
   vertical-align: middle;
 }
 
