@@ -18,13 +18,13 @@
 .ds-status-dot {
   display: inline-flex;
   flex: none;
-  color: var(--color\/grey\/70, #7d7d7d);
+  /* 未完成，也是不認得的值的退路。虛線的墨少，看起來比實線淡，所以比 na 深一階 */
+  color: var(--text\/body, #686868);
 }
 
 .ds-status-dot--done { color: var(--color\/green\/80, #5a8c2c); }
 .ds-status-dot--part { color: var(--color\/calmblue\/75, #287ea9); }
-/* 虛線的墨少，看起來比實線淡，所以比 na 深一階 */
-.ds-status-dot--empty { color: var(--text\/body, #686868); }
+.ds-status-dot--na { color: var(--color\/grey\/70, #7d7d7d); }
 .ds-status-dot--warn { color: var(--color\/gold\/80, #92753c); }
 .ds-status-dot--fail { color: var(--color\/red\/90, #a53b3b); }
 

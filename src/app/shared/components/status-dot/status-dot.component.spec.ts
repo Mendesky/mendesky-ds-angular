@@ -89,8 +89,10 @@ describe('StatusDotComponent', () => {
   it('不認得的值畫成未完成，不會變成需注意或失敗', () => {
     render('empty');
     const empty = svg().innerHTML;
+    const color = drawn();
     render(undefined as unknown as StatusKind);
     expect(svg().innerHTML).toBe(empty);
+    expect(drawn()).withContext('顏色也跟未完成一樣').toEqual(color);
   });
 
   it('每種狀態對白底、對選取列底色 #eef9ff 都至少 3:1', () => {
@@ -137,6 +139,9 @@ describe('StatusDotComponent', () => {
       render('empty', { size });
       const drawnWidth = Number(svg().querySelector('circle')!.getAttribute('stroke-width')) * (Number(size) / 16);
       expect(drawnWidth).withContext(size).toBeCloseTo(Number(size) / 12, 5);
+      render('warn', { size });
+      const outline = Number(svg().querySelector('.ds-status-dot__line')!.getAttribute('stroke-width')) * (Number(size) / 16);
+      expect(outline).withContext(`三角形外框 ${size}`).toBeCloseTo(Number(size) / 12, 5);
     }
   });
 
