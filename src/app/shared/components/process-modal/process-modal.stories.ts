@@ -70,7 +70,7 @@ export const Interactive: Story = {
   render: () => ({
     template: `
       <div style="padding:16px;">
-        <p style="font-size:13px;color:#686868;margin-bottom:12px;">
+        <p style="font-size:13px;color:var(--text\\/body,#686868);margin-bottom:12px;">
           點擊按鈕開啟不同類型的彈窗。Congratulation 類型可點擊 backdrop 關閉。
         </p>
         <div style="display:flex;gap:12px;flex-wrap:wrap;">

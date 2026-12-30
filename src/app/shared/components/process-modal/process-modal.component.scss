@@ -14,6 +14,11 @@
   @include mx.backdrop-exit(250ms);
 }
 
+/* 深色：遮罩同 modal-shell，灰藍在深色頁面上比頁面還亮，換成黑 */
+@include mx.dark {
+  .process-modal-overlay { background: rgba(0, 0, 0, 0.5); }
+}
+
 /* ── Card ── */
 .process-modal-card {
   display: flex;
@@ -39,7 +44,7 @@
 }
 
 .process-modal-card--running {
-  background: #ffffff;
+  background: var(--surface\/card, #ffffff);
   min-height: 72px;
 }
 
@@ -84,7 +89,7 @@
 }
 
 .process-modal__text--dark   { color: var(--text\/body, #686868); }
-.process-modal__text--light  { color: #ffffff; flex: 1; }
+.process-modal__text--light  { color: var(--text\/on-fill, #ffffff); flex: 1; }
 .process-modal__text--center { text-align: center; font-size: 1.1em; font-weight: 500; }
 
 /* ── Confetti ── */
