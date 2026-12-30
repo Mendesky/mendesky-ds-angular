@@ -17,8 +17,7 @@ const STROKE: Record<StatusDotSize, number> = {
 /**
  * app-status-dot — 狀態點
  *
- * 用在表格、清單和圖例，表示一筆作業走到哪一步。形狀和顏色一起變，不只靠顏色分辨；
- * 只有 warn 和 fail 形狀相同，要靠文字分辨。
+ * 用在表格、清單和圖例，表示一筆作業走到哪一步。六種形狀都不同，不只靠顏色分辨。
  *
  * 用法：
  *   <app-status-dot status="done" label="已完成"></app-status-dot>                     ← 只畫點，報讀念 label
@@ -50,6 +49,14 @@ export class StatusDotComponent {
 
   /** 圈的半徑：線的外緣離 viewBox 邊 0.5 */
   get radius(): number { return 7.5 - this.stroke / 2; }
+
+  /** 未完成的虛線圓：6 段，線佔 68%。12px 時加粗到 2，不然一般螢幕上虛線會糊掉、變淡 */
+  get dash(): { r: number; width: number; array: string; turn: string } {
+    const width = this.stroke === STROKE['12'] ? 2 : this.stroke;
+    const r = 7.5 - width / 2;
+    const step = (2 * Math.PI * r) / 6;
+    return { r, width, array: `${step * 0.68} ${step * 0.32}`, turn: `rotate(${-90 - 30 * 0.68} 8 8)` };
+  }
 
   /** 右半圓 */
   get halfPath(): string {

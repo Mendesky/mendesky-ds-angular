@@ -26,7 +26,7 @@ export const statusDotDoc: ComponentApi = {
       name: 'showLabel',
       type: 'boolean',
       default: 'false',
-      desc: '在點的右邊顯示 label，warn 和 fail 要開。文字的字級和顏色跟著外層',
+      desc: '在點的右邊顯示 label。文字的字級和顏色跟著外層',
     },
   ],
   usage: [
@@ -40,7 +40,6 @@ export const statusDotDoc: ComponentApi = {
     },
   ],
   usageNotes: [
-    { type: 'warn', content: '`warn` 和 `fail` 形狀相同，只有顏色不同。用這兩種時設 `[showLabel]="true"`，或在旁邊寫出文字；只放點，分不出顏色的人看不出差別。' },
     '旁邊已經有同樣的文字時，把那段文字交給 label 並設 [showLabel]="true"，不要兩邊各寫一次，報讀軟體會念兩遍。',
   ],
 };
