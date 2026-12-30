@@ -11,7 +11,11 @@
   @if (leftIcon) {
     <app-icon class="ds-sort-header__left-icon" [name]="leftIcon" size="12" />
   }
-  <span class="ds-sort-header__label">{{ label }}</span>
+  @if (parts.length) {
+    <span class="ds-sort-header__label ds-sort-header__label--parts">@for (part of parts; track $index) {<span class="ds-sort-header__part">{{ part }}</span>}</span>
+  } @else {
+    <span class="ds-sort-header__label">{{ label }}</span>
+  }
   @if (stateText) {
     <span class="ds-sort-header__sr">{{ stateText }}</span>
   }

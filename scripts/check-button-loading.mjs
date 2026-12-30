@@ -7,7 +7,7 @@
 // 外觀跟改之前的處理中一樣（灰底 #e7e7e7、字 #686868、沒有框線、沒有陰影），滑過、按下、Space 按住都不換色。
 //
 // 量的範例：
-//   button--loading-appearances：13 種外觀的處理中，加一顆處理中＋停用。
+//   button--loading-appearances：15 種外觀的處理中，加一顆處理中＋停用。
 //   button--loading-keeps-focus：按「完成」進入處理中；用 release 事件結束處理中（不移動焦點）。
 //   button--loading-in-modal：同上，放在 app-modal-shell 裡。
 //
@@ -44,8 +44,8 @@ async function pressOn(page, btn) {
 
 export const APPEARANCES = [
   'filled-primary', 'filled-success', 'filled-danger', 'filled-neutral',
-  'tonal-primary', 'tonal-neutral',
-  'outlined-primary', 'outlined-success', 'outlined-neutral',
+  'tonal-primary', 'tonal-neutral', 'tonal-danger',
+  'outlined-primary', 'outlined-success', 'outlined-neutral', 'outlined-danger',
   'ghost-primary', 'ghost-neutral', 'ghost-danger',
   'elevated-primary',
 ];
@@ -60,7 +60,7 @@ export const shownText = (color, opacity, bg) => over([...parse(color).slice(0, 
 const STATES = { normal: '平常', focus: '鍵盤焦點', hover: '滑過', press: '滑鼠按住', space: 'Space 按住（只套 :active）' };
 /** 強制色彩量的狀態：滑過、按下也要跟原生停用一樣（樣式另外寫了 :hover、:active，要各量一次） */
 export const FC_STATES = { normal: '平常', hover: '滑過', press: '滑鼠按住' };
-/** 外觀檢查的格數：13 種 × 5 個狀態 ＋ 強制色彩 13 種 × 3 個狀態 ＋ 處理中＋停用 1 */
+/** 外觀檢查的格數：15 種 × 5 個狀態 ＋ 強制色彩 15 種 × 3 個狀態 ＋ 處理中＋停用 1 */
 export const EXPECTED_CELLS = APPEARANCES.length * Object.keys(STATES).length + APPEARANCES.length * Object.keys(FC_STATES).length + 1;
 
 async function read(page, sel) {
@@ -109,7 +109,7 @@ export async function checkButtonLoading(dir, { breakCss = '', breakJs = '' } = 
   };
 
   try {
-    // ── 外觀：13 種 × 平常、鍵盤焦點、滑過、滑鼠按住、Space 按住 ──
+    // ── 外觀：15 種 × 平常、鍵盤焦點、滑過、滑鼠按住、Space 按住 ──
     const page = await open('button--loading-appearances', 'app-button[data-case="filled-primary-disabled"] button.btn');
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('DOM.enable');
@@ -384,6 +384,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // 用 exitCode 而不是 process.exit：輸出接到管線時，process.exit 會截斷還沒寫完的訊息（跟 check-docs 一樣）
     process.exitCode = 1;
   } else {
-    console.log(`app-button 處理中檢查通過：${cells} 格；13 種外觀處理中的平常、鍵盤焦點、滑過、滑鼠按住、Space 按住都是灰底 #e7e7e7、字 #686868（疊 85% 後畫面上 #7b7b7b、3.42:1），沒有原生 disabled，有 aria-disabled、aria-busy；強制色彩下平常、滑過、滑鼠按住的字、處理中文字、轉圈、底色都跟原生停用一樣；Enter、Space、滑鼠送出後焦點留在按鈕上，處理中再按不送出、不冒泡、按鍵不往外層傳，按住跨過處理結束不再送，按住時 Tab 走開、回來按 Space 照常送出；結束後 Tab 到下一個；報讀區先在、處理中有字、結束清空；對話框裡焦點不跑出去`);
+    console.log(`app-button 處理中檢查通過：${cells} 格；15 種外觀處理中的平常、鍵盤焦點、滑過、滑鼠按住、Space 按住都是灰底 #e7e7e7、字 #686868（疊 85% 後畫面上 #7b7b7b、3.42:1），沒有原生 disabled，有 aria-disabled、aria-busy；強制色彩下平常、滑過、滑鼠按住的字、處理中文字、轉圈、底色都跟原生停用一樣；Enter、Space、滑鼠送出後焦點留在按鈕上，處理中再按不送出、不冒泡、按鍵不往外層傳，按住跨過處理結束不再送，按住時 Tab 走開、回來按 Space 照常送出；結束後 Tab 到下一個；報讀區先在、處理中有字、結束清空；對話框裡焦點不跑出去`);
   }
 }
