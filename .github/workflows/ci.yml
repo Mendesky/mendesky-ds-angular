@@ -7,7 +7,9 @@ name: CI
 #   unit-test   DS 元件單元測試（Karma）
 #   smoke       建置範例網站（Storybook），逐頁打開確認畫得出來、沒有錯誤；
 #               說明頁另查 #元件id 換名與規格第 2 版欄位的標題、順序、項數、每項文字、無障礙分類、範例連結；
-#               dos／donts 引用的 story 用 240px 寬再開一次，不能有橫向捲軸；
+#               dos／donts 引用的 story 用 240px 寬再開一次，不能有橫向捲軸
+#   interaction 自己再建置一次範例網站，用真的滑鼠、鍵盤量顏色、版面與互動。跟 smoke 分開跑，兩邊都離時間上限遠一點。
+#               新的 check-*.mjs 加在這裡：
 #               process-toast 動作鈕的字跟訊息字對齊（量畫出來的字，S、M 兩種尺寸）；
 #               按鈕滑過、按下、鍵盤焦點、強制色彩時的顏色與對比、快速鍵提示的報讀名稱；
 #               下拉長名稱的刪節號、全名提示、裁中間、觸控換行；
@@ -80,14 +82,29 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci
-      # webkit：check-option-colors 有一格要在 WebKit 量（Safari 把滑鼠點開選單後程式放的焦點也當成 :focus-visible）
-      # firefox：check-icon-btn-tooltip 三家都量。點按鈕給不給焦點看瀏覽器和作業系統（Mac 的 WebKit 不給）；CI 跑在 Linux，Mac 那條路要在 Mac 上跑這支檢查才量得到
-      # firefox：check-tabs-select 也量。頁籤之間的空隙、分隔線點兩下、連點第二下落在空隙會選到選中那顆的字，只有 Firefox 重現得到（托盤內距三家都會）
-      - run: npx playwright install --with-deps chromium webkit firefox
+      # webkit：story-height 的測試要用
+      - run: npx playwright install --with-deps chromium webkit
       - run: node --test scripts/smoke-storybook.browser.mjs
       - run: node --test scripts/story-height.browser.mjs
       - run: bash scripts/build-storybook-site.sh storybook-static
       - run: node scripts/smoke-storybook.mjs storybook-static
+
+  interaction:
+    name: 範例網站的顏色與互動檢查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      # webkit：check-option-colors 有一格要在 WebKit 量（Safari 把滑鼠點開選單後程式放的焦點也當成 :focus-visible）
+      # firefox：check-icon-btn-tooltip 三家都量。點按鈕給不給焦點看瀏覽器和作業系統（Mac 的 WebKit 不給）；CI 跑在 Linux，Mac 那條路要在 Mac 上跑這支檢查才量得到
+      # firefox：check-tabs-select 也量。頁籤之間的空隙、分隔線點兩下、連點第二下落在空隙會選到選中那顆的字，只有 Firefox 重現得到（托盤內距三家都會）
+      - run: npx playwright install --with-deps chromium webkit firefox
+      - run: bash scripts/build-storybook-site.sh storybook-static
       # 量動作鈕跟訊息的字畫在哪裡：Karma 沒載 Noto Sans TC，只能在範例網站量
       - run: node scripts/check-toast-align.mjs storybook-static
       # toast 按鈕的版面（320 寬、三行、貼齊右緣、分隔線）和滑過、按下、鍵盤焦點的顏色：Karma 進不去這些狀態、也換不了視窗寬度
