@@ -4,6 +4,7 @@
   class="checkbox"
   [class.checkbox--on]="state === 'on'"
   [class.checkbox--mixed]="state === 'mixed'"
+  [class.checkbox--neutral]="tone === 'neutral'"
   [class.checkbox--labeled]="!!label"
   [attr.aria-checked]="ariaChecked"
   [attr.aria-label]="label ? null : (ariaLabel || null)"

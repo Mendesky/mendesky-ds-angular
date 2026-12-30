@@ -56,6 +56,12 @@
   color: var(--text\/success, #5a8c2c);
 }
 
+/* 中性灰：表格、清單裡的選取。只換打勾、部分的顏色，沒有打勾的框不變 */
+.checkbox--neutral.checkbox--on .checkbox__icon,
+.checkbox--neutral.checkbox--mixed .checkbox__icon {
+  color: var(--text\/secondary, #535353);
+}
+
 .checkbox__label {
   min-width: 0;
   white-space: normal;

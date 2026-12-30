@@ -26,6 +26,12 @@ const meta: Meta<CheckboxComponent> = {
       description: 's（框約 16.7px）／m（框 20px）／l（框約 23.3px）',
       table: { defaultValue: { summary: 'm' } },
     },
+    tone: {
+      control: 'select',
+      options: ['success', 'neutral'],
+      description: '打勾的顏色：success 綠（表單、設定值、完成）／neutral 中性灰（表格、清單裡的選取；全選框和每一列用同一種）',
+      table: { defaultValue: { summary: 'success' } },
+    },
     label: {
       control: 'text',
       description: '框右邊的文字；點文字也算點勾選框。可省略',
@@ -59,6 +65,7 @@ export const Default: Story = {
     checked: false,
     indeterminate: false,
     size: 'm',
+    tone: 'success',
     label: '使用者管理',
     ariaLabel: '',
     disabled: false,
@@ -119,6 +126,26 @@ export const Disabled: Story = {
   }),
 };
 
+// ── 打勾的顏色 ─────────────────────────────────────────────
+export const Tones: Story = {
+  name: '打勾的顏色',
+  render: () => ({
+    template: `
+      <div style="display:grid;grid-template-columns:auto auto auto auto;gap:16px 32px;align-items:center;justify-content:start;">
+        <span style="${CAPTION_STYLE}">success（預設）：表單、完成</span>
+        <app-checkbox label="沒有"></app-checkbox>
+        <app-checkbox [checked]="true" label="全有"></app-checkbox>
+        <app-checkbox [indeterminate]="true" label="部分"></app-checkbox>
+        <span style="${CAPTION_STYLE}">neutral：表格、清單裡的選取</span>
+        <app-checkbox tone="neutral" label="沒有"></app-checkbox>
+        <app-checkbox tone="neutral" [checked]="true" label="全有"></app-checkbox>
+        <app-checkbox tone="neutral" [indeterminate]="true" label="部分"></app-checkbox>
+      </div>
+    `,
+    moduleMetadata: { imports: [CheckboxComponent] },
+  }),
+};
+
 // ── ngModel 雙向綁定（沒有文字時給 ariaLabel） ──────────────
 export const WithNgModel: Story = {
   name: 'ngModel 雙向綁定',
@@ -126,7 +153,7 @@ export const WithNgModel: Story = {
     props: { selected: false },
     template: `
       <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
-        <app-checkbox size="s" [(ngModel)]="selected" ariaLabel="選取這一列"></app-checkbox>
+        <app-checkbox size="s" tone="neutral" [(ngModel)]="selected" ariaLabel="選取這一列"></app-checkbox>
         <span style="font-size:12px;color:var(--text\\/body, #686868);">目前值：{{ selected }}</span>
       </div>
     `,
