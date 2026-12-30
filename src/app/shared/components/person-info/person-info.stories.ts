@@ -54,7 +54,7 @@ export const List: Story = {
       ],
     },
     template: `
-      <ul style="display:flex;flex-wrap:wrap;gap:12px 24px;margin:0;padding:0;list-style:none;">
+      <ul role="list" style="display:flex;flex-wrap:wrap;gap:12px 24px;margin:0;padding:0;list-style:none;">
         @for (p of people; track p.name) {
           <li style="min-width:0;"><app-person-info [name]="p.name" [departments]="p.departments" [jobTitle]="p.jobTitle" [extension]="p.extension"></app-person-info></li>
         }

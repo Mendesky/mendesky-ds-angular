@@ -11,6 +11,22 @@ import { PersonInfoComponent } from './person-info.component';
 })
 class NarrowComponent {}
 
+/** 文字實際畫到的最右邊。元素的框會被容器限制住，要量文字本身才看得出有沒有跑出去 */
+function textRight(el: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return Math.max(...Array.from(range.getClientRects(), (r) => r.right));
+}
+
+@Component({
+  standalone: true,
+  imports: [PersonInfoComponent],
+  template: `<div class="box" style="width:200px;white-space:nowrap;">
+    <app-person-info name="Maximiliana-Bartholomew-Featherstonehaugh" jobTitle="Internationalisierungsbeauftragte" note="歐陽安安安安安安安安安安安安安安安安安安"></app-person-info>
+  </div>`,
+})
+class LongWordComponent {}
+
 describe('PersonInfoComponent', () => {
   let fixture: ComponentFixture<PersonInfoComponent>;
   let host: HTMLElement;
@@ -69,6 +85,28 @@ describe('PersonInfoComponent', () => {
     expect(host.querySelector('img')!.getAttribute('src')).toBe(photo);
   });
 
+  it('照片載入失敗時，頭像顯示姓名取的字', async () => {
+    render({ photo: 'data:image/gif;base64,AAAA' });
+    const img = host.querySelector('img')!;
+    if (!img.complete) await new Promise((done) => img.addEventListener('error', done, { once: true }));
+    fixture.detectChanges();
+    expect(host.querySelector('img')).toBeNull();
+    expect(text('app-avatar')).toEqual(['安安']);
+  });
+
+  it('職稱、分機、備註只有空白時不畫空行', () => {
+    render({ jobTitle: ' ', extension: ' ', note: ' ' });
+    expect(host.querySelector('.ds-person__details')).toBeNull();
+  });
+
+  it('粗細固定：放在粗體的外層裡，姓名 500，其他 400', () => {
+    host.style.fontWeight = '700';
+    render({ departments: ['台北'], jobTitle: '組長', note: '代理中' });
+    const weights = (sel: string) => Array.from(host.querySelectorAll(sel), (e) => getComputedStyle(e).fontWeight);
+    expect(weights('.ds-person__name')).toEqual(['500']);
+    expect(weights('.ds-person__details, .label__text, .avatar-label')).toEqual(['400', '400', '400', '400']);
+  });
+
   it('報讀軟體不念頭像，姓名只念一次', () => {
     render({ jobTitle: '組長' });
     expect(host.querySelector('app-avatar')!.getAttribute('aria-hidden')).toBe('true');
@@ -96,5 +134,15 @@ describe('PersonInfoComponent', () => {
       expect(part.getBoundingClientRect().right).withContext(part.className).toBeLessThanOrEqual(right + 0.5);
     }
     expect(el.querySelector('app-avatar > *')!.getBoundingClientRect().width).toBe(44);
+  });
+
+  it('長的英文字會斷開，外層設了不換行也一樣', () => {
+    const long = TestBed.createComponent(LongWordComponent);
+    long.detectChanges();
+    const el: HTMLElement = long.nativeElement;
+    const right = el.querySelector('.box')!.getBoundingClientRect().right;
+    const parts = Array.from(el.querySelectorAll('.ds-person__name, .ds-person__details'));
+    expect(parts.length).toBe(3);
+    for (const part of parts) expect(textRight(part)).withContext(part.textContent!).toBeLessThanOrEqual(right + 0.5);
   });
 });

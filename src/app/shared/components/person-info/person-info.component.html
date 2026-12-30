@@ -22,7 +22,7 @@
       <span class="ds-person__details">{{ details.join('・') }}</span>
     }
   </span>
-  @if (note) {
+  @if (note?.trim()) {
     <span class="ds-person__details">{{ note }}</span>
   }
 </span>

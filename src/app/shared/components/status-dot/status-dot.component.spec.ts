@@ -35,6 +35,15 @@ class NarrowRowComponent {}
 })
 class NarrowLabelComponent {}
 
+@Component({
+  standalone: true,
+  imports: [StatusDotComponent],
+  template: `<div class="row" style="display:flex;width:80px;font-size:14px;line-height:20px;">
+    <app-status-dot status="done" label="Internationalisierungsbeauftragte" [showLabel]="true"></app-status-dot>
+  </div>`,
+})
+class LongWordComponent {}
+
 describe('StatusDotComponent', () => {
   let fixture: ComponentFixture<StatusDotComponent>;
   let host: HTMLElement;
@@ -183,6 +192,16 @@ describe('StatusDotComponent', () => {
     const label = row.nativeElement.querySelector('.ds-status-dot__label').getBoundingClientRect();
     expect(label.right).toBeLessThanOrEqual(box.right);
     expect(label.height).toBeGreaterThan(30);
+  });
+
+  it('窄的地方：長的英文字會斷開，不超出容器', () => {
+    const row = TestBed.createComponent(LongWordComponent);
+    row.detectChanges();
+    const range = document.createRange();
+    range.selectNodeContents(row.nativeElement.querySelector('.ds-status-dot__label'));
+    const box = row.nativeElement.querySelector('.row').getBoundingClientRect();
+    const right = Math.max(...Array.from(range.getClientRects(), (r) => r.right));
+    expect(right).toBeLessThanOrEqual(box.right + 0.5);
   });
 
   it('不取得焦點', () => {

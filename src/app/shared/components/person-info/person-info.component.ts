@@ -44,8 +44,8 @@ export class PersonInfoComponent {
 
   units: readonly string[] = [];
 
-  /** 姓名後面那一段：職稱、分機，有的才放 */
+  /** 姓名後面那一段：職稱、分機，有的才放。只有空白的當成沒有 */
   get details(): string[] {
-    return [this.jobTitle, this.extension ? `分機 ${this.extension}` : ''].filter(Boolean);
+    return [this.jobTitle, this.extension?.trim() ? `分機 ${this.extension}` : ''].filter((d) => !!d?.trim());
   }
 }
