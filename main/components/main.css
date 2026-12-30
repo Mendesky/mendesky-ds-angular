@@ -144,6 +144,8 @@
   /* Soft Blue */
   --color\/softblue\/100: #1d535a;
   --color\/softblue\/90: #2a6e78;
+  /* 85：文字頭像沒有指定色時的底色。配白字對比 4.64:1，過 4.5:1；80 配白字只有 4.05:1 */
+  --color\/softblue\/85: #2e7f8b;
   --color\/softblue\/80: #398995;
   --color\/softblue\/70: #4ba5b2;
   --color\/softblue\/60: #5ec1cf;
@@ -311,7 +313,7 @@
   --color-avatar-8: #0C5F6E; /* 白字 7.30:1 */
   --color-avatar-fallback: #757575; /* 白字 4.61:1 */
   /* 文字頭像沒有指定色時的預設底色。原本元件寫死 #398995（白字 4.05:1） */
-  --color-avatar-text-default: #2E7F8B; /* 白字 4.64:1 */
+  --color-avatar-text-default: var(--color\/softblue\/85, #2e7f8b); /* 白字 4.64:1 */
   --sidebar-width: 64px;
   --header-height: 56px;
   --filter-height: 44px;
