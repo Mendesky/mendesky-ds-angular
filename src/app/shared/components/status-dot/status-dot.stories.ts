@@ -69,10 +69,10 @@ export const Sizes: Story = {
     template: `
       <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:#686868;">
         @for (s of sizes; track s) {
-          <div style="display:flex;align-items:center;gap:12px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;">
             <span style="width:24px;">{{ s }}</span>
             @for (k of kinds; track k.status) {
-              <app-status-dot [status]="k.status" [label]="k.label" [size]="s"></app-status-dot>
+              <app-status-dot [status]="k.status" [label]="k.label" [size]="s" [showLabel]="true"></app-status-dot>
             }
           </div>
         }
