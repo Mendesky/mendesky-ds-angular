@@ -65,6 +65,9 @@ export class SortHeaderComponent implements OnInit, OnChanges {
   /** 欄名前面的圖示名稱；空字串＝不放 */
   @Input() leftIcon = '';
 
+  /** 內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到 */
+  @Input() tabIndex: number | null = null;
+
   /** 點擊時發出 key */
   @Output() sortChange = new EventEmitter<string>();
 

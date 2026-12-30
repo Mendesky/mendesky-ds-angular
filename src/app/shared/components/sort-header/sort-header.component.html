@@ -3,6 +3,7 @@
   class="ds-sort-header"
   [class.ds-sort-header--active]="active"
   [attr.data-testid]="key ? 'sort-' + key : null"
+  [attr.tabindex]="tabIndex"
   (click)="onClick()"
   (blur)="onLeave()"
   (pointerleave)="onLeave()"

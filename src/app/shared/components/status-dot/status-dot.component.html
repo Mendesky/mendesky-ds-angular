@@ -1,0 +1,41 @@
+<span class="ds-status-dot" [class]="'ds-status-dot--' + status">
+  <svg
+    class="ds-status-dot__svg"
+    [attr.width]="size"
+    [attr.height]="size"
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <!-- 不認得的值當成 empty，跟顏色的退路一致 -->
+    @switch (status) {
+      @case ('done') {
+        <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
+        <path class="ds-status-dot__mark" d="M4.6 8.2 7 10.6l4.4-4.9" stroke-linecap="round" stroke-linejoin="round" [attr.stroke-width]="stroke"></path>
+      }
+      @case ('part') {
+        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="radius" [attr.stroke-width]="stroke"></circle>
+        <path class="ds-status-dot__fill" [attr.d]="halfPath"></path>
+      }
+      @case ('na') {
+        <path class="ds-status-dot__line" d="M3.5 8h9" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+      }
+      @case ('warn') {
+        <path class="ds-status-dot__caution ds-status-dot__line" d="M8 1.6 15 14.1H1Z" stroke-linejoin="round" [attr.stroke-width]="cautionLine"></path>
+        @if (cautionMark) {
+          <path class="ds-status-dot__mark ds-status-dot__mark--dark" d="M8 6v3.4M8 11.8v.05" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+        }
+      }
+      @case ('fail') {
+        <circle class="ds-status-dot__fill" cx="8" cy="8" r="7.5"></circle>
+        <path class="ds-status-dot__mark" d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke-linecap="round" [attr.stroke-width]="stroke"></path>
+      }
+      @default {
+        <!-- 虛線圓：還沒開始。轉一點角度，讓一段線正好在最上面 -->
+        <circle class="ds-status-dot__line" cx="8" cy="8" [attr.r]="dash.r" [attr.stroke-width]="dash.width" [attr.stroke-dasharray]="dash.array" [attr.transform]="dash.turn"></circle>
+      }
+    }
+  </svg>
+</span>
+<span [class.ds-status-dot__label]="showLabel" [class.ds-status-dot__sr]="!showLabel">{{ label }}</span>

@@ -35,6 +35,18 @@ describe('SortHeaderComponent', () => {
     expect(button().type).toBe('button');
   });
 
+  it('tabIndex：預設不輸出，設 -1 落在內層按鈕上、還點得到', () => {
+    fixture.detectChanges();
+    expect(button().hasAttribute('tabindex')).toBeFalse();
+    fixture.componentRef.setInput('tabIndex', -1);
+    fixture.detectChanges();
+    expect(button().getAttribute('tabindex')).toBe('-1');
+    const keys: string[] = [];
+    component.sortChange.subscribe((k) => keys.push(k));
+    button().click();
+    expect(keys).toEqual(['name']);
+  });
+
   it('外層不是表格列：host 沒有 role，也沒有 aria-sort', () => {
     fixture.componentRef.setInput('sort', { key: 'name', dir: 'asc' });
     fixture.detectChanges();

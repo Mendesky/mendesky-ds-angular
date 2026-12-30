@@ -36,6 +36,11 @@ const meta: Meta<SortHeaderComponent> = {
       description: '欄名前面的圖示名稱；空字串＝不放',
       table: { defaultValue: { summary: "''" } },
     },
+    tabIndex: {
+      control: 'number',
+      description: '內層按鈕的 tabindex；整組只停一次 Tab 時設 -1',
+      table: { defaultValue: { summary: 'null' } },
+    },
     sortChange: { action: 'sortChange' },
   },
 };

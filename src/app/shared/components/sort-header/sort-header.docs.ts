@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const sortHeaderDoc: ComponentApi = {
   id: 'sort-header',
   selector: 'app-sort-header',
-  summary: 'label · key · [sort]: SortState | null · align: start|center|end · leftIcon · (sortChange)',
+  summary: 'label · key · [sort]: SortState | null · align: start|center|end · leftIcon · [tabIndex] · (sortChange)',
   props: [
     {
       name: 'label',
@@ -34,6 +34,12 @@ export const sortHeaderDoc: ComponentApi = {
       type: 'string',
       default: "''",
       desc: '欄名前面的圖示名稱（app-icon 的 name）。12px、跟著文字色、報讀軟體不念。空字串＝不放',
+    },
+    {
+      name: 'tabIndex',
+      type: 'number | null',
+      default: 'null',
+      desc: '內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到。寫 [tabIndex]="-1"，不要寫成小寫的 tabindex（那會落在外層元素上）',
     },
     {
       name: '(sortChange)',

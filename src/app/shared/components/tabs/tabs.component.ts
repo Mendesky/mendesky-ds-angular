@@ -155,8 +155,8 @@ export class TabsComponent implements OnChanges, AfterViewInit, AfterViewChecked
     const viewport = this.viewportRef?.nativeElement;
     const arrows = [this.arrowLeftRef?.nativeElement, this.arrowRightRef?.nativeElement];
     if (!list || !viewport) return;
-    // 箭頭只給滑鼠用。圖示按鈕沒有 tabindex 的輸入，從這裡設在它的內層按鈕上（不替圖示按鈕加公開輸入：
-    // 「鍵盤到不了的按鈕」只有在 aria-hidden、鍵盤另有路可走時才合理，這個例外只留在頁籤裡）
+    // 箭頭只給滑鼠用：外層是 aria-hidden，鍵盤用方向鍵換頁籤，所以 Tab 不停在箭頭上。
+    // 圖示按鈕後來加了公開的 tabIndex，給「整組只停一次 Tab」的表格和工具列用；這裡沿用原本的做法，直接設在內層按鈕上
     for (const a of arrows) a?.querySelectorAll<HTMLElement>('button').forEach(b => (b.tabIndex = -1));
     this.zone.runOutsideAngular(() => {
       const onScroll = () => this.onScroll();

@@ -268,7 +268,7 @@
   gap: 2px;
 }
 
-/* 框高 16px：XS 的內容區剛好 16px（24 − 上下內距 4×2），不能再高 */
+/* 框高 16px：XS 的內容區剛好 16px（24 − 上下內距 4×2），不能再高。app-keycap 用同一組數值，改了要一起改 keycap.component.scss */
 .btn__key {
   box-sizing: border-box;
   display: inline-flex;

@@ -1062,3 +1062,21 @@ describe('IconBtnComponent — 第一輪審查修正', () => {
     }));
   });
 });
+
+describe('IconBtnComponent — tabIndex（表格、工具列由外層管理焦點）', () => {
+  it('預設不輸出，設 -1 落在內層按鈕上、還點得到', () => {
+    TestBed.configureTestingModule({ imports: [IconBtnComponent] });
+    const fixture = TestBed.createComponent(IconBtnComponent);
+    fixture.componentRef.setInput('ariaLabel', '編輯');
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button.icon-btn') as HTMLButtonElement;
+    expect(button.hasAttribute('tabindex')).toBeFalse();
+    fixture.componentRef.setInput('tabIndex', -1);
+    fixture.detectChanges();
+    expect(button.getAttribute('tabindex')).toBe('-1');
+    let clicks = 0;
+    fixture.componentInstance.btnClick.subscribe(() => clicks++);
+    button.click();
+    expect(clicks).toBe(1);
+  });
+});

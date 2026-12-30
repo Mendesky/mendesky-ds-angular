@@ -1,0 +1,64 @@
+:host {
+  /* 報讀文字（position: absolute）的定位基準，不讓它跑到捲動容器外面撐出捲軸 */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing\/xxs, 4px);
+  min-width: 0;
+  vertical-align: middle;
+}
+
+/*
+ * 顏色放在外層 span，不放在 svg 上：強制色彩模式只替 svg 換「繼承來的」文字色，
+ * 直接寫在 svg 上的 color 會照原色畫出來。
+ * 對比（白底／選取列淡藍底 #eef9ff），非文字圖形要 3:1：
+ * done 4.02／3.76、part 4.52／4.22、empty 5.57／5.21、na 4.12／3.85、fail 6.39／5.97、
+ * warn 靠外框 4.35／4.06（黃底自己只有 1.62）
+ */
+.ds-status-dot {
+  display: inline-flex;
+  flex: none;
+  /* 未完成，也是不認得的值的退路。虛線的墨少，看起來比實線淡，所以比 na 深一階 */
+  color: var(--text\/body, #686868);
+}
+
+.ds-status-dot--done { color: var(--color\/green\/80, #5a8c2c); }
+.ds-status-dot--part { color: var(--color\/calmblue\/75, #287ea9); }
+.ds-status-dot--na { color: var(--color\/grey\/70, #7d7d7d); }
+.ds-status-dot--warn { color: var(--color\/gold\/80, #92753c); }
+.ds-status-dot--fail { color: var(--color\/red\/90, #a53b3b); }
+
+.ds-status-dot__svg { display: block; }
+.ds-status-dot__fill { fill: currentColor; }
+.ds-status-dot__caution { fill: var(--color\/yellow\/50, #ffc21a); }
+.ds-status-dot__line { stroke: currentColor; }
+.ds-status-dot__mark { stroke: var(--text\/body-lightest, #ffffff); }
+/* 黃底上放深灰，7.81:1 */
+.ds-status-dot__mark--dark { stroke: var(--color\/grey\/100, #333333); }
+
+/* 強制色彩：實心的圓和三角形換成系統文字色，裡面的勾、✕ 和驚嘆號換成系統底色，才不會白配白 */
+@media (forced-colors: active) {
+  .ds-status-dot__caution { fill: currentColor; }
+  .ds-status-dot__mark { stroke: Canvas; }
+}
+
+.ds-status-dot__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 只給報讀軟體：看不見、不佔版面 */
+.ds-status-dot__sr {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
