@@ -86,7 +86,7 @@ export const Interactive: Story = {
           <span style="color:var(--text\\/body, #686868);">目前選取值：</span>
           <strong>{{ selectedValue ?? '（未選取）' }}</strong>
         </div>
-        <hr style="margin:16px 0;border:none;border-top:1px solid #e7e7e7;">
+        <hr style="margin:16px 0;border:none;border-top:1px solid var(--border\\/primary, #e7e7e7);">
         <p style="font-size:13px;color:var(--text\\/body, #686868);margin-bottom:12px;">目前狀態：</p>
         <app-select
           [options]="statusOptions"

@@ -14,3 +14,15 @@
     :host-context([data-theme='auto']) { @content; }
   }
 }
+
+/// 同 dark，給搬到 body 的東西用：它不在元件裡面，:host-context 對不到。內容要寫這個元件專用的 class，因為不受樣式封裝限制；
+/// 要放在元件原本那條的後面，兩條權重一樣。
+/// 用法：@include mx.dark-in-body { .am-details { --am-panel-bg: ...; } }
+@mixin dark-in-body {
+  @media screen {
+    ::ng-deep [data-theme='dark'] { @content; }
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    ::ng-deep [data-theme='auto'] { @content; }
+  }
+}

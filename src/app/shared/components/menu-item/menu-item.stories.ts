@@ -360,7 +360,7 @@ const disabledReasonMenu = (align: 'left' | 'right') => `
       }
     </span>
   </div>
-  <p style="font-size:12px;color:#686868;margin:0 16px;">選了 <span data-dr-picked>{{ picked }}</span> 次</p>
+  <p style="font-size:12px;color:var(--text\\/body, #686868);margin:0 16px;">選了 <span data-dr-picked>{{ picked }}</span> 次</p>
 `;
 
 export const DisabledReason: Story = {

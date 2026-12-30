@@ -42,19 +42,19 @@ export const AllDirections: Story = {
     template: `
       <div style="display: flex; gap: 48px; padding: 48px; align-items: center; flex-wrap: wrap;">
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #888;">Down（箭頭朝下）</span>
+          <span style="font-size: 12px; color:var(--text\\/body, #686868);">Down（箭頭朝下）</span>
           <app-tooltips propClass="Down" styles="Default" text="此欄位為必填項目"></app-tooltips>
         </div>
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #888;">Top（箭頭朝上）</span>
+          <span style="font-size: 12px; color:var(--text\\/body, #686868);">Top（箭頭朝上）</span>
           <app-tooltips propClass="Top" styles="Default" text="此欄位為必填項目"></app-tooltips>
         </div>
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #888;">Left（箭頭朝左）</span>
+          <span style="font-size: 12px; color:var(--text\\/body, #686868);">Left（箭頭朝左）</span>
           <app-tooltips propClass="Left" styles="Default" text="此欄位為必填項目"></app-tooltips>
         </div>
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #888;">Right（箭頭朝右）</span>
+          <span style="font-size: 12px; color:var(--text\\/body, #686868);">Right（箭頭朝右）</span>
           <app-tooltips propClass="Right" styles="Default" text="此欄位為必填項目"></app-tooltips>
         </div>
       </div>
@@ -68,15 +68,15 @@ export const AllStyles: Story = {
     template: `
       <div style="display: flex; gap: 48px; padding: 48px; align-items: center; flex-wrap: wrap;">
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #888;">Default</span>
+          <span style="font-size: 12px; color:var(--text\\/body, #686868);">Default</span>
           <app-tooltips propClass="Down" styles="Default" text="一般提示說明"></app-tooltips>
         </div>
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #888;">Warning</span>
+          <span style="font-size: 12px; color:var(--text\\/body, #686868);">Warning</span>
           <app-tooltips propClass="Down" styles="Warning" text="此操作無法還原，請確認"></app-tooltips>
         </div>
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #888;">Grey</span>
+          <span style="font-size: 12px; color:var(--text\\/body, #686868);">Grey</span>
           <app-tooltips propClass="Down" styles="Grey" text="選填欄位，可留空"></app-tooltips>
         </div>
       </div>

@@ -1,3 +1,4 @@
+@use '../../../../styles/mixins' as mx;
 @use '../../../../styles/popover-motion' as pm;
 @use '../../../../styles/touch';
 
@@ -8,12 +9,21 @@
 @include pm.popover-keyframes;
 
 .panel {
+  --sp-edge: rgba(0, 0, 0, 0.7);
+  --sp-thumb: rgba(0, 0, 0, 0.15);
   position: relative;
-  background: var(--color\/white\/20, #f1f3f5);
+  background: var(--surface\/panel, #f1f3f5);
   border-radius: 10px;
   padding: 8px;
   box-shadow: 0px 4px 35px -5px rgba(0, 0, 0, 0.2);
   box-sizing: border-box;
+}
+
+@include mx.dark {
+  .panel {
+    --sp-edge: var(--border\/control, #6c7683);
+    --sp-thumb: var(--border\/control, #6c7683);
+  }
 }
 
 /* inset border（1px 內側陰影） */
@@ -21,7 +31,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 1px 0 rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 0 1px 0 var(--sp-edge);
   pointer-events: none;
 }
 
@@ -33,11 +43,11 @@
   overflow-y: auto;
   /* 細化 scrollbar */
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
+  scrollbar-color: var(--sp-thumb) transparent;
 
   &::-webkit-scrollbar        { width: 4px; }
   &::-webkit-scrollbar-track  { background: transparent; }
-  &::-webkit-scrollbar-thumb  { background: rgba(0, 0, 0, 0.15); border-radius: 2px; }
+  &::-webkit-scrollbar-thumb  { background: var(--sp-thumb); border-radius: 2px; }
 }
 
 .panel-option {
@@ -48,7 +58,7 @@
   padding: 0 12px;
   border: none;
   border-radius: var(--radious\/sm, 4px);
-  background: var(--button\/normal, #f1f3f5);
+  background: var(--surface\/panel, #f1f3f5);
   font-family: 'Noto Sans TC', sans-serif;
   font-size: 1em;
   font-weight: 500;
@@ -75,13 +85,13 @@
     color: var(--option\/text-on-fill, #ffffff);
   }
 
-  // 目前的值：最深藍底白字，鍵盤移到別的選項也留著。滑過、移到、按下時底色不變，改畫 2px 內框
+  // 目前的值：最深藍底白字（深色模式是淺藍底深藍字），鍵盤移到別的選項也留著。滑過、移到、按下時底色不變，改畫 2px 內框
   // （對深藍 4.49:1）。寫在滑過、按下後面、權重較高，蓋過它們的底色
   &--selected:not(:disabled),
   &--selected:hover:not(:disabled),
   &--selected:active:not(:disabled) {
     background: var(--option\/selected, #073045);
-    color: var(--option\/text-on-fill, #ffffff);
+    color: var(--option\/text-on-selected, #ffffff);
   }
   &--selected.panel-option--active:not(:disabled),
   &--selected:hover:not(:disabled),

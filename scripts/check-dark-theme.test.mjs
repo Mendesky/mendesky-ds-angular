@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { darkVarsIn } from './check-dark-theme.mjs';
+import { darkInBodyIn, darkVarsIn } from './check-dark-theme.mjs';
 
 test('找得到每一種寫法的深色變數：多行、一行、縮排、裡面還有一層', () => {
   assert.deepEqual(darkVarsIn('@include mx.dark {\n  .a {\n    --a: 1;\n    --b:2;\n  }\n}\n'), ['--a', '--b']);
@@ -22,4 +22,11 @@ test('不算：深色以外的變數、讀變數、註解裡的、選擇器裡�
   assert.deepEqual(darkVarsIn('.a { --a: 1; }'), []);
   assert.deepEqual(darkVarsIn('@include mx.dark { .btn--has-desc:not(:disabled) { color: red; } }'), []);
   assert.deepEqual(darkVarsIn('@include mx.dark { .a { color: var(--a, #fff); } /* --b: 1 */\n  // --c: 1\n }'), []);
+});
+
+test('搬到 body 的另外找，連選擇器一起給；兩種寫法不會混在一起', () => {
+  const scss = '@include mx.dark-in-body {\n  .a { --a: 1; --b: 2; }\n  .b { --a: 3; }\n}\n@include mx.dark { .c { --c: 1; } }';
+  assert.deepEqual(darkInBodyIn(scss), [['.a', '--a'], ['.a', '--b'], ['.b', '--a']]);
+  assert.deepEqual(darkVarsIn(scss), ['--c']);
+  assert.deepEqual(darkInBodyIn('// @include mx.dark-in-body { .a { --a: 1; } }'), []);
 });

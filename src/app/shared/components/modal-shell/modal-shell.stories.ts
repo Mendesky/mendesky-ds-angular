@@ -185,7 +185,7 @@ export const Search: Story = {
         (backdropClick)="backdropClick()"
         (escapePress)="escapePress()">
         <div style="display:flex;align-items:center;gap:12px;padding:16px 24px;">
-          <app-icon name="Search" size="24" style="color:#686868;flex-shrink:0;"></app-icon>
+          <app-icon name="Search" size="24" style="color:var(--text\\/body, #686868);flex-shrink:0;"></app-icon>
           <app-input size="L" placeholder="請輸入名稱或編號進行查詢" style="flex:1;min-width:0;"></app-input>
           <app-button variant="outlined" color="primary" size="M" text="搜尋"></app-button>
         </div>
@@ -220,7 +220,7 @@ export const DarkBackdrop: Story = {
             <app-icon name="Sparkle" size="16"></app-icon>
             <h2 id="rn-heading" style="margin:0;font-size:16px;font-weight:500;">版本更新</h2>
           </div>
-          <p style="margin:0;font-size:14px;color:#686868;">內容</p>
+          <p style="margin:0;font-size:14px;color:var(--text\\/body, #686868);">內容</p>
         </div>
       </app-modal-shell>
     `,
@@ -310,7 +310,7 @@ export const Interactive: Story = {
     template: `
       <div style="padding:24px;">
         <app-button variant="filled" color="primary" size="M" text="開啟 Modal" (btnClick)="open = true"></app-button>
-        <p style="font-size:12px;color:#686868;margin-top:12px;">點背景、按 ESC 或右上角 X 皆可關閉。</p>
+        <p style="font-size:12px;color:var(--text\\/body, #686868);margin-top:12px;">點背景、按 ESC 或右上角 X 皆可關閉。</p>
       </div>
       <app-modal-shell
         [isOpen]="open"

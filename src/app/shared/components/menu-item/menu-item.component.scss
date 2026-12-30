@@ -15,6 +15,7 @@
 .mi {
   /* 實心底色上的字色。選中的列在深色模式是淺藍底，下面換成深藍字；淺色兩個都是白 */
   --mi-on-fill: var(--option\/text-on-fill, #ffffff);
+  --mi-disabled: var(--color\/grey\/50, #aaaaaa);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -132,7 +133,7 @@
 // ── 危險：平常紅字；滑過、鍵盤焦點、面板開著 red/90 底白字，按下 red/100 底白字 ──
 //    紅底比淺紅底（#ff7373 配淺色字只有 2.37:1）深，白字 6.39:1、8.88:1
 .mi--danger:not(.mi--disabled):not(.mi--selected) {
-  color: var(--button\/error, #c94848);
+  color: var(--text\/error, #c94848);
 }
 .mi--danger:not(.mi--disabled):not(.mi--selected):hover:where(:not([data-kb-mode])),
 .mi--danger:not(.mi--disabled):not(.mi--selected)[data-kb-focus],
@@ -184,14 +185,18 @@
   .mi__desc { color: inherit; }
 }
 
-// ── 停用：整項灰 50、沒有底色，滑過與按下都不變 ──
+@include mx.dark {
+  .mi { --mi-disabled: var(--text\/disabled, #6b7480); }
+}
+
+// ── 停用：整項灰 50（深色模式用停用字色）、沒有底色，滑過與按下都不變 ──
 //    比 --text/disabled（#939393，跟說明文字同色）淺一階：停用原因寫在說明，用 #939393 會跟能用的選項分不清。
 //    標題不加粗；投影進來的透明底標籤（--text/* 變數）也換成灰 50，不會比標題深
 .mi--disabled {
-  --text\/body: var(--color\/grey\/50, #aaaaaa);
-  --text\/title: var(--color\/grey\/50, #aaaaaa);
-  --text\/body-light: var(--color\/grey\/50, #aaaaaa);
-  color: var(--color\/grey\/50, #aaaaaa);
+  --text\/body: var(--mi-disabled);
+  --text\/title: var(--mi-disabled);
+  --text\/body-light: var(--mi-disabled);
+  color: var(--mi-disabled);
   cursor: not-allowed;
 
   .mi__label,

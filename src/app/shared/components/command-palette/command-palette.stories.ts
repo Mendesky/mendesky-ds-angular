@@ -41,7 +41,7 @@ const find = (q: string): ResultListGroup[] => {
 };
 const stateOf = (q: string): ResultListState => (!(q ?? '').trim() || find(q).length ? 'ready' : 'empty');
 
-const NOTE = 'color:#535353;font-size:12px;margin:8px 0 0';
+const NOTE = 'color:var(--text\\/body, #686868);font-size:12px;margin:8px 0 0';
 
 // ── 預設：打字就篩選 ──────────────────────────────────────
 export const Default: Story = {
