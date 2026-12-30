@@ -20,7 +20,9 @@
           class="autocomplete-chip__remove"
           type="button"
           [attr.aria-label]="'移除 ' + item.label"
+          [disabled]="disabled"
           (mousedown)="removeItem(item, $event)"
+          (click)="onRemoveClick(item, $event)"
         >
           <app-icon name="No-X-Cancel" size="16"></app-icon>
         </button>
@@ -33,7 +35,7 @@
         [disabled]="disabled"
         [value]="inputValue"
         (input)="onInput($event)"
-        (focus)="onFocus()"
+        (focus)="onInputFocus()"
         (blur)="onBlur()"
         (keydown)="onKeydown($event)"
         autocomplete="off"
@@ -48,6 +50,8 @@
         type="button"
         aria-label="清除全部"
         (mousedown)="clearAll($event)"
+        (click)="onClearClick($event)"
+        (blur)="onBlur()"
       >
         <app-icon name="No-X-Cancel" size="16"></app-icon>
       </button>

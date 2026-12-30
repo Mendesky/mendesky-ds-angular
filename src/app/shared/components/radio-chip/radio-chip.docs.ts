@@ -27,7 +27,7 @@ export const radioChipDoc: ComponentApi = {
       name: 'showCancel',
       type: 'boolean',
       default: 'false',
-      desc: '選中後右側顯示 × 取消按鈕',
+      desc: '選中後右側顯示 × 取消按鈕，報讀名稱是「取消選取」加上 text。用鍵盤取消後，焦點回到標籤本身',
     },
     {
       name: '(cancelClick)',

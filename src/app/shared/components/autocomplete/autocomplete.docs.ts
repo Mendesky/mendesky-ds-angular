@@ -45,7 +45,7 @@ export const autocompleteDoc: ComponentApi = {
       name: 'disabled',
       type: 'boolean',
       default: 'false',
-      desc: '禁用狀態',
+      desc: '禁用狀態：不能輸入，已選項目的移除鈕也不能按',
     },
     {
       name: 'singleSelect',
@@ -57,7 +57,7 @@ export const autocompleteDoc: ComponentApi = {
       name: 'clearable',
       type: 'boolean',
       default: 'true',
-      desc: '是否允許清空已選值。false 會同時關掉三條清空路徑：右側「清除全部」X 鈕、每個 chip 的移除鈕、輸入框為空時按 Backspace。用於「後端欄位 required 且無 clear 路由」的情境——清空在後端無法表達時 UI 就不該提供，否則畫面空但後端留舊值、reopen 又跑回來。命名對齊 app-select 同名 prop',
+      desc: '是否允許清空已選值。false 會同時關掉三條清空路徑：右側「清除全部」X 鈕、每個 chip 的移除鈕、輸入框為空時按 Backspace。用於「後端欄位 required 且無 clear 路由」的情境——清空在後端無法表達時 UI 就不該提供，否則畫面空但後端留舊值、reopen 又跑回來。命名對齊 app-select 同名 prop。「清除全部」和每個移除鈕都能用 Tab 移過去、按 Enter 或空白鍵執行；移除後焦點移到下一個移除鈕，都移除完或清除全部後回到輸入框',
     },
     {
       name: '(selectionChange)',

@@ -1,7 +1,7 @@
 import {
   Component, Input, Output, EventEmitter, HostListener, ElementRef,
   ApplicationRef, EnvironmentInjector, createComponent, ComponentRef, OnDestroy,
-  inject, signal,
+  NgZone, inject, signal,
  ChangeDetectionStrategy, } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
@@ -10,6 +10,8 @@ import { AutocompletePanelComponent } from './autocomplete-panel.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import { yieldToIme } from '../../services/ime-key';
+import { injectRunAfterRender } from '../../services/run-after-render';
+import { swallowRepeatsUntilKeyup } from '../../services/key-repeat';
 
 export type AutocompleteSize = 'S' | 'M' | 'L';
 
@@ -65,8 +67,12 @@ export class AutocompleteComponent implements OnDestroy {
   /** 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
   private readonly _playLeave = injectOverlayLeave();
   private _overlayRef: PortalOverlayRef | null = null;
+  private readonly zone = inject(NgZone);
+  private readonly runAfterRender = injectRunAfterRender();
+  private blurTimer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnDestroy(): void {
+    clearTimeout(this.blurTimer);
     this.closePanel();
   }
 
@@ -102,9 +108,18 @@ export class AutocompleteComponent implements OnDestroy {
     }
   }
 
+  /** 焦點真的回到輸入框：上一次失焦的計時不算數，不然剛打開的下拉會被它關掉 */
+  onInputFocus(): void {
+    clearTimeout(this.blurTimer);
+    this.onFocus();
+  }
+
   onBlur(): void {
-    setTimeout(() => {
-      this.focused.set(false);
+    clearTimeout(this.blurTimer);
+    this.blurTimer = setTimeout(() => {
+      // 用 Tab 移到「清除全部」時它要留著，不然還沒按就消失；下拉照常收起
+      const clearBtn = this.el.nativeElement.querySelector('.autocomplete-clear');
+      this.focused.set(!!clearBtn && clearBtn === document.activeElement);
       if (this.showDropdown()) {
         this.showDropdown.set(false);
         this.closePanel();
@@ -203,7 +218,7 @@ export class AutocompleteComponent implements OnDestroy {
 
   removeItem(item: AutocompleteOption, event: MouseEvent): void {
     event.stopPropagation();
-    if (!this.clearable) return;
+    if (!this.clearable || this.disabled) return;
     this._selected = this._selected.filter(s => s.value !== item.value);
     this.selectionChange.emit(this._selected);
     this.syncPanel();
@@ -211,12 +226,46 @@ export class AutocompleteComponent implements OnDestroy {
 
   clearAll(event: MouseEvent): void {
     event.preventDefault();
-    if (!this.clearable) return;
+    if (!this.clearable || this.disabled) return;
     this._selected = [];
     this.inputValue = '';
     this.activeIndex.set(-1);
     this.selectionChange.emit([]);
     this.syncPanel();
+  }
+
+  /**
+   * 鍵盤、報讀軟體按「移除」：只有 click、沒有 mousedown，detail 是 0。滑鼠和觸控在 mousedown 就處理完了，這裡略過。
+   * 按下的鈕會消失，焦點移到同一個位置的下一個移除鈕，沒有就前一個，都沒有就回輸入框。
+   */
+  onRemoveClick(item: AutocompleteOption, event: MouseEvent): void {
+    if (event.detail !== 0) return;
+    const index = this._selected.indexOf(item);
+    this.removeItem(item, event);
+    this.focusAfterClear(() => {
+      const buttons = this.el.nativeElement.querySelectorAll('.autocomplete-chip__remove') as NodeListOf<HTMLElement>;
+      return buttons[Math.min(index, buttons.length - 1)];
+    });
+  }
+
+  /** 鍵盤、報讀軟體按「清除全部」（同上）；做完焦點回輸入框 */
+  onClearClick(event: MouseEvent): void {
+    if (event.detail !== 0) return;
+    event.stopPropagation();
+    this.clearAll(event);
+    this.focusAfterClear(() => undefined);
+  }
+
+  private focusAfterClear(target: () => HTMLElement | undefined): void {
+    // 按住 Enter 的連發會按到接手焦點的下一顆，一路刪光
+    this.zone.runOutsideAngular(() => swallowRepeatsUntilKeyup('Enter'));
+    this.runAfterRender(() => {
+      const host = this.el.nativeElement as HTMLElement;
+      const active = document.activeElement;
+      // 使用端在 selectionChange 裡把焦點移到別處時，不搶回來
+      if (active && active !== document.body && !host.contains(active)) return;
+      (target() ?? host.querySelector<HTMLElement>('.autocomplete-input'))?.focus();
+    });
   }
 
   private openPanel(): void {

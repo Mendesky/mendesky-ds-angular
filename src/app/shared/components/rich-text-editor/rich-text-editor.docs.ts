@@ -86,7 +86,7 @@ export const richTextEditorDoc: ComponentApi = {
     </app-icon-btn>
   </ng-container>
   <ng-container toolbarRight>
-    <app-button variant="ghost" color="danger" size="S" leftIcon="Recover" text="重設" (btnClick)="restoreClick.emit()"></app-button>
+    <app-button variant="outlined" color="danger" size="S" leftIcon="Recover" text="重設" (btnClick)="restoreClick.emit()"></app-button>
   </ng-container>
 </app-rich-text-editor>`,
     },
