@@ -1,0 +1,67 @@
+:host {
+  /* 報讀文字（position: absolute）的定位基準，不讓它跑到捲動容器外面撐出捲軸 */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing\/xxs, 4px);
+  min-width: 0;
+  vertical-align: middle;
+}
+
+/*
+ * 圖形對底色要 3:1（WCAG 1.4.11）：有 4.02、沒有和未設定 3.33。
+ * 灰色是「沒有這個管道」的資訊，不是停用，不能改成更淺的灰。
+ */
+.ds-channel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 20%;
+  color: var(--color\/grey\/70, #7d7d7d);
+  background: var(--color\/grey\/20, #e7e7e7);
+}
+
+.ds-channel-icon--on {
+  color: var(--text\/body-lightest, #ffffff);
+  background: var(--color\/green\/80, #5a8c2c);
+}
+
+.ds-channel-icon svg { display: block; }
+
+/* 強制色彩：底色會被清掉。「有」留實心色塊，其他只留外框，兩種才分得出來 */
+@media (forced-colors: active) {
+  .ds-channel-icon {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+    background: Canvas;
+  }
+
+  .ds-channel-icon--on {
+    forced-color-adjust: none;
+    color: Canvas;
+    background: CanvasText;
+  }
+}
+
+.ds-channel-icon__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 只給報讀軟體：看不見、不佔版面 */
+.ds-channel-icon__sr {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
