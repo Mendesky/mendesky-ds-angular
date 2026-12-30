@@ -57,7 +57,7 @@ export const stepperDoc: ComponentApi = {
       name: 'sectionStatuses',
       type: 'Record<string, string>',
       default: '{}',
-      desc: "子項目狀態 map（key = subItemId，值 = 'empty' | 'in-progress' | 'complete'）",
+      desc: "頁和子項目的狀態 map（key = page id 或 subItemId，值 = 'empty' | 'in-progress' | 'complete'）。有小節的頁也要傳整頁的狀態：complete 時頁碼顯示綠勾；沒傳的話，小節都完成但整頁還沒完成時，頁碼不會變紅",
     },
     {
       name: 'validationTriggeredIds',
@@ -113,7 +113,7 @@ navSections = computed((): NavSection[] => [
 ]);
 expandedPageIdsArray = computed(() => Array.from(expandedPages()));
 lockedPageIdsArray   = computed(() => PAGE_ORDER.filter(id => isPageLocked(id)));
-navSectionStatuses   = computed(() => formState.sectionStatuses());`,
+navSectionStatuses   = computed(() => ({ ...formState.sectionStatuses(), ...formState.pageStatuses() })); // 小節＋整頁`,
     },
     {
       label: '介面定義',

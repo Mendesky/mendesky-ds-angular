@@ -80,6 +80,12 @@ describe('StepperComponent — nav variant 頁碼的紅色警告', () => {
     }
   });
 
+  it('傳了整頁的狀態、只有小節被標警告（頁的代號沒觸發驗證）→ 照樣變紅', () => {
+    for (const p2 of ['in-progress', 'empty']) {
+      expect(isRed({ sectionStatuses: { p2, 'p2-1': 'empty' }, validationTriggeredIds: ['p2-1'] })).withContext(p2).toBeTrue();
+    }
+  });
+
   it('整頁已完成 → 不變紅', () => {
     expect(isRed({ sectionStatuses: { p2: 'complete', 'p2-1': 'complete' }, validationTriggeredIds: ['p2'] })).toBeFalse();
   });

@@ -46,7 +46,7 @@ export class StepperComponent {
   @Input() expandedPageIds: string[] = [];
   /** 尚未解鎖的頂層 page ids */
   @Input() lockedPageIds: string[] = [];
-  /** sub-item 完成狀態 map：Record<subItemId, 'empty' | 'in-progress' | 'complete'>
+  /** 頁和 sub-item 的完成狀態 map：Record<pageId | subItemId, 'empty' | 'in-progress' | 'complete'>
    *  注意：'in-progress' 視覺上等同 'empty'（不顯示藍圈），僅用於頁面層級彙總 */
   @Input() sectionStatuses: Record<string, string> = {};
   /** 已觸發驗證的 section / page ids（顯示紅色警告狀態） */
