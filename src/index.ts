@@ -53,6 +53,7 @@ export * from './app/shared/components/number-list/number-list.component';
 export * from './app/shared/components/option-card-group/option-card-group.component';
 export * from './app/shared/components/option-card/option-card.component';
 export * from './app/shared/components/page-skeleton/page-skeleton.component';
+export * from './app/shared/components/person-info/person-info.component';
 export * from './app/shared/components/po-process/po-process.component';
 export * from './app/shared/components/process-modal/process-modal.component';
 export * from './app/shared/components/process-toast/process-toast.component';

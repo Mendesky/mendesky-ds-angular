@@ -1,0 +1,54 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing\/sm, 12px);
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.ds-person__avatar { flex: none; }
+
+.ds-person__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing\/xxs, 4px);
+  min-width: 0;
+  /* 粗細和換行不跟著外層：放在粗體的標題列、不換行的表格裡，樣子也一樣 */
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ds-person__units {
+  display: flex;
+  flex-wrap: wrap;
+  /* 標籤的字跟著外層走，在這裡定住 */
+  font-size: var(--font-size\/md, 14px);
+  gap: var(--spacing\/xxs, 4px);
+}
+
+.ds-person__unit { max-width: 100%; }
+
+.ds-person__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--spacing\/xs, 8px);
+}
+
+/* 對白底 16.73:1 */
+.ds-person__name {
+  min-width: 0;
+  color: var(--text\/title, #1c1c2e);
+  font-size: var(--font-size\/md, 14px);
+  font-weight: 500;
+}
+
+/* 對白底 5.57:1 */
+.ds-person__details {
+  min-width: 0;
+  color: var(--text\/body, #686868);
+  font-size: var(--font-size\/sm, 12px);
+  font-variant-numeric: tabular-nums;
+}
