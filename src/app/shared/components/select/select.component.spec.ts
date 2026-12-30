@@ -938,8 +938,9 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(document.activeElement).not.toBe(r.trigger());
   });
 
-  it('鍵盤（可輸入模式）：打字後移到的選項清掉；直接按 Enter 或空白鍵什麼都不選、關上清單、打的字清掉；先按 ↓ 再 Enter 才選定', () => {
-    for (const k of ['Enter', ' ']) {
+  it('鍵盤（可輸入模式）：打字後移到的選項清掉；直接按 Enter 什麼都不選、關上清單、打的字清掉；先按 ↓ 再 Enter 才選定', () => {
+    {
+      const k = 'Enter';
       const r = render({ searchable: true }, 'a');
       const input = r.trigger() as HTMLInputElement;
       const type = (text: string) => {
@@ -967,6 +968,50 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
       expect(r.f.componentInstance.value()).withContext(k).toBe('b');
       r.f.destroy();
     }
+  });
+
+  it('鍵盤（可輸入模式、關著）：空白鍵打開清單、不打進輸入框；按住不放的連發也不打進去，放開後再按才是打字', () => {
+    const r = render({ searchable: true }, 'b');
+    expect(panel()).toBeNull();
+    expect(key(r, ' ').defaultPrevented).toBeTrue();
+    expect(panel()).not.toBeNull();
+    expect(activeLabel()).toBe('Banana');
+    const held = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true });
+    r.trigger().dispatchEvent(held);
+    expect(held.defaultPrevented).withContext('連發').toBeTrue();
+    expect(panel()).not.toBeNull();
+    expect(key(r, ' ').defaultPrevented).withContext('再按一次').toBeFalse();
+    const typing = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true });
+    r.trigger().dispatchEvent(typing);
+    expect(typing.defaultPrevented).withContext('打字時按住').toBeFalse();
+  });
+
+  it('鍵盤（可輸入模式、開著）：空白鍵是打字，不選定、不關清單，可以搜名稱裡有空白的選項', () => {
+    const r = render({ searchable: true, options: [{ value: 'x', label: 'New York' }, { value: 'y', label: 'Newark' }] }, 'y');
+    const input = r.trigger() as HTMLInputElement;
+    const type = (text: string) => {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      r.f.detectChanges();
+      appTick();
+    };
+    type('new');
+    expect(options().length).toBe(2);
+    expect(activeLabel()).toBeUndefined();
+    expect(key(r, ' ').defaultPrevented).withContext('還沒移到選項也打得出來').toBeFalse();
+    expect(panel()).withContext('還沒移到選項，清單也開著').not.toBeNull();
+    expect(input.value).withContext('打的字還在').toBe('new');
+    key(r, 'ArrowDown');
+    expect(activeLabel()).toBe('New York');
+    expect(key(r, ' ').defaultPrevented).withContext('打得出來').toBeFalse();
+    expect(panel()).withContext('清單還開著').not.toBeNull();
+    expect(r.f.componentInstance.value()).withContext('沒有選定').toBe('y');
+    type('new y');
+    expect(options().map((o) => o.textContent!.trim())).toEqual(['New York']);
+    key(r, 'ArrowDown');
+    key(r, 'Enter');
+    expect(r.f.componentInstance.value()).toBe('x');
+    r.f.destroy();
   });
 
   it('鍵盤沒辦法清除選值：清除鈕不在 Tab 順序裡，Delete、Backspace 也清不掉', () => {

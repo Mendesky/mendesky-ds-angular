@@ -652,6 +652,7 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
    * 選單裡永遠只有一列有底色（滑過的那一列），Enter 執行的就是看到的那一項，跟 Windows、Mac 內建選單一樣。
    * - 只算滑鼠真的動了（isRealPointerMove）：捲動時滑鼠停著不動，瀏覽器補發的移動事件不搶焦點。
    * - 焦點不在這個選單裡時不搶（例如旁邊打開的面板、autoFocusFirst 設 false 時留在錨點輸入框的焦點）。
+   * - 焦點在浮層裡的欄位時不搶（_keepsFocusFromPointer）：使用者正在打字或選選項，搶走後接著按的鍵會落到按鈕上。
    * - 停用的項目不移過去；包在使用端版面裡的按鈕（面板內容）也不算。
    * - preventScroll：選單捲動中不因為焦點移動而跳。
    * 移出選單不把焦點拉回。報讀軟體會念出滑鼠移到的那一項，這是預期的（原生選單也這樣）
@@ -661,11 +662,21 @@ export class ActionMenuComponent implements AfterViewInit, OnChanges, OnDestroy,
     this._syncKeyboardFocusMark();
     const host = this.el.nativeElement as HTMLElement;
     const active = document.activeElement;
-    if (!active || !host.contains(active)) return;
+    if (!active || !host.contains(active) || this._keepsFocusFromPointer(active)) return;
     const target = this._pointerFollowTarget(event.target);
     if (!target || target === active) return;
     target.focus({ preventScroll: true });
   };
+
+  /**
+   * 焦點在這個元素上時，滑鼠移過選項不搶焦點：輸入框、多行輸入框、原生下拉、可編輯區，
+   * 加上 app-select、app-date-picker 的觸發區（role="combobox" 的 div，不在 isFormFieldTarget 裡；
+   * 那份清單還管方向鍵和 Enter，所以不加在那裡）。勾選框、單選鈕不打字，照舊跟著滑鼠
+   */
+  private _keepsFocusFromPointer(active: Element): boolean {
+    if (active.matches('input[type="checkbox"], input[type="radio"]')) return false;
+    return isFormFieldTarget(active) || !!active.closest('[role="combobox"]');
+  }
 
   /**
    * 滑鼠下面那一項：已登記的選單項目，或直接放在選單外框裡的 ghost 按鈕（藍、紅、灰三款，跟換底色的按鈕同一批）；停用的不算。
