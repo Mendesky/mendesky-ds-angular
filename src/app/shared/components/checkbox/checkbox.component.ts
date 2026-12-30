@@ -6,6 +6,8 @@ import { IconComponent } from '../icon/icon.component';
 
 export type CheckboxSize = 's' | 'm' | 'l';
 export type CheckboxState = 'off' | 'on' | 'mixed';
+/** 打勾的顏色：success 綠（表單、完成）/ neutral 中性灰（表格、清單裡的選取） */
+export type CheckboxTone = 'success' | 'neutral';
 
 /**
  * 框的大小跟著圖示尺寸走：CheckBox 系列的框佔 viewBox 中間 20/24，
@@ -25,7 +27,7 @@ const ICON_NAME: Record<CheckboxState, string> = { off: 'CheckBox', on: 'CheckBo
  * 沒有 → 全有、全有 → 沒有、部分 → 全有。點擊後元件先自己清掉 indeterminate，
  * 之後以呼叫端傳入的值為準。
  *
- * 顏色：沒有＝text/body；全有、部分＝Color/Green/80。
+ * 顏色：沒有＝text/body；全有、部分＝text/success（淺色是 Color/Green/80），tone="neutral" 時是 text/secondary。
  * 不用 Color/Green/70（#74ae3e）：白色放在上面只有 2.67:1，達不到 WCAG 1.4.11 的 3:1。
  */
 @Component({
@@ -50,6 +52,8 @@ export class CheckboxComponent implements ControlValueAccessor {
   get indeterminate(): boolean { return this.isIndeterminate; }
   /** s（框約 16.7px）/ m（框 20px，預設）/ l（框約 23.3px） */
   @Input() size: CheckboxSize = 'm';
+  /** 打勾的顏色：success（綠，預設）用在表單和「完成」；neutral（中性灰）用在表格、清單裡的「選取」 */
+  @Input() tone: CheckboxTone = 'success';
   /** 框右邊的文字；點文字也算點勾選框。可省略 */
   @Input() label = '';
   /** 沒有 label 時一定要給，讀螢幕軟體才唸得出這是什麼（例：「使用者管理 整組檢視」） */

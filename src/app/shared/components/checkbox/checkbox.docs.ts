@@ -3,7 +3,7 @@ import type { ComponentApi } from '../../../../docs/component-doc';
 export const checkboxDoc: ComponentApi = {
   id: 'checkbox',
   selector: 'app-checkbox',
-  summary: '[checked] [indeterminate] · size: s|m|l · label · ariaLabel · [disabled] · [tabIndex] · (checkedChange) · CVA（ngModel）',
+  summary: '[checked] [indeterminate] · size: s|m|l · tone: success|neutral · label · ariaLabel · [disabled] · [tabIndex] · (checkedChange) · CVA（ngModel）',
   props: [
     {
       name: 'checked',
@@ -22,6 +22,12 @@ export const checkboxDoc: ComponentApi = {
       type: "'s' | 'm' | 'l'",
       default: "'m'",
       desc: 's（框約 16.7px）／m（框 20px）／l（框約 23.3px）',
+    },
+    {
+      name: 'tone',
+      type: "'success' | 'neutral'",
+      default: "'success'",
+      desc: '打勾和部分的顏色。success（綠）用在表單和「完成」；neutral（中性灰）用在表格、清單裡的「選取」。沒有打勾的框兩種都一樣。兩種都不要放在藍底的列上',
     },
     {
       name: 'label',
@@ -63,6 +69,10 @@ export const checkboxDoc: ComponentApi = {
   label="使用者管理"
   (checkedChange)="toggleGroup($event)"
 ></app-checkbox>`,
+    },
+    {
+      label: '表格裡選取一列：用中性灰',
+      code: `<app-checkbox size="s" tone="neutral" [(ngModel)]="selected" ariaLabel="選取 7 月報表"></app-checkbox>`,
     },
     {
       label: '沒有文字時給 ariaLabel',

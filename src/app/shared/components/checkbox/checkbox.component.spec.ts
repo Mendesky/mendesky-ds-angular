@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
-import { CheckboxComponent, CheckboxSize } from './checkbox.component';
+import { CheckboxComponent, CheckboxSize, CheckboxTone } from './checkbox.component';
 import { IconComponent } from '../icon/icon.component';
 import { ICON_REGISTRY } from '@mendesky/ds';
 
@@ -16,7 +16,7 @@ import { ICON_REGISTRY } from '@mendesky/ds';
   standalone: true,
   imports: [CheckboxComponent, FormsModule],
   template: `
-    <app-checkbox class="ctl" [checked]="checked" [indeterminate]="indeterminate" [size]="size"
+    <app-checkbox class="ctl" [checked]="checked" [indeterminate]="indeterminate" [size]="size" [tone]="tone"
       [disabled]="disabled" [label]="label" ariaLabel="使用者管理 整組檢視" [tabIndex]="tabIndex"
       (checkedChange)="changes.push($event)"></app-checkbox>
     <app-checkbox class="model" [(ngModel)]="model" ariaLabel="綁 ngModel"></app-checkbox>
@@ -26,6 +26,7 @@ class HostComponent {
   checked = false;
   indeterminate = false;
   size: CheckboxSize = 'm';
+  tone: CheckboxTone = 'success';
   disabled = false;
   label = '';
   tabIndex: number | null = null;
@@ -83,6 +84,30 @@ describe('CheckboxComponent', () => {
       expect(getComputedStyle(icon()).color).toBe('rgb(90, 140, 44)');
       render({ checked: false, indeterminate: true });
       expect(getComputedStyle(icon()).color).toBe('rgb(90, 140, 44)');
+    });
+  });
+
+  describe('打勾的顏色（tone）', () => {
+    it('neutral：全有、部分＝深灰（text/secondary），沒有不變', () => {
+      render({ tone: 'neutral', checked: false });
+      expect(getComputedStyle(icon()).color).toBe('rgb(104, 104, 104)');
+      render({ checked: true });
+      expect(getComputedStyle(icon()).color).toBe('rgb(83, 83, 83)');
+      render({ checked: false, indeterminate: true });
+      expect(getComputedStyle(icon()).color).toBe('rgb(83, 83, 83)');
+    });
+
+    it('不寫 tone 是綠色', () => {
+      button('.model').click();
+      fixture.detectChanges();
+      expect(getComputedStyle(icon('.model')).color).toBe('rgb(90, 140, 44)');
+    });
+
+    it('換成 neutral 只改顏色：圖示、狀態、大小都不變', () => {
+      render({ checked: true });
+      const before = [iconName(), button().getAttribute('aria-checked'), button().offsetWidth, button().offsetHeight];
+      render({ tone: 'neutral' });
+      expect([iconName(), button().getAttribute('aria-checked'), button().offsetWidth, button().offsetHeight]).toEqual(before);
     });
   });
 
