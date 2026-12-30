@@ -354,6 +354,12 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
   }
 
   onKeydown(e: KeyboardEvent): void {
+    // 用注音、拼音選字中的按鍵（Enter 確定、↑↓ 挑字、Esc 取消）是給輸入法的，清單不處理。
+    // Safari 確定選字的 Enter 已經不算選字中，只看得出 keyCode 229，兩個都要看。Esc 不往外傳：外層對話框會跟著關
+    if (e.isComposing || e.keyCode === 229) {
+      if (e.key === 'Escape' || e.code === 'Escape') e.stopPropagation();
+      return;
+    }
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
