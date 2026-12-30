@@ -33,7 +33,7 @@ const interactive = (extra = '', tabsAttrs = '') => `
     <app-tabs #t ariaLabel="資料分組" panelId="story-panel" [items]="items" [value]="value"
       (valueChange)="value = $event; valueChange($event)" ${tabsAttrs}>${extra}</app-tabs>
     <div id="story-panel" role="tabpanel" [attr.aria-labelledby]="t.selectedTabId"
-      style="padding:16px 4px;color:#686868">目前顯示：{{ value }}</div>
+      style="padding:16px 4px;color:var(--text\\/body,#686868)">目前顯示：{{ value }}</div>
   </div>
 `;
 
@@ -106,7 +106,7 @@ export const Overflow: Story = {
 
 // ── 膠囊：頁籤放在圓角托盤裡，選中深灰底白字 ──────────────────
 // 外框用平台頁面的底色：托盤是 10% 的白，放在純白底上看不出範圍。下方留 32px 給托盤的陰影（往下約 26px）
-const PILL_FRAME = 'max-width:100%;padding:16px 16px 32px;background:#EEF1F5;border-radius:8px;box-sizing:border-box';
+const PILL_FRAME = 'max-width:100%;padding:16px 16px 32px;background:var(--surface\\/page,#EEF1F5);border-radius:8px;box-sizing:border-box';
 
 export const Pill: Story = {
   name: '膠囊',
@@ -148,7 +148,7 @@ export const PillWithTags: Story = {
 
 // ── 膠囊＋前置標籤：名稱前面接全圓角白標籤（跟頁籤的圓角同心），後面接淺灰標籤；放在灰底 #E7E7E7 上也過 WCAG。
 // 選中那顆的字可以反白複製；可以點、沒選中的頁籤裡淺灰標籤字改深灰，停用的維持淺灰再變淡 ──
-const GREY_FRAME = PILL_FRAME.replace('#EEF1F5', '#E7E7E7');
+const GREY_FRAME = PILL_FRAME.replace('var(--surface\\/page,#EEF1F5)', 'var(--surface\\/strong,#E7E7E7)');
 
 export const PillWithPrefix: Story = {
   name: '膠囊＋前置標籤（灰底）',

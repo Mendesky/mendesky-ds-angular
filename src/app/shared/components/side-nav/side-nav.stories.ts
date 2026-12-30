@@ -69,8 +69,8 @@ const NESTED: SideNavGroup[] = [
 ];
 
 // 窄的視窗放不下 200px 側欄加內容區時，外框自己橫向捲動，不撐寬整頁
-const FRAME = 'display:flex;gap:8px;height:420px;max-width:100%;overflow:auto;padding:20px;background:#EEF1F5;border-radius:8px;box-sizing:border-box';
-const CONTENT = 'flex:1;min-width:0;background:#ffffff;border-radius:12px;padding:16px;color:#686868';
+const FRAME = 'display:flex;gap:8px;height:420px;max-width:100%;overflow:auto;padding:20px;background:var(--surface\\/page,#EEF1F5);border-radius:8px;box-sizing:border-box';
+const CONTENT = 'flex:1;min-width:0;background:var(--surface\\/card,#ffffff);border-radius:12px;padding:16px;color:var(--text\\/body,#686868)';
 
 const meta: Meta<SideNavComponent> = {
   title: '互動元件/Side Nav',
@@ -140,7 +140,7 @@ export const Expanded: Story = {
         <app-side-nav [groups]="groups" [mode]="collapsed ? 'rail' : 'expanded'" [currentId]="current"
                       (navigate)="current = $event.id">
           <button sideNavHeader type="button" [attr.aria-expanded]="!collapsed" (click)="collapsed = !collapsed"
-                  style="display:flex;align-items:center;gap:8px;height:44px;margin-bottom:8px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#686868;font:inherit;cursor:pointer">
+                  style="display:flex;align-items:center;gap:8px;height:44px;margin-bottom:8px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--text\\/body,#686868);font:inherit;cursor:pointer">
             <app-icon [name]="collapsed ? 'RightArrow' : 'LeftArrow'" size="20" style="color:currentColor"></app-icon>
             @if (!collapsed) { <span>收合側欄</span> } @else { <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">展開側欄</span> }
           </button>

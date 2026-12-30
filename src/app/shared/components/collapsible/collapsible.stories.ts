@@ -33,9 +33,9 @@ export default meta;
 type Story = StoryObj<CollapsibleComponent>;
 
 /** 範例用的內容區：頁面自己決定內距 */
-const BODY = `<div style="padding:12px 16px;color:#686868">這一段的內容。收起來時鍵盤進不去、報讀軟體不念。</div>`;
+const BODY = `<div style="padding:12px 16px;color:var(--text\\/body,#686868)">這一段的內容。收起來時鍵盤進不去、報讀軟體不念。</div>`;
 /** 卡片外框：8px 圓角、1px 外框，不裁切超出的部分。卡片、綠色的標頭自己是 7px 圓角，底色和焦點框順著轉角 */
-const CARD = 'border:1px solid #e7e7e7;border-radius:8px;background:#fff';
+const CARD = 'border:1px solid var(--border\\/primary,#e7e7e7);border-radius:8px;background:var(--surface\\/card,#fff)';
 
 // ── 一般：頁面上的大段落 ─────────────────────────────────
 export const Default: Story = {

@@ -26,7 +26,7 @@
 }
 
 .inline-confirm__icon-required {
-  color: var(--button\/warning, #c94848);
+  color: var(--text\/error, #c94848);
 }
 
 /* display: contents 讓空的 details div 對 flex layout 透明（不佔 gap 空間）；
@@ -60,7 +60,7 @@
               color            150ms var(--ease-enter);
 
   &:hover:not(.inline-confirm__check--on) {
-    background: var(--color\/white\/20, #f1f3f5);
+    background: var(--surface\/subtle, #f1f3f5);
   }
 
   &:focus-visible {
@@ -69,12 +69,12 @@
   }
 
   &.inline-confirm__check--on {
-    background: var(--button\/action, #3a9ccd);
-    color: var(--button\/white, #ffffff);
+    background: var(--button\/action-fill, #3a9ccd);
+    color: var(--text\/on-fill, #ffffff);
 
     .inline-confirm__optional-hint {
       /* selected 後主文字變白，hint 也跟著同色系降透明，避免「白字 + 灰 hint」的撕裂感 */
-      color: var(--button\/white, #ffffff);
+      color: var(--text\/on-fill, #ffffff);
       opacity: 0.75;
     }
 
@@ -129,7 +129,7 @@
 
 /* ─────────────── requirement: required（警告 callout） ─────────────── */
 .inline-confirm--required {
-  background: var(--color\/white\/20, #f1f3f5);
+  background: var(--surface\/subtle, #f1f3f5);
   border-color: var(--border\/primary-dark, #d3d3d3);
 
   .inline-confirm__label {
@@ -139,7 +139,7 @@
 
 /* ─────────────── error（驗證失敗警示色框） ─────────────── */
 .inline-confirm--error {
-  border-color: var(--button\/error, #c94848);
+  border-color: var(--border\/error, #c94848);
 }
 
 /* ─────────────── requirement: optional（極簡 callout） ─────────────── */

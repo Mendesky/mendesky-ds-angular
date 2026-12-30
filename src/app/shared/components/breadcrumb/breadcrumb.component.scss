@@ -1,5 +1,14 @@
 @use '../../../../styles/mixins' as mx;
 
+// 只有深色不一樣的顏色
+:host {
+  --bc-hover: rgba(28, 28, 46, 0.05);
+}
+
+@include mx.dark {
+  --bc-hover: var(--surface\/subtle, #262d37);
+}
+
 // 麵包屑。顏色（頁面背景 #EEF1F5）：
 //   前面的節 --text/body 4.92:1；滑過 --text/secondary 6.16:1＋底線
 //   目前頁、切換鈕 --text/headings 中等粗 6.16:1；切換鈕滑過疊 5% 深色（同側欄展開的滑過）
@@ -104,7 +113,7 @@
   @include mx.focus-ring(0);
 
   &:hover {
-    background: rgba(28, 28, 46, 0.05);
+    background: var(--bc-hover);
   }
 
   .breadcrumb__caret {

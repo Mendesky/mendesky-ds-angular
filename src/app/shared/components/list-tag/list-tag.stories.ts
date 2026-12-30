@@ -96,19 +96,19 @@ export const AllVariants: Story = {
     template: `
       <div style="display:flex; flex-direction:column; gap:8px; padding:16px; max-width:400px;">
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">預設（showBadge）</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:4px;">預設（showBadge）</p>
           <app-list-tag itemNumber="1" [showBadge]="true" text="介面設計"></app-list-tag>
         </div>
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">Badge A + B</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:4px;">Badge A + B</p>
           <app-list-tag itemNumber="2" [showBadge]="true" [showBadgeB]="true" text="前端開發"></app-list-tag>
         </div>
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">全部 Badge</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:4px;">全部 Badge</p>
           <app-list-tag itemNumber="3" [showBadge]="true" [showBadgeB]="true" [showBadgeC]="true" text="介面設計（含設計規範）"></app-list-tag>
         </div>
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">無 Badge</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:4px;">無 Badge</p>
           <app-list-tag itemNumber="4" [showBadge]="false" text="名片印製"></app-list-tag>
         </div>
       </div>

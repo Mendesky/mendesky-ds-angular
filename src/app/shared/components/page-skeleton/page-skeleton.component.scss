@@ -1,3 +1,14 @@
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的顏色
+:host {
+  --pgsk-page: #edf2f8;
+}
+
+@include mx.dark {
+  --pgsk-page: var(--surface\/page, #0f1318);
+}
+
 :host {
   display: flex;
   flex-direction: column;
@@ -20,7 +31,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 20px;
-  background: #EDF2F8;
+  background: var(--pgsk-page);
   flex-shrink: 0;
   height: 48px;
 }
@@ -45,7 +56,7 @@
 .pgsk-sep {
   width: 1px;
   height: 20px;
-  background: #E5E7EB;
+  background: var(--color-border, #e5e7eb);
   flex-shrink: 0;
   margin: 0 2px;
 }
@@ -73,7 +84,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: 16px 28px;
-  background: #EDF2F8;
+  background: var(--pgsk-page);
   scrollbar-width: none;
 }
 
@@ -110,7 +121,7 @@
 
 /* Card */
 .pgsk-card {
-  background: #FFFFFF;
+  background: var(--surface\/card, #ffffff);
   border-radius: 10px;
   min-height: 140px;
   display: flex;
@@ -233,7 +244,7 @@
   gap: 12px;
   padding: 16px;
   border-radius: var(--radious\/sm, 4px);
-  background: var(--bg\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
 }
 
 .pgsk-rows--text { gap: 12px; }

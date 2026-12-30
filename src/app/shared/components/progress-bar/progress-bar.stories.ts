@@ -57,7 +57,7 @@ export const WithCaption: Story = {
     template: `
       <div style="display:flex;flex-direction:column;gap:6px;">
         <app-progress-bar [value]="12" [max]="40" ariaLabel="批次授權進度"></app-progress-bar>
-        <span class="noto-12-regular" style="color:#686868;">處理中 12 / 40</span>
+        <span class="noto-12-regular" style="color:var(--text\\/body,#686868);">處理中 12 / 40</span>
       </div>
     `,
     moduleMetadata: { imports: [ProgressBarComponent] },

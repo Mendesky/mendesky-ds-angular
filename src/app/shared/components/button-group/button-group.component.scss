@@ -1,5 +1,20 @@
 @use '../../../../styles/mixins' as mx;
 
+// 只有深色不一樣的顏色
+:host {
+  --bg-form: rgba(255, 255, 255, 0.7);
+  --bg-accent: var(--color\/calmblue\/80, #1a6489);
+  --bg-tray: rgba(255, 255, 255, 0.1);
+  --bg-tray-hover: rgba(255, 255, 255, 0.3);
+}
+
+@include mx.dark {
+  --bg-form: var(--input\/background, #14181d);
+  --bg-accent: var(--button\/action-fill, #287ea9);
+  --bg-tray: var(--surface\/panel, #232932);
+  --bg-tray-hover: var(--surface\/strong, #2d343e);
+}
+
 // ── Root wrapper ──────────────────────────────────────────────
 .btn-group-root {
   display: block;
@@ -41,14 +56,14 @@
   display: flex;
   align-items: center;
   width: 100%;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid #e7e7e7;
+  background: var(--bg-form);
+  border: 1px solid var(--border\/control, #e7e7e7);
   border-radius: 4px;
   padding: 4px;
   transition: border-color 0.15s;
 
   &.is-error {
-    border-color: #c94848;
+    border-color: var(--border\/error, #c94848);
   }
 
   &.is-disabled {
@@ -62,16 +77,16 @@
     border-radius: 5px;
     padding: 4px 8px;
     font-size: 14px;
-    color: #686868;
+    color: var(--text\/body, #686868);
 
     &:hover:not(:disabled):not(.is-selected) {
-      background: #e7e7e7;
+      background: var(--surface\/strong, #e7e7e7);
     }
 
     &.is-selected {
       // Green 85，白字對比 4.58:1
-      background: #538227;
-      color: #ffffff;
+      background: var(--button\/success, #538227);
+      color: var(--text\/on-fill, #ffffff);
     }
   }
 
@@ -79,7 +94,7 @@
 
 // 選中的顏色看用途（2026-11-24）：綠色留給填寫進度；選了以後畫面會變的用深藍，偏好設定用深灰
 .btn-group--form.btn-group--color-primary .btn-group__item.is-selected {
-  background: var(--color\/calmblue\/80, #1a6489);
+  background: var(--bg-accent);
 }
 
 .btn-group--form.btn-group--color-neutral .btn-group__item.is-selected {
@@ -89,7 +104,7 @@
 // 藍色焦點框在深藍、深灰底上不到 3:1（2.11、1.81），改白框（6.51、5.57）
 .btn-group--form.btn-group--color-primary .btn-group__item.is-selected:focus-visible,
 .btn-group--form.btn-group--color-neutral .btn-group__item.is-selected:focus-visible {
-  outline-color: var(--border\/white, #ffffff);
+  outline-color: var(--text\/on-fill, #ffffff);
 }
 
 // ── Form Size Variants ─────────────────────────────────────────
@@ -117,7 +132,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-tray);
   border: 1px solid var(--border\/white, #ffffff);
   border-radius: 50px;
   padding: 8px;
@@ -136,17 +151,17 @@
     border-radius: 99px;
     padding: 2px 8px;
     font-size: 12px;
-    color: #686868;
+    color: var(--text\/body, #686868);
 
     &:hover:not(:disabled):not(.is-selected) {
-      background: rgba(255, 255, 255, 0.3);
+      background: var(--bg-tray-hover);
       border-color: var(--border\/white, #ffffff);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
 
     &.is-selected {
-      background: #686868;
-      color: #ffffff;
+      background: var(--button\/neutral-darker-hover, #686868);
+      color: var(--text\/on-fill, #ffffff);
     }
   }
 }
@@ -162,8 +177,8 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: var(--button\/white, #ffffff);
-  box-shadow: inset 0 0 0 1px var(--border\/primary, #e7e7e7);
+  background: var(--surface\/card, #ffffff);
+  box-shadow: inset 0 0 0 1px var(--border\/control, #e7e7e7);
   border-radius: 6px;
   padding: 2px;
 
@@ -195,7 +210,7 @@
 
     // 藍色焦點框在選中的深底上不到 3:1（深灰 1.81、深藍 2.11），改白框（5.57、6.51）
     &.is-selected:focus-visible {
-      outline-color: var(--border\/white, #ffffff);
+      outline-color: var(--text\/on-fill, #ffffff);
     }
   }
 
@@ -244,7 +259,7 @@
 .btn-group--view.btn-group--color-primary .btn-group__item {
   &.is-selected,
   &:active:not(:disabled) {
-    background: var(--color\/calmblue\/80, #1a6489);
+    background: var(--bg-accent);
   }
 }
 

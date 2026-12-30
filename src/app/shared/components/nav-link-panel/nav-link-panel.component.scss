@@ -1,5 +1,16 @@
 @use '../../../../styles/mixins' as mx;
 
+// 只有深色不一樣的顏色
+:host {
+  --nlp-bg: rgba(255, 255, 255, 0.45);
+  --nlp-hover: var(--button\/neutral, #939393);
+}
+
+@include mx.dark {
+  --nlp-bg: var(--surface\/panel, #232932);
+  --nlp-hover: var(--button\/neutral-dark, #5f6873);
+}
+
 // 浮出的連結面板：側欄窄欄的子選單、麵包屑切換選單共用。
 // 外框照 action-menu（半透明白底、模糊 15px、白邊、圓角 10px、陰影）；每一列照 menu-item 的尺寸與滑過色，
 // 目前頁改用側欄「選中」的綠 85 底白字 4.58:1、滑過綠 90 6.34:1（導覽的「你在這一頁」，不是單選選單的「選了這個值」）。
@@ -13,7 +24,7 @@
   position: fixed;
   min-width: 200px;
   padding: 5px;
-  background: rgba(255, 255, 255, 0.45);
+  background: var(--nlp-bg);
   backdrop-filter: blur(15px);
   -webkit-backdrop-filter: blur(15px);
   border: 1px solid var(--border\/white, #ffffff);
@@ -85,7 +96,7 @@ app-divider {
   }
 
   &:hover {
-    background: var(--button\/neutral, #939393);
+    background: var(--nlp-hover);
     color: var(--color\/white\/20, #f1f3f5);
   }
 }
@@ -103,7 +114,7 @@ app-divider {
 
   // 藍框放在綠 85 上只有 1.49:1，改白框
   &:focus-visible {
-    outline-color: var(--border\/white, #ffffff);
+    outline-color: var(--text\/on-fill, #ffffff);
   }
 }
 

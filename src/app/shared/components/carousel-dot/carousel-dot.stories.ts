@@ -51,7 +51,7 @@ export const Interactive: Story = {
     template: `
       <div style="display:flex;flex-direction:column;gap:20px;padding:24px;">
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <span class="noto-12-regular" style="color:#686868;">點任一顆切換，目前是 {{ pages[current] }}</span>
+          <span class="noto-12-regular" style="color:var(--text\\/body,#686868);">點任一顆切換，目前是 {{ pages[current] }}</span>
           <div style="display:flex;align-items:center;gap:4px;">
             @for (page of pages; track page; let i = $index) {
               <app-carousel-dot
@@ -63,7 +63,7 @@ export const Interactive: Story = {
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <span class="noto-12-regular" style="color:#686868;">有文字時，滑過會展開顯示文字</span>
+          <span class="noto-12-regular" style="color:var(--text\\/body,#686868);">有文字時，滑過會展開顯示文字</span>
           <div style="display:flex;align-items:center;gap:4px;">
             @for (page of pages; track page; let i = $index) {
               <app-carousel-dot
@@ -134,23 +134,23 @@ export const AllVariants: Story = {
       <div style="display:flex; align-items:center; gap:32px; padding:24px; flex-wrap:wrap;">
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-carousel-dot variant="Dot" [active]="false"></app-carousel-dot>
-          <span style="font-size:11px;color:#686868;">Dot 未選中</span>
+          <span style="font-size:11px;color:var(--text\\/body,#686868);">Dot 未選中</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-carousel-dot variant="Dot" [active]="true"></app-carousel-dot>
-          <span style="font-size:11px;color:#686868;">Dot 選中</span>
+          <span style="font-size:11px;color:var(--text\\/body,#686868);">Dot 選中</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-carousel-dot variant="Line" [active]="false"></app-carousel-dot>
-          <span style="font-size:11px;color:#686868;">Line 未選中</span>
+          <span style="font-size:11px;color:var(--text\\/body,#686868);">Line 未選中</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-carousel-dot variant="Line" [active]="true"></app-carousel-dot>
-          <span style="font-size:11px;color:#686868;">Line 選中</span>
+          <span style="font-size:11px;color:var(--text\\/body,#686868);">Line 選中</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-carousel-dot variant="Dot" [active]="false" text="基本資料"></app-carousel-dot>
-          <span style="font-size:11px;color:#686868;">Dot 含文字（hover）</span>
+          <span style="font-size:11px;color:var(--text\\/body,#686868);">Dot 含文字（hover）</span>
         </div>
       </div>
     `,

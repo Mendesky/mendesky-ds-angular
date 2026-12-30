@@ -230,7 +230,7 @@ export const Interactive: Story = {
     template: `
       <div style="display:flex; flex-direction:column; gap:24px; padding:16px; max-width:480px;">
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:6px;">Form 類型 — 申請性質</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:6px;">Form 類型 — 申請性質</p>
           <app-button-group
             type="form"
             [options]="policyOptions"
@@ -240,7 +240,7 @@ export const Interactive: Story = {
           <p style="font-size:12px;margin-top:6px;">已選：{{ policyValue || '（未選）' }}</p>
         </div>
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:6px;">View 類型 — 顯示模式</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:6px;">View 類型 — 顯示模式</p>
           <app-button-group
             type="view"
             [options]="viewOptions"
