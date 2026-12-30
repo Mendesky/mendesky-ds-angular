@@ -1,7 +1,8 @@
-import { Component, Input, Output, EventEmitter, forwardRef, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, Input, NgZone, Output, EventEmitter, forwardRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
 import { IconComponent } from '../icon/icon.component';
+import { swallowRepeatsUntilKeyup } from '../../services/key-repeat';
 
 export type RadioChipSize = 'm' | 's' | 'xs';
 
@@ -31,6 +32,9 @@ export class RadioChipComponent implements ControlValueAccessor {
   /** 點擊取消按鈕時觸發（父層可清空整個篩選群組） */
   @Output() cancelClick = new EventEmitter<void>();
 
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly zone = inject(NgZone);
+
   /* ── CVA 狀態 ── */
   selected   = false;
   isDisabled = false;
@@ -53,10 +57,22 @@ export class RadioChipComponent implements ControlValueAccessor {
   onCancel(e: MouseEvent): void {
     e.stopPropagation();
     if (this.isDisabled) return;
+    // 取消鈕會消失。焦點在它上面時（鍵盤、報讀軟體），先把焦點交給標籤本身，不然會掉到頁面最外層；
+    // 按住 Enter 的連發會落在標籤上、又選回來，放開前都吃掉。
+    // 不看 detail：Chrome 和新版 Safari 的報讀軟體送的 click，detail 跟滑鼠一樣是 1
+    if (e.currentTarget === document.activeElement) {
+      this.el.nativeElement.querySelector<HTMLElement>('.chip')?.focus();
+      this.zone.runOutsideAngular(() => swallowRepeatsUntilKeyup('Enter'));
+    }
     this.selected = false;
     this.onChange(false);
     this.onTouched();
     this.cancelClick.emit();
+  }
+
+  /** 取消鈕的報讀名稱：帶上文字，同一組有好幾個時才分得出是哪一個 */
+  get cancelLabel(): string {
+    return `取消選取 ${this.text}`.trim();
   }
 
   get radioIcon(): string {
