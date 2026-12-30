@@ -45,7 +45,7 @@ export const selectDoc: ComponentApi = {
       name: 'searchable',
       type: 'boolean',
       default: 'false',
-      desc: '觸發區改成可輸入的搜尋框，邊打字邊篩選選項',
+      desc: '觸發區改成可輸入的搜尋框，邊打字邊篩選選項。清單打開時空白鍵是打字，要選定按 Enter',
     },
     {
       name: 'disabled',

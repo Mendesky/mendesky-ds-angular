@@ -374,6 +374,8 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
         break;
       case 'Enter':
       case ' ':
+        // 可輸入模式開著時，空白鍵是打字（名稱裡有空白的選項才搜得到），交給輸入框
+        if (e.key === ' ' && this.searchable && this.isOpen()) break;
         if (this.isOpen()) {
           e.preventDefault();
           e.stopPropagation();
