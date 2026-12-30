@@ -47,6 +47,15 @@
   --text\/body-light: initial;
 }
 
+/* 底色會跟著深淺換的標籤：深字也要跟著換，用標籤自己的字色。
+   KanbanDraft、KanbanOpened 的底色在深色時還是淺色，字維持深灰，所以不列在這裡 */
+.label--white,
+.label--green,
+.label--grey16,
+.label--grey25 {
+  --label-body: var(--label\/text, #686868);
+}
+
 /* LightWhite: no background, lighter grey text */
 .label--light-white {
   background: transparent;
@@ -107,7 +116,7 @@
 
 /* Grey25 */
 .label--grey25 {
-  background: #d9d9d9;
+  background: var(--label\/grey-25, #d9d9d9);
 }
 
 /* Blue */
@@ -132,12 +141,12 @@
 
 /* Grey16 */
 .label--grey16 {
-  background: #e8e8e8;
+  background: var(--label\/grey-16, #e8e8e8);
 }
 
-/* Error */
+/* Error：實心紅底配白字。--label/warning 是紅字、紅框的顏色，深色時會變淺，配白字不夠清楚 */
 .label--error {
-  background: var(--label\/warning, #c94848);
+  background: var(--button\/error, #c94848);
 }
 
 /* GreenAll */
@@ -178,17 +187,17 @@
 
 /* ─── Text colors ─── */
 .text--light    { color: var(--text\/body-light, #939393);    font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
-.text--body     { color: var(--text\/body, #686868);          font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
+.text--body     { color: var(--label-body, var(--text\/body, #686868));          font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
 .text--white    { color: var(--text\/body-lightest, #ffffff);  font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
-.text--error    { color: var(--button\/error, #c94848);        font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
+.text--error    { color: var(--label\/warning, #c94848);        font-size: 1em; font-weight: 400; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
 /* GreenOutline 專用：字重 600 是這一格的規格，不是呼叫端責任 */
 .text--green    { color: var(--label\/outline-green, #5a8c2c);  font-size: 1em; font-weight: 600; font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.24px; }
 
 /* ─── Icon color ─── */
-.icon--body    { color: var(--text\/body, #686868);         display: flex; align-items: center; }
+.icon--body    { color: var(--label-body, var(--text\/body, #686868));         display: flex; align-items: center; }
 .icon--white   { color: var(--text\/body-lightest, #ffffff); display: flex; align-items: center; }
 .icon--light   { color: var(--text\/body-light, #939393);   display: flex; align-items: center; }
-.icon--error   { color: var(--button\/error, #c94848);       display: flex; align-items: center; }
+.icon--error   { color: var(--label\/warning, #c94848);       display: flex; align-items: center; }
 .icon--green   { color: var(--label\/outline-green, #5a8c2c); display: flex; align-items: center; }
 
 /* ─── Wrap mode ─── */
@@ -209,13 +218,15 @@
   .label__text { overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* ─── Numbered list badge ─── */
+/* ─── Numbered list badge ───
+   已知問題：淺色時會疊色，透明底的標籤放在選單的實心藍底上，白色數字會被壓成藍色，
+   對比推算只有 2.94（滑過）、2.32（按下）、1.35（選取），不到 4.5。拿掉疊色會改到其他淺色標籤上的數字顏色，要先看過畫面再決定 */
 .label__number-badge {
   width: 16px;
   height: 16px;
   border-radius: 99px;
-  background: var(--text\/body, #686868);
-  color: white;
+  background: var(--button\/neutral-darker-hover, #686868);
+  color: var(--text\/on-fill, #ffffff);
   font-size: 10px;
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
   font-weight: 600;
@@ -226,6 +237,16 @@
   padding: 2px;
   box-sizing: border-box;
   mix-blend-mode: multiply;
+}
+
+/* 深色時不疊色：疊在深底上，白色數字會被壓成底色，看不到 */
+:host-context([data-theme='dark']) .label__number-badge {
+  mix-blend-mode: normal;
+}
+@media (prefers-color-scheme: dark) {
+  :host-context([data-theme='auto']) .label__number-badge {
+    mix-blend-mode: normal;
+  }
 }
 
 .label__icon {

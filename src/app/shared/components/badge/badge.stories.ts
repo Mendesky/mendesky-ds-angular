@@ -4,7 +4,7 @@ import { BadgeComponent, IconBtnComponent, IconComponent } from '../../../../ind
 // 徽章以 position: absolute 凸出宿主右上角，宿主必須自己是 position: relative。
 // 宿主樣式比照一般 app header 的圖示按鈕外框。
 const HOST_STYLE = 'position:relative;display:inline-flex;align-items:center;justify-content:center;';
-const CAPTION_STYLE = 'font-size:11px;color:#686868;margin-top:8px;text-align:center;';
+const CAPTION_STYLE = 'font-size:11px;color:var(--text\\/body, #686868);margin-top:8px;text-align:center;';
 
 const meta: Meta<BadgeComponent> = {
   title: '展示元件/Badge',

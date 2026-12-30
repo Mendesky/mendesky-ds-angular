@@ -11,6 +11,22 @@ host.__dsStoryHeightStop = startStoryHeightReporter(window);
 
 const preview: Preview = {
   tags: ['autodocs'],
+  // 主題：工具列切換，或在網址加 globals=theme:dark（文件網站嵌入範例、scripts/check-dark-theme.mjs 用）
+  globalTypes: {
+    theme: {
+      description: '深色模式',
+      toolbar: { title: '主題', icon: 'mirror', items: [{ value: 'light', title: '淺色' }, { value: 'dark', title: '深色' }, { value: 'auto', title: '跟著電腦' }], dynamicTitle: true },
+    },
+  },
+  initialGlobals: { theme: 'light' },
+  decorators: [
+    (story, { globals }) => {
+      const root = document.documentElement;
+      if (globals['theme'] === 'dark' || globals['theme'] === 'auto') root.dataset['theme'] = globals['theme'];
+      else delete root.dataset['theme'];
+      return story();
+    },
+  ],
   parameters: {
     controls: { expanded: true },
     docs: { page: DsDocsPage },

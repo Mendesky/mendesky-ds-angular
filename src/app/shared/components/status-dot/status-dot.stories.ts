@@ -51,7 +51,7 @@ export const Legend: Story = {
   render: () => ({
     props: { kinds: KINDS },
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:#686868;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--text\\/body, #686868);">
         @for (k of kinds; track k.status) {
           <app-status-dot [status]="k.status" [label]="k.label" [showLabel]="true"></app-status-dot>
         }
@@ -67,7 +67,7 @@ export const Sizes: Story = {
   render: () => ({
     props: { kinds: KINDS, sizes: ['12', '16', '24', '32', '36', '48'] },
     template: `
-      <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:#686868;">
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:var(--text\\/body, #686868);">
         @for (s of sizes; track s) {
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;">
             <span style="width:24px;">{{ s }}</span>
@@ -88,7 +88,7 @@ export const OnSelectedRow: Story = {
   render: () => ({
     props: { kinds: KINDS },
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px;background:#eef9ff;font-size:14px;color:#535353;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px;background:var(--surface\\/selected, #eef9ff);font-size:14px;color:var(--text\\/secondary, #535353);">
         @for (k of kinds; track k.status) {
           <app-status-dot [status]="k.status" [label]="k.label" [showLabel]="true"></app-status-dot>
         }

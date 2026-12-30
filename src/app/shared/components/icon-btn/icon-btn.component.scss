@@ -15,7 +15,7 @@
   border: none;
   border-radius: 99px;
   cursor: pointer;
-  background: var(--icon\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
   color: var(--icon\/body, #686868);
   transition: background 150ms var(--ease-enter),
               color     150ms var(--ease-enter);
@@ -76,7 +76,7 @@
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--normal:active:not(:disabled) {
-  background: var(--color\/calmblue\/80, #1a6489);
+  background: var(--button\/primary, #1a6489);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--normal.icon-btn--active {
@@ -104,7 +104,7 @@
 
 /* ── CardBtn ── */
 .icon-btn--card-btn {
-  background: var(--button\/neutral-lightest, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
 }
 /* size=16 CardBtn → 28px container */
 .icon-btn--card-btn.icon-btn--sm { width: 28px; height: 28px; }
@@ -112,9 +112,10 @@
   background: var(--border\/primary-dark, #d3d3d3);
 }
 /* 按下：底色畫出來一直是 #bebebe（原本的 --color/grey/40，退路值寫 #bdbdbd），配 #686868 圖示只有 2.998。
-   2026-12-10 底色維持 #bebebe（改用按鈕的 token），圖示加深成 #535353（4.14）。 */
+   2026-12-10 底色維持 #bebebe，圖示加深成 #535353（4.14）。
+   底色用框線最深的那一階：深色時是 #4b5461，圖示看得清楚；按鈕的 --button/neutral-lighter 深色時配這個圖示不到 3。 */
 .icon-btn--card-btn:active:not(:disabled) {
-  background: var(--button\/neutral-lighter, #bebebe);
+  background: var(--border\/primary-darker, #bebebe);
   color: var(--icon\/body-darkest, #535353);
 }
 
@@ -124,7 +125,7 @@
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--card-btn-pd-small:active:not(:disabled) {
-  background: var(--color\/calmblue\/80, #1a6489);
+  background: var(--button\/primary, #1a6489);
   color: var(--icon\/white, #ffffff);
 }
 .icon-btn--card-btn-pd-small.icon-btn--active {
@@ -132,10 +133,11 @@
   color: var(--icon\/white, #ffffff);
 }
 
-/* ── Modal ── */
+/* ── Modal ──
+   放在深色底上的外觀，框線深淺都是白色。不用 --border/white：那是浮層框線，深色時會變深。 */
 .icon-btn--modal {
   background: transparent;
-  border: 1px solid var(--border\/white, #ffffff);
+  border: 1px solid var(--text\/on-fill, #ffffff);
 }
 .icon-btn--modal:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.15);
@@ -149,10 +151,10 @@
   background: transparent;
 }
 .icon-btn--section-btn:hover:not(:disabled) {
-  background: var(--color\/white\/20, #f1f3f5);
+  background: var(--surface\/subtle, #f1f3f5);
 }
 .icon-btn--section-btn:active:not(:disabled) {
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
 }
 
 /* ── Drag ── */
@@ -185,13 +187,13 @@
 }
 
 .icon-btn--block {
-  background: var(--icon\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
 }
 .icon-btn--block:hover:not(:disabled) {
-  background: var(--color\/white\/20, #f1f3f5);
+  background: var(--surface\/subtle, #f1f3f5);
 }
 .icon-btn--block:active:not(:disabled) {
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
 }
 
 /* ── Block-Transparent (矩形，透明底) ── */
@@ -199,10 +201,10 @@
   background: transparent;
 }
 .icon-btn--block-transparent:hover:not(:disabled) {
-  background: var(--color\/white\/20, #f1f3f5);
+  background: var(--surface\/subtle, #f1f3f5);
 }
 .icon-btn--block-transparent:active:not(:disabled) {
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
 }
 
 /* ── Disabled ── */
@@ -232,16 +234,16 @@
    放在 .icon-btn:disabled 之後，停用的 40% 才蓋得過共用的 50%。 */
 .icon-btn--primary-filled {
   border-radius: var(--radious\/sm, 4px);
-  background: #1a6489;
+  background: var(--button\/primary, #1a6489);
   color: var(--icon\/white, #ffffff);
   transition: background 150ms var(--ease-enter),
               opacity    150ms var(--ease-enter);
 }
 .icon-btn--primary-filled:hover:not(:disabled) {
-  background: #287ea9;
+  background: var(--button\/action-hover, #287ea9);
 }
 .icon-btn--primary-filled:active:not(:disabled) {
-  background: #0f4a67;
+  background: var(--button\/primary-pressed, #0f4a67);
 }
 .icon-btn--primary-filled:disabled {
   opacity: 0.4;
