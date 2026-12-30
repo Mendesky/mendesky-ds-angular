@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  AfterContentInit, AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ContentChildren, DestroyRef,
+  AfterContentInit, AfterViewChecked, AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ContentChildren, DestroyRef,
   ElementRef, EventEmitter, Input, NgZone, OnChanges, Output, QueryList, SimpleChanges, TemplateRef, ViewChild, inject,
 } from '@angular/core';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
@@ -22,9 +22,6 @@ interface HeaderCell<T> {
   span: number;
 }
 
-/** 高過這個高度才保留最矮高度，短表格不會多出空白（16rem） */
-const MIN_HEIGHT_REM = 16;
-
 /**
  * app-data-table — 資料表格（目前只有看的版本：排序、群組表頭、固定欄、橫向捲動、四種狀態）
  *
@@ -35,7 +32,7 @@ const MIN_HEIGHT_REM = 16;
  *     [state]="state()" [sort]="sort()" (sortChange)="sort.set($event)"></app-data-table>
  *
  * 結構：原生 <table>。外框自己捲動，頁面不橫捲；表頭固定在上方、第一欄固定在左側。
- * 外框比容器高時跟著容器縮：外層是有固定高度的直向 flex 時，表格填滿剩下的空間。
+ * 外層是有固定高度的直向 flex 時，表格不會超出剩下的高度，在裡面捲動；最矮留表頭加一列。
  */
 @Component({
   selector: 'app-data-table',
@@ -45,10 +42,11 @@ const MIN_HEIGHT_REM = 16;
   styleUrls: ['./data-table.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DataTableComponent<T = any> implements OnChanges, AfterContentInit, AfterViewInit {
+export class DataTableComponent<T = any> implements OnChanges, AfterContentInit, AfterViewInit, AfterViewChecked {
   private readonly zone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** 表格的報讀名稱，必填 */
   @Input({ required: true }) ariaLabel!: string;
@@ -100,7 +98,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
 
   @ContentChildren(DataTableCellDirective) private cellTemplates!: QueryList<DataTableCellDirective>;
   @ViewChild('frame') private frameEl!: ElementRef<HTMLElement>;
-  @ViewChild('scroller') private scrollerEl!: ElementRef<HTMLElement>;
+  @ViewChild('scroller') private scrollerEl?: ElementRef<HTMLElement>;
   @ViewChild('table') private tableEl!: ElementRef<HTMLTableElement>;
 
   /** 表頭第一列、第二列；沒有群組時只有第一列 */
@@ -112,6 +110,9 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
 
   /** 上一次畫的狀態，用來判斷要不要念 */
   private lastView: DataTableState | null = null;
+
+  /** 焦點在「清除條件」或「重試」上，而那一塊可能要被換掉：畫完要接住焦點 */
+  private catchFocus = false;
 
   private templates = new Map<string, TemplateRef<DataTableCellContext<T>>>();
 
@@ -127,7 +128,13 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['columns'] || changes['bands']) this.buildHeader();
-    if (changes['state'] || changes['rows']) this.announce();
+    if (changes['state'] || changes['rows']) {
+      this.announce();
+      this.catchFocus ||= !!this.host.nativeElement.querySelector('.dt-message')?.contains(document.activeElement);
+    } else if (changes['emptyMessage'] && this.lastView === 'empty' && this.statusText) {
+      this.statusText = this.emptyMessage;
+    }
+    if (changes['ariaLabel'] && this.scrollerEl) this.measure();
   }
 
   ngAfterContentInit(): void {
@@ -140,17 +147,47 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
 
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => {
-      const scroller = this.scrollerEl.nativeElement;
+      const scroller = this.scrollerEl!.nativeElement;
       const measure = (): void => this.measure();
+      const reveal = (e: FocusEvent): void => this.reveal(e.target as HTMLElement);
       scroller.addEventListener('scroll', measure, { passive: true });
-      const observer = new ResizeObserver(measure);
+      // 焦點離開外框後再量一次：不用捲了就拿掉 tabindex
+      scroller.addEventListener('blur', measure);
+      scroller.addEventListener('focusin', reveal);
+      // 下一幀才量：在回呼裡直接改樣式，Safari 同一輪又變尺寸，會報 ResizeObserver loop 錯誤
+      let queued = 0;
+      const observer = new ResizeObserver(() => {
+        cancelAnimationFrame(queued);
+        queued = requestAnimationFrame(measure);
+      });
       observer.observe(scroller);
       observer.observe(this.tableEl.nativeElement);
       this.destroyRef.onDestroy(() => {
         observer.disconnect();
+        cancelAnimationFrame(queued);
         scroller.removeEventListener('scroll', measure);
+        scroller.removeEventListener('blur', measure);
+        scroller.removeEventListener('focusin', reveal);
       });
     });
+  }
+
+  ngAfterViewChecked(): void {
+    if (!this.catchFocus) return;
+    this.catchFocus = false;
+    // 等這一輪畫面更新結束再移焦點，不在更新途中觸發別人的 focus 事件
+    this.zone.runOutsideAngular(() => queueMicrotask(() => {
+      const s = this.scrollerEl!.nativeElement;
+      // 焦點還在，或頁面自己移到別的地方：不搶
+      if (!s.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+      if (!s.hasAttribute('tabindex')) {
+        // 不用捲動的表格平常不能聚焦：暫時給，焦點離開時 measure 會拿掉
+        s.setAttribute('tabindex', '-1');
+        s.setAttribute('role', 'region');
+        s.setAttribute('aria-label', this.ariaLabel);
+      }
+      s.focus({ preventScroll: true });
+    }));
   }
 
   templateOf(column: DataTableColumn<T>): TemplateRef<DataTableCellContext<T>> | null {
@@ -220,13 +257,37 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   }
 
   /**
+   * 鍵盤停到的東西被固定的表頭或第一欄蓋住時，捲到看得見。
+   * 不用 scroll-padding：它對固定欄裡的欄名也有效，停到那裡會把表格捲回去。
+   */
+  private reveal(target: HTMLElement): void {
+    const s = this.scrollerEl!.nativeElement;
+    const cell = target.closest<HTMLElement>('th, td');
+    if (target === s || !cell || !target.matches(':focus-visible')) return;
+    // 瀏覽器自己的捲動可能在 focus 事件之後，下一幀再量
+    requestAnimationFrame(() => {
+      const head = this.tableEl.nativeElement.tHead;
+      const t = target.getBoundingClientRect();
+      const box = s.getBoundingClientRect();
+      const pinned = this.frameEl.nativeElement.classList.contains('dt-frame--pin') && !cell.classList.contains('dt-pin');
+      const pin = pinned ? (head?.querySelector<HTMLElement>('.dt-pin')?.offsetWidth ?? 0) : 0;
+      const top = head && !head.contains(cell) ? head.offsetHeight : 0;
+      // 留 4px 放焦點框
+      const x = t.left - box.left - pin - 4;
+      const y = t.top - box.top - top - 4;
+      if (pin && x < 0) s.scrollLeft += x;
+      if (top && y < 0) s.scrollTop += y;
+    });
+  }
+
+  /**
    * 量捲動狀態，直接改 DOM：捲動時每一幀都會進來，不觸發畫面更新。
    * - 捲得動時外框才停得到 Tab、才有名稱：Safari 不會自己讓捲動區塊可以聚焦
    * - 右邊還有欄位沒露出來：顯示右緣漸淡
    * - 第一欄佔掉一半以上：不固定，不然窄畫面看不到其他欄
    */
   private measure(): void {
-    const s = this.scrollerEl.nativeElement;
+    const s = this.scrollerEl!.nativeElement;
     const frame = this.frameEl.nativeElement;
     const x = s.scrollWidth > s.clientWidth + 1;
     const y = s.scrollHeight > s.clientHeight + 1;
@@ -240,11 +301,9 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     }
     const first = this.tableEl.nativeElement.tHead?.rows[0]?.cells[0];
     const pin = !!first && first.offsetWidth <= s.clientWidth / 2;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     frame.classList.toggle('dt-frame--pin', pin);
     frame.classList.toggle('dt-frame--scrolled', x && s.scrollLeft > 0);
     frame.classList.toggle('dt-frame--more', x && s.scrollLeft + s.clientWidth < s.scrollWidth - 1);
-    frame.classList.toggle('dt-frame--tall', s.scrollHeight > MIN_HEIGHT_REM * rem);
     frame.style.setProperty('--dt-scrollbar-y', `${s.offsetWidth - s.clientWidth}px`);
     frame.style.setProperty('--dt-scrollbar-x', `${s.offsetHeight - s.clientHeight}px`);
   }

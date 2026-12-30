@@ -39,6 +39,9 @@ const COLUMNS: DataTableColumn<Item>[] = [
   { key: 'note', label: '備註', maxWidth: 14, cell: (r) => ({ text: r.note, tone: 'muted' }) },
 ];
 
+/** 只有一行的名稱欄，給列高 S 用 */
+const NAME: DataTableColumn<Item> = { ...COLUMNS[0], cell: undefined };
+
 const rowKey = (r: Item): string => r.id;
 const imports = [DataTableComponent, DataTableCellDirective, ButtonComponent, LabelComponent];
 
@@ -85,7 +88,7 @@ export const Bands: Story = {
       bands: [{ key: 'a', label: '第一階段' }, { key: 'b', label: '第二階段' }],
       legend: KINDS.map((status) => ({ status, label: LABEL[status] })),
       columns: [
-        COLUMNS[0],
+        NAME,
         ...['a', 'b'].flatMap((band) => ['準備', '送出', '回覆', '確認'].map((label, i): DataTableColumn<Item> => ({
           key: `${band}${i}`, band, label, minWidth: 7, align: 'center',
           cell: (r) => { const s = KINDS[(Number(r.id.slice(1)) + i) % 6]; return { status: s, ariaLabel: LABEL[s] }; },
@@ -104,11 +107,12 @@ export const Bands: Story = {
 export const Density: Story = {
   name: '列高 S、M、L',
   render: () => ({
-    props: { columns: COLUMNS.slice(0, 5), rowKey, rows: items(2) },
+    // 名稱的第二行只有 L 有：S 只適合一行
+    props: { columns: COLUMNS.slice(0, 5), single: [NAME, ...COLUMNS.slice(1, 5)], rowKey, rows: items(2) },
     template: `
       <div style="display:flex;flex-direction:column;gap:24px;">
-        <app-data-table ariaLabel="列高 S" density="S" [columns]="columns" [rows]="rows" [rowKey]="rowKey"></app-data-table>
-        <app-data-table ariaLabel="列高 M" density="M" [columns]="columns" [rows]="rows" [rowKey]="rowKey"></app-data-table>
+        <app-data-table ariaLabel="列高 S" density="S" [columns]="single" [rows]="rows" [rowKey]="rowKey"></app-data-table>
+        <app-data-table ariaLabel="列高 M" density="M" [columns]="single" [rows]="rows" [rowKey]="rowKey"></app-data-table>
         <app-data-table ariaLabel="列高 L" density="L" [columns]="columns" [rows]="rows" [rowKey]="rowKey"></app-data-table>
       </div>`,
     moduleMetadata: { imports },

@@ -172,7 +172,11 @@
 }
 
 /* ── 看板以外的版型：高度跟著內容，寬度跟著外層 ── */
-:host(.pgsk-host--inline) { flex: none; }
+:host(.pgsk-host--inline) {
+  flex: 0 1 auto;
+  width: 100%; /* 外層是橫向 flex 時才不會縮到看不見 */
+  min-width: 0;
+}
 
 .pgsk-rows {
   display: flex;

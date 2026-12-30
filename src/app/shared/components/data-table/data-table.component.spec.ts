@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SortState } from '../sort-header/sort-header.model';
 import { DataTableCellDirective } from './data-table-cell.directive';
 import { DataTableComponent } from './data-table.component';
-import { DataTableBand, DataTableColumn, DataTableLegendItem, DataTableState } from './data-table.model';
+import { DataTableBand, DataTableColumn, DataTableDensity, DataTableLegendItem, DataTableState } from './data-table.model';
 
 interface Row { id: string; name: string; qty: number; }
 
@@ -12,14 +12,17 @@ interface Row { id: string; name: string; qty: number; }
   imports: [DataTableComponent, DataTableCellDirective],
   template: `
     <div [style.width.px]="width" [style.height.px]="height" style="display:flex;flex-direction:column">
-      <app-data-table ariaLabel="測試清單" [columns]="columns" [rows]="rows" [rowKey]="rowKey" [state]="state"
-        [sort]="sort" [bands]="bands" [legend]="legend" [loadingRows]="3" (sortChange)="onSort($event)">
+      <app-data-table [ariaLabel]="name" [columns]="columns" [rows]="rows" [rowKey]="rowKey" [state]="state" [density]="density"
+        [sort]="sort" [bands]="bands" [legend]="legend" [emptyMessage]="message" [loadingRows]="3" (sortChange)="onSort($event)">
         @if (custom) { <ng-template appDataTableCell="qty" let-row><b class="custom">{{ row.qty }}</b></ng-template> }
         <button tableEmptyActions type="button">清除條件</button>
       </app-data-table>
     </div>`,
 })
 class HostComponent {
+  name = '測試清單';
+  message = '目前無資料';
+  density: DataTableDensity = 'M';
   width = 800;
   height: number | null = null;
   custom = false;
@@ -43,7 +46,22 @@ class HostComponent {
   rowKey = (r: Row): string => r.id;
 }
 
-const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+@Component({
+  standalone: true,
+  imports: [DataTableComponent],
+  template: `<input class="elsewhere"><app-data-table ariaLabel="可重試" [columns]="[]" [rows]="rows" [rowKey]="rowKey"
+    [state]="state" [retrying]="retrying" (retry)="onRetry()"></app-data-table>`,
+})
+class RetryHostComponent {
+  state: DataTableState = 'error';
+  retrying = false;
+  retried = 0;
+  rows: Row[] = [];
+  rowKey = (r: Row): string => r.id;
+  onRetry(): void { this.retried++; }
+}
+
+const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 
 describe('DataTableComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -177,6 +195,71 @@ describe('DataTableComponent', () => {
       expect(q('.dt-sr[role=status]').textContent).toBe('共 2 筆');
     });
 
+    it('載入中變成失敗：不念筆數，即使還留著上一次的資料', () => {
+      host.state = 'loading';
+      fixture.detectChanges();
+      host.state = 'error';
+      fixture.detectChanges();
+      expect(q('.dt-sr').textContent).toBe('');
+      expect(q('.es-title').closest('[role=status]')).withContext('由 empty-state 念').not.toBeNull();
+    });
+
+    it('有接 retry：出現重試鈕，按了送出事件，重試中換字', () => {
+      const f = TestBed.createComponent(RetryHostComponent);
+      f.detectChanges();
+      const root: HTMLElement = f.nativeElement;
+      root.querySelector<HTMLElement>('app-empty-state button')!.click();
+      expect(f.componentInstance.retried).toBe(1);
+      f.componentInstance.retrying = true;
+      f.detectChanges();
+      expect(root.querySelector('app-empty-state')!.textContent).toContain('重試中');
+    });
+
+    it('按「清除條件」之後那一塊消失：焦點移到表格外框，離開後外框不再停得到', async () => {
+      const all = host.rows;
+      host.rows = [];
+      fixture.detectChanges();
+      q('app-empty-state button').focus();
+      host.rows = all;
+      fixture.detectChanges();
+      await frame();
+      const s = q('.dt-scroller');
+      expect(document.activeElement).toBe(s);
+      expect([s.getAttribute('tabindex'), s.getAttribute('aria-label')]).toEqual(['-1', '測試清單']);
+      s.blur();
+      expect(s.hasAttribute('tabindex')).toBeFalse();
+    });
+
+    it('按「重試」變成載入中：焦點也移到表格外框；頁面自己移走焦點時不搶', async () => {
+      const f = TestBed.createComponent(RetryHostComponent);
+      f.detectChanges();
+      const root: HTMLElement = f.nativeElement;
+      const go = async (state: DataTableState): Promise<void> => {
+        f.componentInstance.state = state;
+        f.detectChanges();
+        await frame();
+      };
+      root.querySelector<HTMLElement>('app-empty-state button')!.focus();
+      await go('loading');
+      expect(document.activeElement).toBe(root.querySelector('.dt-scroller'));
+      await go('error');
+      root.querySelector<HTMLElement>('app-empty-state button')!.focus();
+      f.componentInstance.state = 'loading';
+      f.detectChanges();
+      root.querySelector<HTMLElement>('.elsewhere')!.focus();
+      await frame();
+      expect(document.activeElement).toBe(root.querySelector('.elsewhere'));
+    });
+
+    it('0 筆時換了說明文字，報讀的字跟著換', () => {
+      fixture.detectChanges();
+      host.rows = [];
+      fixture.detectChanges();
+      host.message = '找不到符合的項目';
+      fixture.detectChanges();
+      expect(q('.dt-sr').textContent).toBe('找不到符合的項目');
+    });
+
     it('一開始就有資料時不念', () => {
       fixture.detectChanges();
       expect(q('.dt-sr').textContent).toBe('');
@@ -238,15 +321,94 @@ describe('DataTableComponent', () => {
       await frame();
       const s = q('.dt-scroller');
       expect(q('app-data-table').offsetHeight).toBeLessThanOrEqual(300);
+      expect(s.scrollHeight).toBeGreaterThan(s.clientHeight);
       s.scrollTop = 500;
       await frame();
+      expect(s.scrollTop).withContext('真的有捲').toBe(500);
       expect(Math.round(q('thead').getBoundingClientRect().top - s.getBoundingClientRect().top)).toBe(0);
+    });
+  });
+
+  describe('版面', () => {
+    const rowH = (): number => el.querySelectorAll<HTMLElement>('tbody tr')[0].offsetHeight;
+
+    it('列高 S、M、L；M 放得下第二行', () => {
+      // 測試環境是滑鼠裝置；觸控的 44px 由瀏覽器檢查量
+      for (const [density, h] of [['S', 36], ['M', 44], ['L', 52]] as const) {
+        host.density = density;
+        host.columns = [{ key: 'name', label: '名稱' }];
+        fixture.detectChanges();
+        expect(rowH()).withContext(density).toBe(h);
+      }
+      host.density = 'M';
+      host.columns = [{ key: 'name', label: '名稱', cell: (r) => ({ text: r.name, subText: '第二行' }) }];
+      fixture.detectChanges();
+      expect(rowH()).withContext('M 有第二行').toBe(44);
+    });
+
+    it('窄容器：數字和日期不從中間斷行，表格橫向捲動', async () => {
+      host.width = 240;
+      host.columns = ['12,345,678', '2027/09/10', 'NT$1,234,567'].map((text, i) => ({ key: `c${i}`, label: '欄', cell: () => ({ text }) }));
+      fixture.detectChanges();
+      await frame();
+      el.querySelectorAll<HTMLElement>('tbody tr:first-child .dt-text').forEach((t) => expect(t.offsetHeight).withContext(t.textContent!).toBe(20));
+      expect(q('.dt-scroller').scrollWidth).toBeGreaterThan(240);
+    });
+
+    it('外層很矮：表格不超出，自己捲', async () => {
+      host.height = 150;
+      host.rows = Array.from({ length: 20 }, (_, i) => ({ id: `${i}`, name: `列${i}`, qty: i }));
+      fixture.detectChanges();
+      await frame();
+      expect(q('.dt-frame').offsetHeight).toBe(150);
+      expect(q('.dt-scroller').scrollHeight).toBeGreaterThan(150);
+    });
+
+    it('往回移到被第一欄蓋住的欄名、被表頭蓋住的格子：捲到看得見；固定欄裡的不動', async () => {
+      host.width = 400;
+      host.height = 200;
+      host.columns = [
+        { key: 'name', label: '名稱', minWidth: 8, sortable: true },
+        ...['a', 'b', 'c', 'd'].map((key) => ({ key, label: key, minWidth: 10, maxWidth: 10, sortable: true, cell: () => ({ text: '很長的文字'.repeat(20) }) })),
+      ];
+      host.rows = Array.from({ length: 20 }, (_, i) => ({ id: `${i}`, name: `列${i}`, qty: i }));
+      fixture.detectChanges();
+      await frame();
+      const s = q('.dt-scroller');
+      const pin = q('thead .dt-pin');
+      const visit = async (t: HTMLElement): Promise<DOMRect> => {
+        s.scrollLeft = 170;
+        s.scrollTop = 60;
+        await frame();
+        // 讓瀏覽器當成鍵盤操作，:focus-visible 才成立
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+        t.focus({ preventScroll: true });
+        await frame();
+        return t.getBoundingClientRect();
+      };
+      const head = await visit(el.querySelectorAll<HTMLElement>('thead button')[1]);
+      expect(head.left).withContext('欄名').toBeGreaterThanOrEqual(pin.getBoundingClientRect().right);
+      const cell = await visit(el.querySelectorAll<HTMLElement>('tbody tr')[1].querySelectorAll<HTMLElement>('.dt-text--clip')[0]);
+      expect(cell.left).withContext('格子左邊').toBeGreaterThanOrEqual(pin.getBoundingClientRect().right);
+      expect(cell.top).withContext('格子上面').toBeGreaterThanOrEqual(q('thead').getBoundingClientRect().bottom);
+      await visit(pin.querySelector<HTMLElement>('button')!);
+      expect([s.scrollLeft, s.scrollTop]).withContext('固定欄').toEqual([170, 60]);
+    });
+
+    it('換了名稱，捲動外框的名稱跟著換', async () => {
+      host.width = 300;
+      host.columns = host.columns.map((c) => ({ ...c, minWidth: 10 }));
+      fixture.detectChanges();
+      await frame();
+      host.name = '另一張';
+      fixture.detectChanges();
+      expect(q('.dt-scroller').getAttribute('aria-label')).toBe('另一張，可捲動');
     });
   });
 
   it('第一行、第二行被截斷時都停得到 Tab，看得到全文；沒截斷的停不到', async () => {
     const long = '很長的文字'.repeat(20);
-    host.columns = [{ key: 'name', label: '名稱', maxWidth: 8, cell: (r) => (r.id === 'a' ? { text: long, subText: `第二行${long}` } : { text: '短', subText: '短' }) }];
+    host.columns = [{ key: 'name', label: '名稱', maxWidth: 8, cell: (r) => (r.id === 'a' ? { text: `第一行${long}`, subText: `第二行${long}` } : { text: '短', subText: '短' }) }];
     fixture.detectChanges();
     await frame();
     const clips = Array.from(el.querySelectorAll<HTMLElement>('.dt-text--clip'));
@@ -255,7 +417,8 @@ describe('DataTableComponent', () => {
     for (const c of clips.slice(0, 2)) {
       c.dispatchEvent(new MouseEvent('mouseenter'));
       await new Promise((r) => setTimeout(r, 700));
-      expect(document.body.textContent!.split(c.textContent!).length - 1).withContext('格子加提示框各一份').toBeGreaterThanOrEqual(2);
+      const tips = Array.from(document.querySelectorAll('body > app-tooltip-portal'), (t) => t.textContent!.trim());
+      expect(tips).withContext('提示框').toEqual([c.textContent!.trim()]);
       c.dispatchEvent(new MouseEvent('mouseleave'));
       await new Promise((r) => setTimeout(r, 400));
     }

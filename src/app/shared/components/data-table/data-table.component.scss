@@ -35,15 +35,13 @@
   .dt-frame--S { --dt-row-h: 44px; }
 }
 
-/* 內容夠高才保留最矮高度，短表格不會多出空白 */
-.dt-frame--tall { min-height: 16rem; }
+/* 外層再矮也留表頭加一列。有列時內容一定比這高，不會多出空白 */
+.dt-frame--rows { min-height: calc(var(--dt-row-h) * 2); }
 
 .dt-scroller {
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
-  /* 鍵盤移到的東西捲進來時，不被表頭和第一欄蓋住 */
-  scroll-padding-top: calc(var(--dt-row-h) * 2);
   outline: none;
 }
 
@@ -93,7 +91,8 @@
 .dt-td {
   box-sizing: border-box;
   height: var(--dt-row-h);
-  padding: 4px 16px;
+  /* 上下 3px：兩行（20＋16）加底線是 43px，M 的 44px 放得下 */
+  padding: 3px 16px;
   border-bottom: 1px solid var(--border\/primary, #e7e7e7);
   background: var(--bg\/white, #ffffff);
   font-weight: 400;
@@ -124,7 +123,8 @@
 .dt-cell {
   display: inline-block;
   vertical-align: middle;
-  overflow-wrap: anywhere;
+  /* 不用 anywhere：它會讓欄先縮到比數字、日期還窄，從中間斷成兩行 */
+  overflow-wrap: break-word;
 }
 
 .dt-line {
@@ -146,6 +146,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 欄寬照內容、最寬到 maxWidth。沒有這行，觸控裝置換行時欄會縮到只剩欄名寬，一列變成十幾行 */
+.dt-cell--max { width: max-content; }
+
+/* 觸控裝置不出現提示框，截斷了就看不到全文：改成換行 */
+@media (hover: none) and (pointer: coarse) {
+  .dt-text--clip {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .dt-text--clip:focus-visible {

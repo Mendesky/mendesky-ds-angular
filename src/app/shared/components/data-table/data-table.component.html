@@ -8,7 +8,8 @@
   }
 </ng-template>
 
-<div #frame class="dt-frame" [class]="'dt-frame--' + density">
+<div #frame class="dt-frame" [class]="'dt-frame--' + density"
+  [class.dt-frame--rows]="view === 'ready' || view === 'loading'">
   <div #scroller class="dt-scroller">
     <table #table class="dt" [attr.aria-label]="ariaLabel" [attr.aria-busy]="view === 'loading' ? 'true' : null">
       <thead class="dt-head">
@@ -78,7 +79,7 @@
     <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row }"></ng-container>
   } @else {
     @if (cellOf(column, row); as cell) {
-      <div class="dt-cell" [style.max-width.rem]="column.maxWidth ?? 40">
+      <div class="dt-cell" [class.dt-cell--max]="column.maxWidth" [style.max-width.rem]="column.maxWidth ?? 40">
         @if (cell.status || cell.text) {
           <div class="dt-line" [class]="'dt-tone-' + (cell.tone ?? 'default')" [class.dt-line--status]="cell.status">
             @if (cell.status) {
@@ -87,7 +88,8 @@
             }
             @if (cell.text) {
               @if (column.maxWidth) {
-                <span class="dt-text dt-text--clip" [appTooltip]="cell.text" [appTooltipOnlyWhenTruncated]="true">{{ cell.text }}</span>
+                <span class="dt-text dt-text--clip" [appTooltip]="cell.text" [appTooltipOnlyWhenTruncated]="true"
+                  [appTooltipWrap]="true">{{ cell.text }}</span>
               } @else {
                 <span class="dt-text">{{ cell.text }}</span>
               }
@@ -96,7 +98,8 @@
         }
         @if (cell.subText) {
           @if (column.maxWidth) {
-            <div class="dt-sub dt-text--clip" [appTooltip]="cell.subText" [appTooltipOnlyWhenTruncated]="true">{{ cell.subText }}</div>
+            <div class="dt-sub dt-text--clip" [appTooltip]="cell.subText" [appTooltipOnlyWhenTruncated]="true"
+              [appTooltipWrap]="true">{{ cell.subText }}</div>
           } @else {
             <div class="dt-sub">{{ cell.subText }}</div>
           }

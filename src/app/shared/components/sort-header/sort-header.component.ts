@@ -65,7 +65,7 @@ export class SortHeaderComponent implements OnInit, OnChanges {
   /** 欄名前面的圖示名稱；空字串＝不放 */
   @Input() leftIcon = '';
 
-  /** 欄名可以換行的地方，例如「預計」「收件日」，接起來要等於 label。空的（預設）＝固定一行 */
+  /** 欄名可以換行的地方，例如「預計」「完成日」，接起來要等於 label，不一樣就當作沒給。空的（預設）＝固定一行 */
   @Input() labelBreaks: readonly string[] = [];
 
   /** 內層按鈕的 tabindex。放進表格或工具列這類「整組只停一次 Tab」的地方時設 -1，由外層管理焦點；null＝不輸出，照一般按鈕停得到 */
@@ -121,6 +121,11 @@ export class SortHeaderComponent implements OnInit, OnChanges {
 
   @HostBinding('class.ds-sort-header--center') get alignCenter(): boolean {
     return this.align === 'center';
+  }
+
+  /** 要畫的分段；沒給、或接起來跟 label 不一樣，就是空的 */
+  get parts(): readonly string[] {
+    return this.labelBreaks.length > 1 && this.labelBreaks.join('') === this.label ? this.labelBreaks : [];
   }
 
   /** 這欄正在排序 */
