@@ -341,11 +341,11 @@ export const LoadingAppearances: Story = {
         @for (r of rows; track $index) {
           <app-button [attr.data-case]="r[0] + '-' + r[1]" [variant]="$any(r[0])" [color]="$any(r[1])" size="M"
             text="送出" loadingText="處理中…" [loading]="true"></app-button>
-          <span style="font-size:11px;color:#686868;">{{ r[0] }} {{ r[1] }}</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">{{ r[0] }} {{ r[1] }}</span>
         }
         <app-button data-case="filled-primary-disabled" variant="filled" color="primary" size="M"
           text="送出" loadingText="處理中…" [loading]="true" [disabled]="true"></app-button>
-        <span style="font-size:11px;color:#686868;">filled primary：處理中＋停用</span>
+        <span style="font-size:11px;color:var(--text\\/body, #686868);">filled primary：處理中＋停用</span>
       </div>
     `,
     moduleMetadata: { imports: [ButtonComponent] },
@@ -370,7 +370,7 @@ export const LoadingKeepsFocus: Story = {
         <app-button data-submit variant="filled" color="primary" size="M" text="完成" loadingText="處理中…"
           loadingLabel="送出中" [loading]="loading" (btnClick)="submit()" (click)="hostClicks = hostClicks + 1"></app-button>
         <button data-after type="button">下一個</button>
-        <span data-count style="font-size:12px;color:#686868;">送出 {{ submits }} 次</span>
+        <span data-count style="font-size:12px;color:var(--text\\/body, #686868);">送出 {{ submits }} 次</span>
         <span data-host-clicks hidden>{{ hostClicks }}</span>
         <span data-outer-keys hidden>{{ outerKeys }}</span>
         <button type="button" (click)="loading = false" style="font-size:12px;">結束處理中</button>
@@ -424,10 +424,10 @@ export const DisabledReason: Story = {
       <div style="padding:40px 16px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
         <app-button data-dr-delayed variant="filled" color="primary" size="M" text="送出"
           [disabled]="delayed" disabledReason="已經送出，處理完才能再送一次" (btnClick)="disableLater()"></app-button>
-        <span style="font-size:12px;color:#686868;">按了 2 秒後變成停用</span>
+        <span style="font-size:12px;color:var(--text\\/body, #686868);">按了 2 秒後變成停用</span>
         <button data-dr-delayed-reset type="button" (click)="delayed = false">重設</button>
       </div>
-      <p style="font-size:12px;color:#686868;margin:0 16px;">
+      <p style="font-size:12px;color:var(--text\\/body, #686868);margin:0 16px;">
         匯入送出 <span data-dr-clicks>{{ clicks }}</span> 次；外層收到按鍵 <span data-dr-outer-keys>{{ outerKeys }}</span> 次、點擊 <span data-dr-outer-clicks>{{ outerClicks }}</span> 次
       </p>
     `,
