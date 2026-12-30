@@ -32,6 +32,10 @@ export const CASES = [
   ['input--all-states', 'app-input input:not(:disabled)', 4.5, 2, 'placeholder'],
   ['input--all-states', '.input-box:not(:has(input:disabled))', 3, 2, 'border'],
   ['textarea--all-states', '.textarea-box:not(:has(textarea:disabled))', 3, 4, 'border'],
+  ['number-input--all-states', '.number-input-box:not(:has(input:disabled))', 3, 1, 'border'],
+  ['select--interactive', '.select-box', 3, 1, 'border'],
+  ['autocomplete--all-sizes', '.autocomplete-box', 3, 3, 'border'],
+  ['search-field--default', '.search-field', 3, 1, 'border'],
   ['date-picker--error-state', '.dp-trigger__text', 4.5, 1],
   ['textarea--all-states', 'app-textarea textarea:not(:disabled)', 4.5, 4, 'placeholder'],
   ['number-input--all-states', 'app-number-input input:not(:disabled)', 4.5, 3, 'placeholder'],
@@ -77,21 +81,14 @@ export const STATE_CASES = [
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'focus', null, [['.inline-edit__display:focus-visible', 3, 'border'], ['.inline-edit__display:focus-visible .inline-edit__text', 4.5]]],
   ['inline-edit--empty-and-disabled', 'inline-edit 沒有值', '.inline-edit__display:not(:disabled)', 'hover', null, [['.inline-edit__display:hover .inline-edit__text--placeholder', 4.5]]],
 ];
-/** 用到共用 mx.dark、mx.field-border-strong 的元件：[範例, 元件根層, 變數]。
+/** 用到共用 mx.dark 的元件：[範例, 元件根層, 變數]。
  *  變數深色要跟淺色不同；auto 要跟著電腦；列印一律淺色。元件樣式裡每多一處 mx.dark 就要加進來（下面會對） */
 export const DARK_VARS = [
-  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-tonal-danger', '--btn-outlined-neutral-bg', '--btn-outlined-neutral-border', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
+  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
   ['option-card--all-states', '.option-card', ['--option-card-hover', '--option-card-selected']],
-  ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-border', '--dropzone-hover']],
+  ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-hover']],
   ['check-chip--all-themes', '.chip--transparent', ['--chip-on-text']],
   ['radio-chip--with-cancel', '.chip', ['--chip-cancel-hover']],
-  ['input--default', 'app-input', ['--field-border-strong']],
-  ['textarea--all-states', 'app-textarea', ['--field-border-strong']],
-  ['number-input--all-states', 'app-number-input', ['--field-border-strong']],
-  ['select--interactive', 'app-select', ['--field-border-strong']],
-  ['autocomplete--all-sizes', 'app-autocomplete', ['--field-border-strong']],
-  ['search-field--default', 'app-search-field', ['--field-border-strong']],
-  ['date-picker--default', 'app-date-picker', ['--field-border-strong']],
 ];
 /** 欄位填了值、離開後的框線：[範例, 欄位裡的輸入框, 量框線的那一層, 填什麼]。填 null 是打開選第一項 */
 export const FILL_CASES = [
@@ -127,6 +124,16 @@ const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [.
   for (let n = ['border', 'underline', 'fill', 'outline'].includes(what) ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
   return { text: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30), color, line: (([style, width]) => style !== 'none' && parseFloat(width) > 0)({ underline: [own.borderBottomStyle, own.borderBottomWidth], outline: [own.outlineStyle, own.outlineWidth] }[what] ?? [own.borderTopStyle, own.borderTopWidth]), layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
 }), [sel, what]);
+
+/** 樣式檔裡，每一段 @include mx.dark { … } 設定了哪些變數。數大括號找結尾，寫成一行、縮排不同都找得到 */
+export function darkVarsIn(scss) {
+  const code = scss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  return [...code.matchAll(/@include\s+mx\.dark\s*\{/g)].flatMap((m) => {
+    let end = m.index + m[0].length;
+    for (let depth = 1; depth && end < code.length; end++) depth += { '{': 1, '}': -1 }[code[end]] ?? 0;
+    return [...code.slice(m.index, end).matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)].map((v) => v[1]);
+  });
+}
 
 export async function checkDarkTheme(dir) {
   const server = await serve(path.resolve(dir));
@@ -390,8 +397,7 @@ export async function checkDarkTheme(dir) {
   for (const file of readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.scss'))) {
     const name = file.split(path.sep)[0];
     const scss = readFileSync(path.join(src, file), 'utf8');
-    const vars = [...scss.matchAll(/@include mx\.dark \{([\s\S]*?)\n\}/g)].flatMap((m) => [...m[1].matchAll(/(--[\w-]+):\s/g)].map((v) => v[1]));
-    if (scss.includes('@include mx.field-border-strong')) vars.push('--field-border-strong');
+    const vars = darkVarsIn(scss);
     const listed = DARK_VARS.filter(([id]) => id.startsWith(`${name}--`)).flatMap(([, , v]) => v);
     for (const v of vars) if (!listed.includes(v)) failures.push(`${name} 的 ${v} 有深色值，要加進 DARK_VARS`);
   }

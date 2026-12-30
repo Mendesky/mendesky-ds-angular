@@ -274,7 +274,7 @@
 }
 
 /* 數字置中：Noto Sans TC 的數字在行框裡偏低，不修正會比圓心低約 1.4px。
-   行高固定，再往上提；拆成 margin 和 transform 兩段，三個瀏覽器在 1、2、3 倍螢幕上，「01」的誤差都在 0.5px 內 */
+   行高固定，再往上提；拆成 margin 和 transform 兩段，三個瀏覽器在 1、2、3 倍螢幕上，「01」的誤差都在 0.6px 內 */
 .label__number {
   display: block;
   line-height: 12px;

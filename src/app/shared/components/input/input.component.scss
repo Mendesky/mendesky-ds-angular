@@ -1,7 +1,5 @@
 @use '../../../../styles/mixins' as mx;
 
-@include mx.field-border-strong;
-
 /* ── Wrapper ── */
 .input-wrap {
   display: flex;
@@ -118,12 +116,12 @@
 
 /* Actived — 有值但未聚焦 */
 .input-wrap--actived .input-box {
-  border-color: var(--field-border-strong);
+  border-color: var(--border\/control-strong, #d3d3d3);
 }
 
 /* Focus */
 .input-wrap--focus .input-box {
-  border-color: var(--field-border-strong);
+  border-color: var(--border\/control-strong, #d3d3d3);
   outline: 2px solid var(--focus-ring-color, #3a9ccd);
   outline-offset: 0;
   box-shadow: none;
@@ -161,6 +159,6 @@
    但文字維持正常 body 色（與 disabled 的淡灰不同，確保可讀）。 */
 .input-wrap--readonly .input-box {
   background: var(--input\/disabled, #f7f7f7);
-  border-color: var(--field-border-strong);
+  border-color: var(--border\/control-strong, #d3d3d3);
 }
 

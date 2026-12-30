@@ -1,7 +1,3 @@
-@use '../../../../styles/mixins' as mx;
-
-@include mx.field-border-strong;
-
 /* ── Wrapper ── */
 .textarea-wrap {
   display: flex;
@@ -94,12 +90,12 @@
 
 /* Actived — 有值但未聚焦 */
 .textarea-wrap--actived .textarea-box {
-  border-color: var(--field-border-strong);
+  border-color: var(--border\/control-strong, #d3d3d3);
 }
 
 /* Focus */
 .textarea-wrap--focus .textarea-box {
-  border-color: var(--field-border-strong);
+  border-color: var(--border\/control-strong, #d3d3d3);
   outline: 2px solid var(--focus-ring-color, #3a9ccd);
   outline-offset: 0;
   box-shadow: none;

@@ -51,7 +51,7 @@ export const labelDoc: ComponentApi = {
       name: 'showNumberedList',
       type: 'boolean',
       default: 'false',
-      desc: '顯示左側編號圓形 badge（01）。一般是深灰圓白字；Salmon90、Grey80、Error、Purple、KanbanArchiving、KanbanArchived 反白，圓形用標籤的字色、數字用標籤的底色。透明底的標籤（LightWhite、Transparent、GreyOutline）放在有底色的列上時，外層用 CSS 變數 --label-dot-bg（圓形）、--label-dot-text（數字）換色，app-menu-item、app-result-list、app-action-menu 已經設好；自己做有底色的列時要一起設。SoftBlue、Blue、SeaGreen、GreenAll、Golden、Salmon、Grey70、KanbanDealClosed 維持深灰圓白字，數字清楚，但圓形跟底色對比多半不到 3:1，不明顯',
+      desc: '顯示左側編號圓形 badge（01）。一般是深灰圓白字；Salmon90、Grey80、Error、Purple、KanbanArchiving、KanbanArchived 反白，圓形用標籤的字色、數字用標籤的底色。Grey16、Grey25 深色時圓形是標籤的淺色字、數字是深色。透明底的標籤（LightWhite、Transparent、GreyOutline）放在有底色的列上時，外層用 CSS 變數 --label-dot-bg（圓形）、--label-dot-text（數字）換色，app-menu-item、app-result-list、app-action-menu 已經設好；自己做有底色的列時要一起設。SoftBlue、Blue、SeaGreen、GreenAll、Golden、Salmon、Grey70、KanbanDealClosed 維持深灰圓白字，數字清楚，但圓形跟底色對比多半不到 3:1，不明顯',
     },
     {
       name: 'wrap',

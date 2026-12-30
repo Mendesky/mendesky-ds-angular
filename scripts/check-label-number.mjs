@@ -3,15 +3,16 @@
 //      再把置中的樣式拿掉量一次，偏移要明顯變大，證明量得到。
 //   2. 有底色的列給標籤的兩個顏色：--label-dot-bg 要等於那一列的字色，--label-dot-text 要等於那一列的底色。
 //      結果清單、動作選單的 ghost 按鈕，淺色、深色，用真的滑鼠滑過、按下。
-//   3. 強制色彩：選中的選單項目、面板開著的選單項目、選中的頁籤，兩個顏色也要跟那一列一樣（系統色）。
+//   3. 有自己底色的標籤，淺色時圓形跟標籤底色 3:1、數字 4.5:1（深色在 check-dark-theme.mjs）。
+//   4. 強制色彩：選中的選單項目、面板開著的選單項目、選中的頁籤，兩個顏色也要跟那一列一樣（系統色）。
 //
 // 用法：node scripts/check-label-number.mjs [storybook-static 目錄]
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit, firefox } from '@playwright/test';
-import { serve, hoverOn, pressOn } from './check-button-colors.mjs';
+import { serve, hoverOn, pressOn, parse, contrast } from './check-button-colors.mjs';
 
-/** 數字的墨跡中心離圓心最多幾 px（上下、左右） */
+/** 數字的墨跡中心離圓心最多幾 px（上下、左右）。量到最大的是 Linux 的 Firefox 1 倍螢幕，0.51 */
 export const LIMIT = 0.6;
 /** 拿掉置中的樣式後，每個瀏覽器至少有一種螢幕要比修好時多偏幾 px。不要求每一種：WebKit 在 1 倍螢幕把位置取整數，看不出差別 */
 export const MIN_SHIFT = 0.5;
@@ -23,6 +24,8 @@ export const ROWS = [
   ['menu-item--state-colors', 'app-button[data-case="ghost-neutral"] button.btn', '選單的灰色 ghost 按鈕'],
   ['menu-item--state-colors', 'app-button[data-case="ghost-danger"] button.btn', '選單的危險 ghost 按鈕'],
 ];
+/** 淺色時圓形跟標籤底色不到 3:1 的標籤：已知限制，見 label.component.scss。修好了要從這裡拿掉，不然檢查會紅 */
+export const FAINT = ['SoftBlue', 'Blue', 'SeaGreen', 'Golden', 'Salmon', 'Grey70', 'KanbanDealClosed'];
 /** [範例, 列的選擇器, 名稱] */
 export const FORCED = [
   ['label--number-on-rows', 'app-menu-item[data-row="選中"] .mi', '選中的選單項目'],
@@ -105,6 +108,7 @@ export async function checkLabelNumber(dir) {
       await page.goto(url(id, theme));
       const row = page.locator(sel).first();
       await row.waitFor();
+      if ((await page.evaluate(() => document.documentElement.dataset.theme ?? 'light')) !== theme) failures.push(`${name}：沒有切到 ${theme}`);
       // 換底色有漸變，等它停下來再讀
       await page.addStyleTag({ content: '* { transition: none !important; }' });
       // 結果清單要先看過滑鼠在別的地方，才把移過來算成真的移動
@@ -117,11 +121,29 @@ export async function checkLabelNumber(dir) {
       compare(`${theme} ${name} 按下`, await pair(row));
       await page.close();
     }
+    {
+      const page = await browser.newPage();
+      await page.goto(url('label--number-on-solid'));
+      await page.waitForSelector('.label__number-badge');
+      const labels = await page.evaluate(() => [...document.querySelectorAll('app-label')].map((el) => {
+        const dot = getComputedStyle(el.querySelector('.label__number-badge'));
+        return { color: el.dataset.color, bg: getComputedStyle(el.querySelector('.label')).backgroundColor, dot: dot.backgroundColor, text: dot.color };
+      }));
+      if (labels.length < 22) failures.push(`有底色的標籤：只量到 ${labels.length} 個，至少要 22 個`);
+      for (const l of labels) {
+        const [digit, circle] = [contrast(parse(l.dot), parse(l.text)), contrast(parse(l.bg), parse(l.dot))];
+        rows.push(`light ${l.color} 數字 ${digit.toFixed(2)} 圓形 ${circle.toFixed(2)}`);
+        if (digit < 4.5) failures.push(`light ${l.color}：數字 ${digit.toFixed(2)}，至少要 4.5`);
+        if (FAINT.includes(l.color) ? circle >= 3 : circle < 3) failures.push(`light ${l.color}：圓形 ${circle.toFixed(2)}，${FAINT.includes(l.color) ? '已經合格，從 FAINT 拿掉' : '至少要 3'}`);
+      }
+      await page.close();
+    }
     for (const [id, sel, name] of FORCED) {
       const page = await browser.newPage({ forcedColors: 'active' });
       await page.goto(url(id));
       const row = page.locator(sel).first();
       await row.waitFor();
+      if (!(await page.evaluate(() => matchMedia('(forced-colors: active)').matches))) failures.push(`${name}：強制色彩沒有打開`);
       compare(`強制色彩 ${name}`, await pair(row));
       await page.close();
     }

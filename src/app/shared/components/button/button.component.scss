@@ -70,13 +70,11 @@
 
 /* ── 深淺兩套 ─────────────────────────────
    顏色用本體的用途色，深色的值由本體給（data-theme）。備用色碼就是淺色的值。
-   字用 --label/text，不用 --text/body：選單項目、結果清單的列滑過時會把 --text/body 換成白色，有自己底色的按鈕會變成白字配白底。
+   字用 --button/text，不用 --text/body：選單項目、結果清單的列滑過時會把 --text/body 換成白色，有自己底色的按鈕會變成白字配白底。
    下面這幾個沒有淺深都合用的用途色，淺色、深色各指定一個。--btn- 開頭的只在這個元件裡用 */
 .btn {
   --btn-on-neutral: #f1f3f5;
-  --btn-tonal-danger: #a53b3b;
   --btn-outlined-neutral-bg: rgba(255, 255, 255, 0.7);
-  --btn-outlined-neutral-border: var(--border\/primary-dark, #d3d3d3);
   --btn-ghost-neutral-hover: var(--button\/neutral, #939393);
   --btn-ghost-neutral-active: var(--button\/neutral-darker-hover, #686868);
   --btn-elevated-hover: rgba(255, 255, 255, 0.5);
@@ -84,9 +82,7 @@
 @include mx.dark {
   .btn {
     --btn-on-neutral: var(--text\/on-fill, #ffffff);
-    --btn-tonal-danger: var(--text\/error, #f08080);
     --btn-outlined-neutral-bg: var(--surface\/card, #1a1f26);
-    --btn-outlined-neutral-border: var(--border\/control, #6c7683);
     --btn-ghost-neutral-hover: var(--button\/neutral-darker-hover, #6c7683);
     --btn-ghost-neutral-active: var(--button\/neutral-darkest-actived, #4b5461);
     --btn-elevated-hover: var(--surface\/strong, #2d343e);
@@ -118,21 +114,21 @@
 .btn--filled-neutral:active { background: var(--button\/neutral-darkest-actived, #535353); }
 
 /* ── tonal ───────────────────────────────── */
-.btn--tonal-primary { background: var(--surface\/subtle, #f1f3f5); color: var(--label\/text, #686868); }
+.btn--tonal-primary { background: var(--surface\/subtle, #f1f3f5); color: var(--button\/text, #686868); }
 .btn--tonal-primary:hover  { background: var(--button\/action-hover, #287ea9); color: var(--text\/on-fill, #ffffff); }
 .btn--tonal-primary:active { background: var(--button\/primary-pressed, #0f4a67); color: var(--text\/on-fill, #ffffff); }
-.btn--tonal-neutral { background: var(--surface\/subtle, #f1f3f5); color: var(--label\/text, #686868); }
+.btn--tonal-neutral { background: var(--surface\/subtle, #f1f3f5); color: var(--button\/text, #686868); }
 .btn--tonal-neutral:hover  { background: var(--button\/neutral-dark, #7d7d7d); color: var(--btn-on-neutral); }
 .btn--tonal-neutral:active { background: var(--button\/neutral-darkest-actived, #535353); color: var(--btn-on-neutral); }
 /* danger 的字用 Red 90：淺灰底上 #c94848 只有 4.19:1，#a53b3b 有 5.74:1。滑過、按下跟 filled danger 同色 */
-.btn--tonal-danger { background: var(--surface\/subtle, #f1f3f5); color: var(--btn-tonal-danger); }
+.btn--tonal-danger { background: var(--surface\/subtle, #f1f3f5); color: var(--button\/text-danger, #a53b3b); }
 .btn--tonal-danger:hover  { background: var(--color\/red\/90, #a53b3b); color: var(--text\/on-fill, #ffffff); }
 .btn--tonal-danger:active { background: var(--color\/red\/100, #812e2e); color: var(--text\/on-fill, #ffffff); }
 
 /* ── outlined ────────────────────────────── */
 .btn--outlined-primary {
   background: var(--surface\/card, #ffffff);
-  color: var(--label\/text, #686868);
+  color: var(--button\/text, #686868);
   border: 1px solid var(--border\/control, #e7e7e7);
 }
 .btn--outlined-primary:hover  { background: var(--button\/action-hover, #287ea9); color: var(--text\/on-fill, #ffffff); border-color: transparent; }
@@ -140,10 +136,10 @@
 
 .btn--outlined-success {
   background: var(--surface\/card, #ffffff);
-  color: var(--label\/text, #686868);
+  color: var(--button\/text, #686868);
   border: 1px solid var(--border\/control, #e7e7e7);
 }
-.btn--outlined-success:hover  { background: var(--surface\/card, #ffffff); color: var(--label\/text, #686868); border-color: var(--button\/success, #538227); }
+.btn--outlined-success:hover  { background: var(--surface\/card, #ffffff); color: var(--button\/text, #686868); border-color: var(--button\/success, #538227); }
 .btn--outlined-success:active { background: var(--button\/success-darker-actived, #355319); color: var(--text\/on-fill, #ffffff); border-color: transparent; }
 
 /* danger 平常是紅字紅框（字和框線在白底上都是 4.66:1），滑過、按下跟 filled danger 同色 */
@@ -157,18 +153,18 @@
 
 .btn--outlined-neutral {
   background: var(--btn-outlined-neutral-bg);
-  color: var(--label\/text, #686868);
-  border: 1px solid var(--btn-outlined-neutral-border);
+  color: var(--button\/text, #686868);
+  border: 1px solid var(--border\/control-strong, #d3d3d3);
 }
 .btn--outlined-neutral:hover  { background: var(--button\/neutral-darker-hover, #686868); color: var(--btn-on-neutral); border-color: transparent; }
 .btn--outlined-neutral:active { background: var(--button\/primary-pressed, #0f4a67); color: var(--text\/on-fill, #ffffff); border-color: transparent; }
 
 /* ── ghost ───────────────────────────────── */
-.btn--ghost-primary { background: transparent; color: var(--label\/text, #686868); }
+.btn--ghost-primary { background: transparent; color: var(--button\/text, #686868); }
 .btn--ghost-primary:hover  { background: var(--button\/action-hover, #287ea9); color: var(--text\/on-fill, #ffffff); }
 .btn--ghost-primary:active { background: var(--button\/primary-pressed, #0f4a67); color: var(--text\/on-fill, #ffffff); }
 
-.btn--ghost-neutral { background: transparent; color: var(--label\/text, #686868); }
+.btn--ghost-neutral { background: transparent; color: var(--button\/text, #686868); }
 .btn--ghost-neutral:hover  { background: var(--btn-ghost-neutral-hover); color: var(--btn-on-neutral); }
 .btn--ghost-neutral:active { background: var(--btn-ghost-neutral-active); color: var(--btn-on-neutral); }
 
@@ -178,7 +174,7 @@
 .btn--ghost-danger:active { background: var(--color\/red\/100, #812e2e); color: var(--text\/on-fill, #ffffff); }
 
 /* ── elevated ────────────────────────────── */
-.btn--elevated { background: transparent; color: var(--label\/text, #686868); }
+.btn--elevated { background: transparent; color: var(--button\/text, #686868); }
 .btn--elevated:hover  { background: var(--btn-elevated-hover); box-shadow: 0 2px 20px rgba(0, 0, 0, 0.2); }
 .btn--elevated:active { background: var(--button\/primary-pressed, #0f4a67); color: var(--text\/on-fill, #ffffff); box-shadow: none; }
 

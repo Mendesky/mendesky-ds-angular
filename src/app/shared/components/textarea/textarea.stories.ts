@@ -87,23 +87,23 @@ export const AllStates: Story = {
     template: `
       <div style="display: flex; flex-direction: column; gap: 24px; padding: 24px;">
         <div>
-          <p style="font-size: 12px; color: #888; margin-bottom: 8px;">Default (L)</p>
+          <p style="font-size: 12px; color: var(--text\\/body, #686868); margin-bottom: 8px;">Default (L)</p>
           <app-textarea size="L" placeholder="請輸入備註說明…"></app-textarea>
         </div>
         <div>
-          <p style="font-size: 12px; color: #888; margin-bottom: 8px;">Size M</p>
+          <p style="font-size: 12px; color: var(--text\\/body, #686868); margin-bottom: 8px;">Size M</p>
           <app-textarea size="M" placeholder="請輸入備註說明…"></app-textarea>
         </div>
         <div>
-          <p style="font-size: 12px; color: #888; margin-bottom: 8px;">Size S</p>
+          <p style="font-size: 12px; color: var(--text\\/body, #686868); margin-bottom: 8px;">Size S</p>
           <app-textarea size="S" placeholder="請輸入備註說明…"></app-textarea>
         </div>
         <div>
-          <p style="font-size: 12px; color: #888; margin-bottom: 8px;">有錯誤訊息</p>
+          <p style="font-size: 12px; color: var(--text\\/body, #686868); margin-bottom: 8px;">有錯誤訊息</p>
           <app-textarea size="L" placeholder="請輸入備註說明…" errorMessage="請填寫備註"></app-textarea>
         </div>
         <div>
-          <p style="font-size: 12px; color: #888; margin-bottom: 8px;">禁用</p>
+          <p style="font-size: 12px; color: var(--text\\/body, #686868); margin-bottom: 8px;">禁用</p>
           <app-textarea size="L" placeholder="此欄位目前不可編輯" [disabled]="true"></app-textarea>
         </div>
       </div>
