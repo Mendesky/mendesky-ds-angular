@@ -1,5 +1,6 @@
 import { Component, HostListener } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { COALESCING_PROVIDERS, attachWithAutoDetect, waitFrames } from '../../testing/coalescing';
 import { AutocompleteComponent, AutocompleteOption } from './autocomplete.component';
 
@@ -152,6 +153,16 @@ describe('AutocompleteComponent — 用鍵盤、報讀軟體按「移除」和�
     expect(labels()).toBe('甲乙丙');
   });
 
+  it('停用時直接呼叫 clearAll：不清、不通知（按鈕已經收起，這裡守的是方法本身）', () => {
+    host.disabled = true;
+    fixture.detectChanges();
+    const component = fixture.debugElement.query(By.directive(AutocompleteComponent)).componentInstance as AutocompleteComponent;
+    component.clearAll(new MouseEvent('mousedown', { cancelable: true }));
+    fixture.detectChanges();
+    expect(labels()).toBe('甲乙丙');
+    expect(host.changes).toBe(0);
+  });
+
   it('停用的移除鈕：游標是禁止', () => {
     host.disabled = true;
     fixture.detectChanges();
@@ -226,6 +237,19 @@ describe('AutocompleteComponent — 報讀軟體按按鈕、合併檢查、每�
     expect(host.labels.join('')).toBe('乙丙');
     expect(host.changes).toBe(1);
     expect(document.activeElement).toBe(remove('乙'));
+  });
+
+  it('真的滑鼠：按下和放開隔一段時間，使用端又不接受修改（按鈕還在）時，也只通知一次', async () => {
+    host.refuse = true;
+    const press = async (btn: HTMLElement) => {
+      btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 }));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(btn.isConnected).withContext('前提：按鈕還在').toBeTrue();
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      await waitFrames(3);
+    };
+    await press(remove('甲')!);
+    expect(host.changes).toBe(1);
   });
 
   for (const detail of [0, 1]) {

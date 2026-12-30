@@ -5,14 +5,17 @@
  * 把含 `match` 的樣式表複製一份，偽類換成同權重的 class（st-hover、st-active、st-focus），
  * 關掉漸變，插在原本那份後面，再停用原本那份。權重與先後順序都沒變，
  * 元素加上那幾個 class 後量到的 computed style，就是真的滑過、按住時勝出的那條規則給的值。
- * `forcedColors` 為 true 時，另把 @media (forced-colors: active) 裡的規則改成無條件生效。
+ * `forcedColors` 為 true 時，另把 @media (forced-colors: active) 裡的規則改成無條件生效；
+ * `touch` 為 true 時，同樣處理觸控裝置的 @media (hover: none) and (pointer: coarse)。
  *
  * 只看規則在不在看不出這件事：權重比較高、或排在後面的規則會蓋過它。
  * 回傳還原函式；測試結束前一定要呼叫，不然後面的測試量到的是複製的那份。
  */
-export function emulateStateCascade(match: string, opts: { forcedColors?: boolean } = {}): () => void {
-  const isForced = (r: CSSRule): r is CSSMediaRule =>
-    r instanceof CSSMediaRule && r.conditionText.includes('forced-colors: active');
+export function emulateStateCascade(match: string, opts: { forcedColors?: boolean; touch?: boolean } = {}): () => void {
+  const isOn = (r: CSSRule): r is CSSMediaRule =>
+    r instanceof CSSMediaRule
+    && ((!!opts.forcedColors && r.conditionText.includes('forced-colors: active'))
+      || (!!opts.touch && r.conditionText.includes('hover: none')));
   const sheets = Array.from(document.styleSheets).filter((sheet) => {
     if (sheet.disabled) return false;
     try {
@@ -24,7 +27,7 @@ export function emulateStateCascade(match: string, opts: { forcedColors?: boolea
   if (sheets.length === 0) throw new Error(`找不到含「${match}」的樣式表`);
   const clones = sheets.map((sheet) => {
     const css = Array.from(sheet.cssRules)
-      .map((r) => (opts.forcedColors && isForced(r) ? Array.from(r.cssRules).map((x) => x.cssText).join('\n') : r.cssText))
+      .map((r) => (isOn(r) ? Array.from(r.cssRules).map((x) => x.cssText).join('\n') : r.cssText))
       .join('\n')
       // 「(forced-colors: active)」冒號後面有空格，不會被換掉
       .replace(/:hover\b/g, '.st-hover')
