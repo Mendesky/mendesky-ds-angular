@@ -9,7 +9,7 @@
 </ng-template>
 
 <div #frame class="dt-frame" [class]="'dt-frame--' + density"
-  [class.dt-frame--rows]="view === 'ready' || view === 'loading'">
+  [class.dt-frame--rows]="view === 'ready' || view === 'loading'" [class.dt-frame--bands]="headSub.length">
   <div #scroller class="dt-scroller">
     <table #table class="dt" [attr.aria-label]="ariaLabel" [attr.aria-busy]="view === 'loading' ? 'true' : null">
       <thead class="dt-head">

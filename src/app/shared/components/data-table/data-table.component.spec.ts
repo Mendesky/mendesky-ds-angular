@@ -364,6 +364,19 @@ describe('DataTableComponent', () => {
       expect(q('.dt-scroller').scrollHeight).toBeGreaterThan(150);
     });
 
+    it('外層矮到放不下時，最矮留表頭加一列；群組表頭也算進去', async () => {
+      host.height = 40;
+      host.rows = Array.from({ length: 20 }, (_, i) => ({ id: `${i}`, name: `列${i}`, qty: i }));
+      for (const bands of [[], [{ key: 'g', label: '群組' }]]) {
+        host.bands = bands;
+        host.columns = [{ key: 'name', label: '名稱' }, { key: 'qty', label: '數量', band: 'g' }];
+        fixture.detectChanges();
+        await frame();
+        expect(q('.dt-scroller').clientHeight).withContext(`群組 ${bands.length}`)
+          .toBeGreaterThanOrEqual(q('thead').offsetHeight + q('tbody tr').offsetHeight);
+      }
+    });
+
     it('往回移到被第一欄蓋住的欄名、被表頭蓋住的格子：捲到看得見；固定欄裡的不動', async () => {
       host.width = 400;
       host.height = 200;

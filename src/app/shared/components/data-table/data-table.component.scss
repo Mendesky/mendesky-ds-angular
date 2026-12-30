@@ -36,6 +36,8 @@
 
 /* 外層再矮也留表頭加一列。有列時內容一定比這高，不會多出空白 */
 .dt-frame--rows { min-height: calc(var(--dt-row-h) * 2); }
+/* 群組表頭多一層，高 32px（.dt-th--band） */
+.dt-frame--rows.dt-frame--bands { min-height: calc(var(--dt-row-h) * 2 + 32px); }
 
 .dt-scroller {
   flex: 0 1 auto;
