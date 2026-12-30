@@ -98,31 +98,31 @@ export const AllSizes: Story = {
       <div style="display:flex; align-items:flex-end; gap:24px; padding:24px; flex-wrap:wrap;">
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="28" text="李"></app-avatar>
-          <span style="font-size:11px;color:#686868;">28</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">28</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="36" text="李"></app-avatar>
-          <span style="font-size:11px;color:#686868;">36</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">36</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="44" text="李"></app-avatar>
-          <span style="font-size:11px;color:#686868;">44</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">44</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="56" text="李"></app-avatar>
-          <span style="font-size:11px;color:#686868;">56</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">56</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="64" text="李"></app-avatar>
-          <span style="font-size:11px;color:#686868;">64</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">64</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="96" text="李"></app-avatar>
-          <span style="font-size:11px;color:#686868;">96</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">96</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="128" text="李"></app-avatar>
-          <span style="font-size:11px;color:#686868;">128</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">128</span>
         </div>
       </div>
     `,
@@ -137,15 +137,15 @@ export const Clickable: Story = {
       <div style="display:flex; align-items:center; gap:24px; padding:24px;">
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="44" text="張" [clickable]="false"></app-avatar>
-          <span style="font-size:11px;color:#686868;">不可點擊</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">不可點擊</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Text" [size]="44" text="張" [clickable]="true"></app-avatar>
-          <span style="font-size:11px;color:#686868;">可點擊（hover 試試）</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">可點擊（hover 試試）</span>
         </div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <app-avatar propClass="Icon" [size]="44" iconName="User" [clickable]="true"></app-avatar>
-          <span style="font-size:11px;color:#686868;">Icon 可點擊</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">Icon 可點擊</span>
         </div>
       </div>
     `,
@@ -156,7 +156,7 @@ export const Clickable: Story = {
 const cell = (avatar: string, caption: string) => `
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           ${avatar}
-          <span style="font-size:11px;color:#686868;">${caption}</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">${caption}</span>
         </div>`;
 
 export const LastTwo: Story = {

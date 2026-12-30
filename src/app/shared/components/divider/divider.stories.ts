@@ -61,9 +61,9 @@ export const ColumnDefault: Story = {
     () => ({
       template: `
         <div style="display:flex;align-items:center;height:64px;padding:0 16px;gap:16px;">
-          <span style="font-size:14px;color:#333;">被保人</span>
+          <span style="font-size:14px;color:var(--text\\/title, #1c1c2e);">被保人</span>
           <app-divider display="Column" propClass="Grey30"></app-divider>
-          <span style="font-size:14px;color:#333;">王小明</span>
+          <span style="font-size:14px;color:var(--text\\/title, #1c1c2e);">王小明</span>
         </div>
       `,
       moduleMetadata: { imports: [DividerComponent] },
@@ -91,23 +91,23 @@ export const WithLabel: Story = {
 export const AllColors: Story = {
   render: () => ({
     template: `
-      <div style="display:flex;flex-direction:column;gap:24px;padding:24px;background:#f8f9fa;width:400px;">
+      <div style="display:flex;flex-direction:column;gap:24px;padding:24px;background:var(--surface\\/card, #ffffff);width:400px;">
         <div>
-          <p style="font-size:12px;color:#999;margin:0 0 8px;">White</p>
+          <p style="font-size:12px;color:var(--text\\/body-light, #939393);margin:0 0 8px;">White</p>
           <div style="background:#555;padding:8px;border-radius:4px;">
             <app-divider display="Row" propClass="White"></app-divider>
           </div>
         </div>
         <div>
-          <p style="font-size:12px;color:#999;margin:0 0 8px;">Grey20</p>
+          <p style="font-size:12px;color:var(--text\\/body-light, #939393);margin:0 0 8px;">Grey20</p>
           <app-divider display="Row" propClass="Grey20"></app-divider>
         </div>
         <div>
-          <p style="font-size:12px;color:#999;margin:0 0 8px;">Grey30</p>
+          <p style="font-size:12px;color:var(--text\\/body-light, #939393);margin:0 0 8px;">Grey30</p>
           <app-divider display="Row" propClass="Grey30"></app-divider>
         </div>
         <div>
-          <p style="font-size:12px;color:#999;margin:0 0 8px;">Grey40</p>
+          <p style="font-size:12px;color:var(--text\\/body-light, #939393);margin:0 0 8px;">Grey40</p>
           <app-divider display="Row" propClass="Grey40"></app-divider>
         </div>
       </div>

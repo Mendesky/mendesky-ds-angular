@@ -60,7 +60,7 @@ export const Default: Story = {
 export const AllColors: Story = {
   render: () => ({
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:8px;padding:16px;background:#f8f9fa;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;padding:16px;background:var(--surface\\/card, #ffffff);">
         <app-label color="LightWhite"  size="L" text="LightWhite"></app-label>
         <app-label color="White"       size="L" text="White"></app-label>
         <app-label color="GreyOutline" size="L" text="GreyOutline"></app-label>
@@ -120,7 +120,7 @@ export const Round: Story = {
   name: '全圓角',
   render: () => ({
     template: `
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:#f8f9fa;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:var(--surface\\/card, #ffffff);">
         <app-label color="White"       size="XXS" shape="round" text="10000001"></app-label>
         <app-label color="GreyOutline" size="XXS" shape="round" text="GreyOutline"></app-label>
         <app-label color="LightWhite"  size="XXS" shape="round" text="LightWhite"></app-label>

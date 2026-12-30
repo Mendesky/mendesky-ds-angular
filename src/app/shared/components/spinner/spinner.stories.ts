@@ -47,7 +47,7 @@ export const Sizes: Story = {
   name: '四種尺寸（12、16、24、36）',
   render: () => ({
     template: `
-      <div style="display:flex;align-items:center;gap:24px;color:#686868;">
+      <div style="display:flex;align-items:center;gap:24px;color:var(--text\\/body, #686868);">
         <app-spinner size="12"></app-spinner>
         <app-spinner size="16"></app-spinner>
         <app-spinner size="24"></app-spinner>
@@ -63,7 +63,7 @@ export const WithText: Story = {
   name: '搭配說明文字（decorative）',
   render: () => ({
     template: `
-      <span class="noto-14-regular" style="display:inline-flex;align-items:center;gap:6px;color:#686868;">
+      <span class="noto-14-regular" style="display:inline-flex;align-items:center;gap:6px;color:var(--text\\/body, #686868);">
         <app-spinner size="16" [decorative]="true"></app-spinner>
         儲存中…
       </span>

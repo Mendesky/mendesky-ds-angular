@@ -49,24 +49,25 @@
   flex-shrink: 0;
 }
 
-/* ── Colors ── */
-.divider--white     .divider__line { background: #ffffff; }
-.divider--grey20    .divider__line { background: #e7e7e7; }
-.divider--grey30    .divider__line { background: #d3d3d3; }
-.divider--grey40    .divider__line { background: #bebebe; }
+/* ── Colors ──
+   white 給深色底、實心色底用，深淺都是白色；其他三種是一般的分隔線，深色時跟著變深 */
+.divider--white     .divider__line { background: var(--text\/on-fill, #ffffff); }
+.divider--grey20    .divider__line { background: var(--border\/primary, #e7e7e7); }
+.divider--grey30    .divider__line { background: var(--border\/primary-dark, #d3d3d3); }
+.divider--grey40    .divider__line { background: var(--border\/primary-darker, #bebebe); }
 
 /* ── Label Badge ── */
 .divider__badge {
   position: relative;
   z-index: 1;
-  background: #ffffff;
-  border: 1px solid #e7e7e7;
+  background: var(--surface\/card, #ffffff);
+  border: 1px solid var(--border\/primary, #e7e7e7);
   border-radius: 4px;
   padding: 4px 8px;
   font-size: 1em;
   font-weight: 400;
   font-family: 'Noto Sans TC', sans-serif;
-  color: #686868;
+  color: var(--text\/body, #686868);
   letter-spacing: 0.24px;
   white-space: nowrap;
   overflow: hidden;
@@ -75,5 +76,5 @@
 }
 
 /* Badge border by color */
-.divider--grey30 .divider__badge { border-color: #d3d3d3; }
-.divider--grey40 .divider__badge { border-color: #bebebe; }
+.divider--grey30 .divider__badge { border-color: var(--border\/primary-dark, #d3d3d3); }
+.divider--grey40 .divider__badge { border-color: var(--border\/primary-darker, #bebebe); }

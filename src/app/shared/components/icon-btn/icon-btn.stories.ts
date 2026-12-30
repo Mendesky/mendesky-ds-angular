@@ -109,42 +109,42 @@ export const Default: Story = {
 export const AllPropClasses: Story = {
   render: () => ({
     template: `
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:16px;background:#f8f9fa;">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:16px;background:var(--surface\\/card, #ffffff);">
         <div style="text-align:center;">
           <app-icon-btn propClass="Normal" size="24" tooltip="Normal">
             <app-icon name="More" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">Normal</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">Normal</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Warning" size="24" tooltip="Warning（危險）">
             <app-icon name="Trash" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">Warning</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">Warning</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="CardBtn" size="24" tooltip="CardBtn">
             <app-icon name="More" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">CardBtn</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">CardBtn</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="SectionBtn" size="24" tooltip="SectionBtn">
             <app-icon name="Plus" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">SectionBtn</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">SectionBtn</div>
         </div>
         <div style="text-align:center;background:#1c1c2e;padding:8px;border-radius:6px;">
           <app-icon-btn propClass="Modal" size="24" tooltip="Modal（深色背景）">
             <app-icon name="No-X-Cancel" size="24" style="color:white"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#939393;margin-top:4px;">Modal</div>
+          <div style="font-size:11px;color:var(--text\\/body-light, #939393);margin-top:4px;">Modal</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Block" size="24" tooltip="Block">
             <app-icon name="Filter" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">Block</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">Block</div>
         </div>
       </div>
     `,
@@ -161,13 +161,13 @@ export const ActiveState: Story = {
           <app-icon-btn propClass="Normal" size="24" [active]="false">
             <app-icon name="Table" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">inactive</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">inactive</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Normal" size="24" [active]="true">
             <app-icon name="Table" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">active（綠底）</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">active（綠底）</div>
         </div>
       </div>
     `,
@@ -185,19 +185,19 @@ export const ToggleMode: Story = {
           <app-icon-btn propClass="Normal" size="16" [toggle]="true" [active]="false" ariaLabel="粗體" tooltip="粗體">
             <app-icon name="Bold" size="16"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">off<br/>aria-pressed="false"</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">off<br/>aria-pressed="false"</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Normal" size="16" [toggle]="true" [active]="true" ariaLabel="粗體" tooltip="粗體">
             <app-icon name="Bold" size="16"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">on<br/>aria-pressed="true"</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">on<br/>aria-pressed="true"</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Normal" size="24" [toggle]="false" [active]="false" ariaLabel="更多">
             <app-icon name="More" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">非 toggle<br/>無 aria-pressed</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">非 toggle<br/>無 aria-pressed</div>
         </div>
       </div>
     `,
@@ -239,26 +239,26 @@ export const PrimaryFilled: Story = {
           <app-icon-btn data-case="primary-filled" propClass="PrimaryFilled" size="12" ariaLabel="新增">
             <app-icon name="Plus" size="12"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">一般</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">一般</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn data-case="primary-filled-disabled" propClass="PrimaryFilled" size="12" ariaLabel="新增" [disabled]="true">
             <app-icon name="Plus" size="12"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">停用</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">停用</div>
         </div>
         <!-- 全域 .app-action-cta-btn（本體 core.scss）：沒有元件可用的地方（例如空狀態裡的 [+]）用它，外觀要跟 PrimaryFilled 一樣 -->
         <div style="text-align:center;">
           <span data-case="cta"><button type="button" class="app-action-cta-btn" aria-label="新增">
             <app-icon name="Plus" size="12" style="color:#fff"></app-icon>
           </button></span>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">.app-action-cta-btn</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">.app-action-cta-btn</div>
         </div>
         <div style="text-align:center;">
           <span data-case="cta-disabled"><button type="button" class="app-action-cta-btn" aria-label="新增" disabled>
             <app-icon name="Plus" size="12" style="color:#fff"></app-icon>
           </button></span>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">.app-action-cta-btn 停用</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">.app-action-cta-btn 停用</div>
         </div>
       </div>
     `,
@@ -281,7 +281,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="normal-disabled" propClass="Normal" size="16" ariaLabel="Normal 停用" [disabled]="true">
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Normal：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">Normal：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="normal-selected" propClass="Normal" size="16" ariaLabel="Normal 選取中" [active]="true">
@@ -290,7 +290,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="normal-selected-disabled" propClass="Normal" size="16" ariaLabel="Normal 選取中 停用" [active]="true" [disabled]="true">
             <app-icon name="Filter" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Normal（選取中）：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">Normal（選取中）：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="warning" propClass="Warning" size="16" ariaLabel="Warning">
@@ -299,7 +299,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="warning-disabled" propClass="Warning" size="16" ariaLabel="Warning 停用" [disabled]="true">
             <app-icon name="Trash-Del" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Warning：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">Warning：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="card-btn" propClass="CardBtn" size="16" ariaLabel="CardBtn">
@@ -308,7 +308,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="card-btn-disabled" propClass="CardBtn" size="16" ariaLabel="CardBtn 停用" [disabled]="true">
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">CardBtn：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">CardBtn：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="card-btn-pd-small" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall">
@@ -317,7 +317,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="card-btn-pd-small-disabled" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall 停用" [disabled]="true">
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">CardBtnPdSmall：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">CardBtnPdSmall：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="card-btn-pd-small-selected" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall 選取中" [active]="true">
@@ -326,7 +326,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="card-btn-pd-small-selected-disabled" propClass="CardBtnPdSmall" size="16" ariaLabel="CardBtnPdSmall 選取中 停用" [active]="true" [disabled]="true">
             <app-icon name="Filter" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">CardBtnPdSmall（選取中）：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">CardBtnPdSmall（選取中）：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;background:#1c1c2e;">
           <app-icon-btn data-case="modal" propClass="Modal" size="16" ariaLabel="Modal">
@@ -344,7 +344,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="section-btn-disabled" propClass="SectionBtn" size="16" ariaLabel="SectionBtn 停用" [disabled]="true">
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">SectionBtn：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">SectionBtn：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="drag" propClass="Drag" size="16" ariaLabel="Drag">
@@ -353,7 +353,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="drag-disabled" propClass="Drag" size="16" ariaLabel="Drag 停用" [disabled]="true">
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Drag：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">Drag：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="block" propClass="Block" size="16" ariaLabel="Block">
@@ -362,7 +362,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="block-disabled" propClass="Block" size="16" ariaLabel="Block 停用" [disabled]="true">
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Block：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">Block：一般、停用</span>
         </div>
         <div style="display:flex;gap:12px;align-items:center;padding:8px;border-radius:6px;">
           <app-icon-btn data-case="block-transparent" propClass="Block-Transparent" size="16" ariaLabel="Block-Transparent">
@@ -371,7 +371,7 @@ export const StateColors: Story = {
           <app-icon-btn data-case="block-transparent-disabled" propClass="Block-Transparent" size="16" ariaLabel="Block-Transparent 停用" [disabled]="true">
             <app-icon name="Plus" size="16"></app-icon>
           </app-icon-btn>
-          <span style="font-size:11px;color:#686868;">Block-Transparent：一般、停用</span>
+          <span style="font-size:11px;color:var(--text\\/body, #686868);">Block-Transparent：一般、停用</span>
         </div>
       </div>
     `,
@@ -386,54 +386,54 @@ export const Loading: Story = {
   name: '載入中（loading）',
   render: () => ({
     template: `
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:16px;background:#f8f9fa;">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:16px;background:var(--surface\\/card, #ffffff);">
         <div style="text-align:center;">
           <app-icon-btn propClass="Normal" size="24" ariaLabel="處理" tooltip="處理中…" [loading]="true">
             <app-icon name="More" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">Normal</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">Normal</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Warning" size="24" ariaLabel="刪除" tooltip="刪除中…" [loading]="true">
             <app-icon name="Trash" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">Warning</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">Warning</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="CardBtn" size="24" ariaLabel="處理" tooltip="處理中…" [loading]="true">
             <app-icon name="More" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">CardBtn</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">CardBtn</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="SectionBtn" size="24" ariaLabel="新增" tooltip="新增中…" [loading]="true">
             <app-icon name="Plus" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">SectionBtn</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">SectionBtn</div>
         </div>
         <div style="text-align:center;background:#1c1c2e;padding:8px;border-radius:6px;color:#ffffff;">
           <app-icon-btn propClass="Modal" size="24" ariaLabel="關閉" tooltip="關閉中…" [loading]="true">
             <app-icon name="No-X-Cancel" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#939393;margin-top:4px;">Modal</div>
+          <div style="font-size:11px;color:var(--text\\/body-light, #939393);margin-top:4px;">Modal</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Block" size="24" ariaLabel="篩選" tooltip="篩選中…" [loading]="true">
             <app-icon name="Filter" size="24"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">Block</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">Block</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="PrimaryFilled" size="12" ariaLabel="新增" tooltip="新增中…" [loading]="true">
             <app-icon name="Plus" size="12"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">PrimaryFilled</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">PrimaryFilled</div>
         </div>
         <div style="text-align:center;">
           <app-icon-btn propClass="Normal" size="24" loadingSize="16" ariaLabel="列印" tooltip="產生 PDF 中…" loadingLabel="產生 PDF 中…" [loading]="true">
             <app-icon name="Print-Fax" size="16"></app-icon>
           </app-icon-btn>
-          <div style="font-size:11px;color:#686868;margin-top:4px;">loadingSize 16</div>
+          <div style="font-size:11px;color:var(--text\\/body, #686868);margin-top:4px;">loadingSize 16</div>
         </div>
       </div>
     `,
