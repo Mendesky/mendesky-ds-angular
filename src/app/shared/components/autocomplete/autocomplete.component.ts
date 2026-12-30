@@ -1,7 +1,7 @@
 import {
   Component, Input, Output, EventEmitter, HostListener, ElementRef,
   ApplicationRef, EnvironmentInjector, createComponent, ComponentRef, OnDestroy,
-  inject, signal,
+  NgZone, inject, signal,
  ChangeDetectionStrategy, } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
@@ -10,12 +10,19 @@ import { AutocompletePanelComponent } from './autocomplete-panel.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import { yieldToIme } from '../../services/ime-key';
+import { injectRunAfterRender } from '../../services/run-after-render';
+import { swallowRepeatsUntilKeyup } from '../../services/key-repeat';
 
 export type AutocompleteSize = 'S' | 'M' | 'L';
 
 export interface AutocompleteOption {
   value: string;
   label: string;
+}
+
+/** 事件發生時，焦點是不是在掛這個事件的元素上 */
+function hasFocus(event: Event): boolean {
+  return event.currentTarget === document.activeElement;
 }
 
 @Component({
@@ -65,8 +72,12 @@ export class AutocompleteComponent implements OnDestroy {
   /** 播縮回動畫；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
   private readonly _playLeave = injectOverlayLeave();
   private _overlayRef: PortalOverlayRef | null = null;
+  private readonly zone = inject(NgZone);
+  private readonly runAfterRender = injectRunAfterRender();
+  private blurTimer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnDestroy(): void {
+    clearTimeout(this.blurTimer);
     this.closePanel();
   }
 
@@ -102,9 +113,18 @@ export class AutocompleteComponent implements OnDestroy {
     }
   }
 
+  /** 焦點真的回到輸入框：上一次失焦的計時不算數，不然剛打開的下拉會被它關掉 */
+  onInputFocus(): void {
+    clearTimeout(this.blurTimer);
+    this.onFocus();
+  }
+
   onBlur(): void {
-    setTimeout(() => {
-      this.focused.set(false);
+    clearTimeout(this.blurTimer);
+    this.blurTimer = setTimeout(() => {
+      // 用 Tab 移到「清除全部」時它要留著，不然還沒按就消失；下拉照常收起
+      const clearBtn = this.el.nativeElement.querySelector('.autocomplete-clear');
+      this.focused.set(!!clearBtn && clearBtn === document.activeElement);
       if (this.showDropdown()) {
         this.showDropdown.set(false);
         this.closePanel();
@@ -203,7 +223,7 @@ export class AutocompleteComponent implements OnDestroy {
 
   removeItem(item: AutocompleteOption, event: MouseEvent): void {
     event.stopPropagation();
-    if (!this.clearable) return;
+    if (!this.clearable || this.disabled) return;
     this._selected = this._selected.filter(s => s.value !== item.value);
     this.selectionChange.emit(this._selected);
     this.syncPanel();
@@ -211,12 +231,88 @@ export class AutocompleteComponent implements OnDestroy {
 
   clearAll(event: MouseEvent): void {
     event.preventDefault();
-    if (!this.clearable) return;
+    if (!this.clearable || this.disabled) return;
     this._selected = [];
     this.inputValue = '';
     this.activeIndex.set(-1);
     this.selectionChange.emit([]);
     this.syncPanel();
+  }
+
+  /** 移除鈕、清除全部的 mousedown 已經處理過的那顆按鈕；同一個工作裡接著來的 click 不再處理一次 */
+  private pressHandledOn: EventTarget | null = null;
+
+  /** 滑鼠、觸控在 mousedown 就移除（等到 click 輸入框已經失焦）。報讀軟體也可能走這裡，見 markPressHandled */
+  onRemovePress(item: AutocompleteOption, event: MouseEvent): void {
+    this.markPressHandled(event);
+    this.removeAndMoveFocus(item, event, hasFocus(event));
+  }
+
+  /** 鍵盤按「移除」只有 click、沒有 mousedown */
+  onRemoveClick(item: AutocompleteOption, event: MouseEvent): void {
+    if (this.isUnhandledKeyPress(event)) this.removeAndMoveFocus(item, event, true);
+  }
+
+  onClearPress(event: MouseEvent): void {
+    this.markPressHandled(event);
+    this.clearAndMoveFocus(event, hasFocus(event));
+  }
+
+  onClearClick(event: MouseEvent): void {
+    if (this.isUnhandledKeyPress(event)) this.clearAndMoveFocus(event, true);
+  }
+
+  /**
+   * 報讀軟體按按鈕時，瀏覽器在同一個工作裡連續送出 mousedown、mouseup、click。click 的 detail 在舊版 Safari 是 0
+   * （跟鍵盤一樣）、在 Chrome 和新版 Safari 是 1（跟滑鼠一樣），所以不能只看 detail，要記住 mousedown 處理過了。
+   * 真的滑鼠放開是之後的工作，那時記號已經清掉，click 的 detail 不是 0，也不會再處理。
+   */
+  private markPressHandled(event: MouseEvent): void {
+    this.pressHandledOn = event.currentTarget;
+    this.zone.runOutsideAngular(() => setTimeout(() => (this.pressHandledOn = null)));
+  }
+
+  private isUnhandledKeyPress(event: MouseEvent): boolean {
+    if (this.pressHandledOn === event.currentTarget) {
+      // 傳到輸入框外框會打開下拉，但焦點不在輸入框
+      event.stopPropagation();
+      return false;
+    }
+    return event.detail === 0;
+  }
+
+  /** 按下的鈕會消失。焦點原本在它上面時，移到同一個位置的下一個移除鈕，沒有就前一個，都沒有就回輸入框 */
+  private removeAndMoveFocus(item: AutocompleteOption, event: MouseEvent, moveFocus: boolean): void {
+    const index = this._selected.findIndex(s => s.value === item.value);
+    this.removeItem(item, event);
+    if (!moveFocus) return;
+    this.focusAfterClear(() => {
+      const buttons = this.el.nativeElement.querySelectorAll('.autocomplete-chip__remove') as NodeListOf<HTMLElement>;
+      return buttons[Math.min(index, buttons.length - 1)];
+    });
+  }
+
+  private clearAndMoveFocus(event: MouseEvent, moveFocus: boolean): void {
+    if (moveFocus) event.stopPropagation();
+    this.clearAll(event);
+    if (moveFocus) this.focusAfterClear(() => undefined);
+  }
+
+  private focusAfterClear(target: () => HTMLElement | undefined): void {
+    // 按住 Enter 的連發會按到接手焦點的下一顆，一路刪光
+    this.zone.runOutsideAngular(() => swallowRepeatsUntilKeyup('Enter'));
+    this.runAfterRender(() => {
+      const host = this.el.nativeElement as HTMLElement;
+      const active = document.activeElement;
+      // 使用端在 selectionChange 裡把焦點移到別處時，不搶回來
+      if (active && active !== document.body && !host.contains(active)) return;
+      (target() ?? host.querySelector<HTMLElement>('.autocomplete-input'))?.focus();
+    });
+  }
+
+  /** 使用端每次給新物件時不重建按鈕，按鈕上的焦點才留得住 */
+  protected trackByValue(_: number, item: AutocompleteOption): string {
+    return item.value;
   }
 
   private openPanel(): void {
