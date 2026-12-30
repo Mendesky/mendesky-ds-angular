@@ -24,6 +24,9 @@ export interface DocPreviewItem {
   mimeType?: string;
 }
 
+/** 淡出的時長，要跟 doc-preview.component.scss 的 $leave 一致 */
+const LEAVE_MS = 300;
+
 @Component({
   selector: 'app-doc-preview',
   standalone: true,
@@ -35,11 +38,16 @@ export interface DocPreviewItem {
 export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input({ required: true }) docs: DocPreviewItem[] = [];
   @Input() startIndex = 0;
+  /** 淡出播完才發出，只發一次；父層收到後把元件移除。系統開了「減少動態」時不播淡出，立刻發出 */
   @Output() closed = new EventEmitter<void>();
 
   private el = inject(ElementRef);
   private modalStack = inject(ModalStackService);
   private readonly modalId = `doc-preview-${Math.random().toString(36).slice(2)}`;
+
+  /** 淡出中：畫面還在，但 Esc、點背景、左右鍵、切換和下載都不作用 */
+  protected readonly isLeaving = signal(false);
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   currentIndex = signal(0);
   isLoading = signal(false);
@@ -76,6 +84,8 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // 淡出途中被父層移除：不再發出 closed
+    if (this.leaveTimer) clearTimeout(this.leaveTimer);
     this.modalStack.unregister(this.modalId);
     this.cancelPendingRenders();
     if (document.body.contains(this.el.nativeElement)) {
@@ -86,13 +96,13 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   prev(): void {
-    if (this.isFirst()) return;
+    if (this.isLeaving() || this.isFirst()) return;
     this.currentIndex.update(i => i - 1);
     this.triggerLoad();
   }
 
   next(): void {
-    if (this.isLast()) return;
+    if (this.isLeaving() || this.isLast()) return;
     this.currentIndex.update(i => i + 1);
     this.triggerLoad();
   }
@@ -110,6 +120,7 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   download(): void {
+    if (this.isLeaving()) return;
     const doc = this.currentDoc();
     if (!doc) return;
     const a = document.createElement('a');
@@ -120,14 +131,31 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onBackdropClick(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('doc-preview-overlay')) {
-      this.closed.emit();
+      this.close();
     }
+  }
+
+  /**
+   * 先淡出，播完才發出 closed。
+   * 淡出途中不從 ModalStack 移除：這段時間再按一次 Esc，底下的視窗不是最上層，不會跟著關。元件銷毀時才移除。
+   */
+  private close(): void {
+    if (this.isLeaving()) return;
+    this.isLeaving.set(true);
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.closed.emit();
+      return;
+    }
+    this.leaveTimer = setTimeout(() => {
+      this.leaveTimer = null;
+      this.closed.emit();
+    }, LEAVE_MS);
   }
 
   @HostListener('document:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
     switch (event.key) {
-      case 'Escape':    this.closed.emit(); break;
+      case 'Escape':    this.close(); break;
       case 'ArrowLeft': this.prev(); break;
       case 'ArrowRight': this.next(); break;
     }

@@ -67,7 +67,7 @@ const meta: Meta<DocPreviewComponent> = {
       description: '初始顯示第幾份（0 起算）',
       table: { defaultValue: { summary: '0' } },
     },
-    closed: { action: 'closed', description: '按 ESC 或點背景時 emit；父層負責把元件移除' },
+    closed: { action: 'closed', description: '按 Esc 或點背景後，淡出播完才發出；父層負責把元件移除' },
   },
   args: {
     docs: imageDocs,

@@ -1,4 +1,4 @@
-<div class="doc-preview-overlay" (click)="onBackdropClick($event)">
+<div class="doc-preview-overlay" [class.doc-preview-overlay--leaving]="isLeaving()" (click)="onBackdropClick($event)">
 
   <!-- 文件內容區 -->
   <div class="doc-preview-viewport">
