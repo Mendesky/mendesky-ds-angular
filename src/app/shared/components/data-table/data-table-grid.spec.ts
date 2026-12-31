@@ -418,6 +418,16 @@ describe('DataTableComponent 可以操作的表格', () => {
       await render();
       expect(document.activeElement).toBe(before);
     });
+    it('換資料的同時頁面自己把焦點移走（例如打開視窗）：不搶回來', async () => {
+      await setup();
+      await focusRow(1);
+      host.rows = [...host.rows].reverse();
+      fixture.detectChanges();
+      const before = el.querySelector<HTMLElement>('.before')!;
+      before.focus();
+      await settle();
+      expect(document.activeElement).toBe(before);
+    });
   });
 
   it('normalizeNumber：全形、千分位、空白', () => {
