@@ -80,7 +80,11 @@ describe('DataTableComponent 可以操作的表格', () => {
   const edit = async (r: number, text: string): Promise<void> => {
     await enterCell(r, 2);
     await press('Enter');
+    type(text);
+  };
+  const type = (text: string): void => {
     input()!.value = text;
+    input()!.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
   beforeEach(() => TestBed.configureTestingModule({ imports: [HostComponent] }));
@@ -111,7 +115,8 @@ describe('DataTableComponent 可以操作的表格', () => {
       expect(cell(1, 2).hasAttribute('aria-readonly')).toBeFalse();
       expect(cell(0, 2).getAttribute('aria-readonly')).toBe('true');
       expect(document.getElementById(cell(0, 2).getAttribute('aria-describedby')!)!.textContent).toBe('已結案');
-      expect(cell(0, 3).getAttribute('aria-haspopup')).toBe('dialog');
+      // 可能是換頁，不說會開視窗
+      expect(cell(0, 3).hasAttribute('aria-haspopup')).toBeFalse();
     });
   });
 
@@ -290,7 +295,7 @@ describe('DataTableComponent 可以操作的表格', () => {
       expect(document.activeElement).toBe(input());
       const after = cell(0, 2).getBoundingClientRect();
       expect([after.width, after.height]).toEqual([before.width, before.height]);
-      input()!.value = '9';
+      type('9');
       await press('Escape');
       expect(input()).toBeNull();
       expect(document.activeElement).toBe(cell(0, 2));
@@ -430,6 +435,337 @@ describe('DataTableComponent 可以操作的表格', () => {
     });
   });
 
+  describe('編輯到一半，資料換掉', () => {
+    it('那一列不見了：打好的值照樣送出；回來時沒有殘留的輸入框，改別格不會送錯值', async () => {
+      await setup({ reply: undefined });
+      await edit(1, '77');
+      const all = host.rows;
+      host.rows = all.filter((r) => r.id !== 'b');
+      await render();
+      await render();
+      expect(host.commits.map((c) => [c.rowKey, c.value])).toEqual([['b', '77']]);
+      host.commits[0].complete();
+      host.rows = all;
+      await render();
+      expect(input()).toBeNull();
+      await edit(2, '55');
+      expect(el.querySelectorAll('.dt-editor').length).toBe(1);
+      await press('Enter');
+      expect(host.commits.map((c) => [c.rowKey, c.value])).toEqual([['b', '77'], ['c', '55']]);
+    });
+    it('沒改就不見：不送', async () => {
+      await setup();
+      await enterCell(1, 2);
+      await press('Enter');
+      host.rows = host.rows.filter((r) => r.id !== 'b');
+      await render();
+      expect(host.commits).toEqual([]);
+    });
+    it('載入中：留著打好的字，回來時接著改，焦點在輸入框', async () => {
+      await setup();
+      await edit(1, '77');
+      host.state = 'loading';
+      await render();
+      expect(host.commits).toEqual([]);
+      host.state = 'ready';
+      await render();
+      expect(input()!.value).toBe('77');
+      expect(document.activeElement).toBe(input());
+      await press('Enter');
+      expect(host.commits.map((c) => c.value)).toEqual(['77']);
+    });
+    it('載入中使用者移到別處：回來時送出，不留著沒人用的輸入框', async () => {
+      await setup();
+      await edit(1, '77');
+      host.state = 'loading';
+      await render();
+      el.querySelector<HTMLElement>('.before')!.focus();
+      host.state = 'ready';
+      await render();
+      await render();
+      expect(host.commits.map((c) => c.value)).toEqual(['77']);
+      expect(input()).toBeNull();
+    });
+    it('換成只看：送出，不留輸入框', async () => {
+      await setup();
+      await edit(1, '77');
+      host.interaction = 'none';
+      await render();
+      await render();
+      expect(host.commits.map((c) => c.value)).toEqual(['77']);
+      expect(input()).toBeNull();
+    });
+    it('沒存成的值：格子變成不能改、或整張表變成只看，就顯示頁面給的值', async () => {
+      await setup({ reply: '不行' });
+      await edit(0, '777');
+      el.querySelector<HTMLElement>('.before')!.focus();
+      await render();
+      expect(host.commits.length).toBe(1);
+      expect(cell(0, 2).textContent).toContain('777');
+      expect(cell(0, 2).querySelector('.dt-error')).not.toBeNull();
+      host.extra = { lockedReason: '已結案' };
+      host.rows = [...host.rows];
+      await render();
+      expect(cell(0, 2).textContent).toContain('1,200');
+      expect(cell(0, 2).querySelector('.dt-error')).toBeNull();
+      host.extra = {};
+      host.rows = [...host.rows];
+      await render();
+      expect(cell(0, 2).textContent).toContain('1,200');
+    });
+    it('存檔時頁面把焦點移走（例如跳出視窗）：不搶回來', async () => {
+      await setup();
+      await edit(1, '77');
+      const before = el.querySelector<HTMLElement>('.before')!;
+      host.onCommit = (e) => { before.focus(); e.complete(); };
+      await press('Enter');
+      expect(document.activeElement).toBe(before);
+    });
+  });
+
+  describe('沒有列可停', () => {
+    const none = (): void => { host.columns = host.columns.map((c) => ({ ...c, sortable: false })); };
+    it('載入中：停留點和焦點都不在骨架上，方向鍵不會跑進去；回來時回到原本那一格', async () => {
+      await setup();
+      await enterCell(1, 2);
+      host.state = 'loading';
+      await render();
+      const body = el.querySelector('tbody')!;
+      expect(body.contains(document.activeElement)).toBeFalse();
+      expect(body.querySelector('[tabindex="0"]')).toBeNull();
+      expect(document.activeElement!.closest('th')!.dataset['dtCol']).toBe('name');
+      host.state = 'ready';
+      await render();
+      expect(document.activeElement).toBe(cell(1, 2));
+    });
+    for (const state of ['empty', 'error'] as const) {
+      it(`${state}：跳過停用的全選框，停在能排序的欄名；資料回來時回到原本那一格`, async () => {
+        await setup();
+        await enterCell(1, 2);
+        host.state = state;
+        await render();
+        expect(stops().map((e) => e.closest<HTMLElement>('th')?.dataset['dtCol'])).toEqual(['name']);
+        expect(document.activeElement).toBe(stops()[0]);
+        host.state = 'ready';
+        await render();
+        expect(document.activeElement).toBe(cell(1, 2));
+      });
+    }
+    it('沒有能停的欄名：先停外框，回來時回到原本那一格', async () => {
+      await setup();
+      none();
+      await render();
+      await enterCell(1, 2);
+      host.state = 'loading';
+      await render();
+      expect(document.activeElement).toBe(el.querySelector('.dt-scroller'));
+      host.state = 'ready';
+      await render();
+      expect(document.activeElement).toBe(cell(1, 2));
+    });
+    it('這段時間使用者自己按了欄名：回來時留在欄名', async () => {
+      await setup();
+      await enterCell(1, 2);
+      host.state = 'loading';
+      await render();
+      const head = document.activeElement;
+      await press('Enter');
+      host.state = 'ready';
+      await render();
+      expect(document.activeElement).toBe(head);
+    });
+    it('停著的欄名被拿掉：停留點回到列上', async () => {
+      await setup();
+      none();
+      host.selectable = false;
+      await render();
+      el.querySelector<HTMLElement>('th[data-dt-col="more"]')!.focus();
+      await render();
+      host.columns = host.columns.slice(0, 3);
+      await render();
+      expect(stops()).toEqual([row(0)]);
+    });
+  });
+
+  describe('連續選取的起點', () => {
+    const down = (): Promise<KeyboardEvent> => press('ArrowDown', { shiftKey: true });
+    const picked = (): string[] => [...host.selected].sort();
+    it('取消選取之後，從現在這一列重新起算', async () => {
+      await setup();
+      await focusRow(0);
+      await down();
+      expect(picked()).toEqual(['a', 'b']);
+      Array.from(el.querySelectorAll<HTMLElement>('.dt-batch button')).pop()!.click();
+      await render();
+      expect(document.activeElement).toBe(row(1));
+      await down();
+      expect(picked()).toEqual(['b', 'c']);
+    });
+    it('頁面清掉選取、用滑鼠換到別列、資料重排：都重新起算', async () => {
+      await setup();
+      await focusRow(0);
+      await down();
+      host.selected = [];
+      await render();
+      await down();
+      expect(picked()).toEqual(['b', 'c']);
+
+      host.selected = [];
+      await render();
+      await focusRow(0);
+      await down();
+      await focusRow(0);
+      await press('ArrowDown', { shiftKey: true });
+      expect(picked()).toEqual(['a', 'b']);
+
+      host.rows = [host.rows[2], host.rows[1], host.rows[0]];
+      await render();
+      expect(document.activeElement).toBe(row(1));
+      host.selected = [];
+      await render();
+      await down();
+      expect(picked()).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('規格的鍵盤表', () => {
+    it('F2 打開輸入框；整列按 → 進格子', async () => {
+      await setup();
+      await focusRow();
+      await press('ArrowRight');
+      expect(document.activeElement).toBe(cell(0, 1));
+      await enterCell(0, 2);
+      await press('F2');
+      expect(input()!.value).toBe('1200');
+    });
+    it('Shift+Enter 存好移到上一個能改的，Shift+Tab 移到左邊', async () => {
+      await setup();
+      await edit(1, '5');
+      await press('Enter', { shiftKey: true });
+      expect(document.activeElement).toBe(cell(0, 2));
+      await edit(1, '6');
+      await press('Tab', { shiftKey: true });
+      expect(document.activeElement).toBe(cell(1, 1));
+      expect(host.commits.map((c) => c.value)).toEqual(['5', '6']);
+    });
+    for (const [kind, popup] of [['popover', 'dialog'], ['menu', 'menu']] as const) {
+      it(`${kind}：Enter 和空白鍵都會開`, async () => {
+        await setup({ extra: { kind } });
+        expect(cell(0, 2).getAttribute('aria-haspopup')).toBe(popup);
+        await enterCell(0, 2);
+        await press(' ');
+        await press('Enter');
+        expect(host.cellActions.map((a) => a.trigger)).toEqual(['space', 'enter']);
+      });
+    }
+    it('文字欄直接打字：打開並選取原本的字，第一個鍵不輸入（注音才接得上）', async () => {
+      await setup({ extra: { inputType: 'text', text: '原本' } });
+      await enterCell(0, 2);
+      expect((await press('j')).defaultPrevented).toBeTrue();
+      expect(input()!.value).toBe('原本');
+      expect([input()!.selectionStart, input()!.selectionEnd]).toEqual([0, 2]);
+    });
+  });
+
+  it('點到別的地方才送、頁面當場說失敗：值和原因都留在格子上，焦點不搶回來', async () => {
+    await setup({ reply: '不行' });
+    await edit(1, '9');
+    const before = el.querySelector<HTMLElement>('.before')!;
+    before.focus();
+    await render();
+    expect(document.activeElement).toBe(before);
+    expect(cell(1, 2).textContent).toContain('9');
+    expect(cell(1, 2).querySelector('.dt-error')).not.toBeNull();
+    expect(live()).toBe('乙 數量，儲存失敗：不行');
+  });
+
+  it('換排序後，錯誤提示跟著原本那一列', async () => {
+    await setup({ reply: '不行' });
+    await edit(1, '9');
+    el.querySelector<HTMLElement>('.before')!.focus();
+    await render();
+    const tip = (): DOMRect => document.querySelector('app-form-error-portal')!.getBoundingClientRect();
+    const gap = (): number => Math.round(tip().top - el.querySelector('.dt-error')!.getBoundingClientRect().top);
+    const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    await frames();
+    const [top, was] = [tip().top, gap()];
+    host.rows = [host.rows[0], host.rows[2], host.rows[1]];
+    await render();
+    await frames();
+    expect(tip().top).toBeGreaterThan(top + 20);
+    // 進場動畫會差幾 px
+    expect(Math.abs(gap() - was)).toBeLessThan(6);
+  });
+
+  describe('截斷的字', () => {
+    const long = '這是一段很長很長很長的名稱';
+    const columns: DataTableColumn<Row>[] = [
+      { key: 'name', label: '名稱', maxWidth: 4, cell: () => ({ text: long }) },
+      { key: 'sub', label: '補充', maxWidth: 4, cell: () => ({ text: '短', subText: `二${long}` }) },
+      { key: 'lock', label: '鎖住', maxWidth: 4, cell: () => ({ text: `三${long}`, lockedReason: '已結案' }) },
+      { key: 'ok', label: '沒截斷', maxWidth: 30, cell: () => ({ text: '短', lockedReason: '已結案' }) },
+    ];
+    const frame = (): Promise<void> => new Promise((r) => setTimeout(r, 60));
+    it('不多一個 Tab 停留點；從只看換過來也一樣，換回去才有', async () => {
+      await setup({ columns, interaction: 'none', selectable: false });
+      await frame();
+      expect(el.querySelectorAll('.dt-text--clip[tabindex="0"]').length).toBeGreaterThan(0);
+      for (const mode of ['cell', 'row'] as const) {
+        host.interaction = mode;
+        await render();
+        await frame();
+        expect(stops()).toEqual([row(0)]);
+        expect(el.querySelector('.dt-scroller')!.getAttribute('role')).toBeNull();
+      }
+      host.interaction = 'none';
+      await render();
+      await frame();
+      expect(el.querySelectorAll('.dt-text--clip[tabindex="0"]').length).toBeGreaterThan(0);
+    });
+    it('整列模式：停到一列時，提示有這一列全部被截斷的字；換列就換', async () => {
+      await setup({ columns, interaction: 'row' });
+      await focusRow(0);
+      expect(row(0).querySelectorAll('.dt-tip').length).toBe(1);
+      expect(row(0).querySelector('.dt-sr[id]')!.textContent).toBe(`${long}｜二${long}｜三${long}`);
+      await press('ArrowDown');
+      expect(row(0).querySelector('.dt-tip')).toBeNull();
+      expect(row(1).querySelector('.dt-tip')).not.toBeNull();
+    });
+    it('不能改又截斷：只有一個提示，全文和原因都有；沒截斷就只有原因', async () => {
+      await setup({ columns });
+      cell(0, 2).querySelector('.dt-text')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await render();
+      expect(cell(0, 2).querySelector('.dt-sr[id]')!.textContent).toBe(`三${long}｜已結案`);
+      await enterCell(0, 3);
+      expect(cell(0, 3).querySelector('.dt-sr[id]')!.textContent).toBe('已結案');
+    });
+  });
+
+  it('批次列出現時，外層捲得動就補回來，那一列不會跑掉', async () => {
+    await setup();
+    const box = document.createElement('div');
+    box.style.cssText = 'height:200px;overflow:auto';
+    el.replaceWith(box);
+    const tail = document.createElement('div');
+    tail.style.height = '1000px';
+    box.append(el, tail);
+    const top = row(1).getBoundingClientRect().top;
+    row(1).querySelector<HTMLElement>('button')!.click();
+    await render();
+    expect(el.querySelector<HTMLElement>('.dt-batch')!.offsetHeight).toBeGreaterThan(20);
+    expect(Math.abs(row(1).getBoundingClientRect().top - top)).toBeLessThan(1.5);
+    box.replaceWith(el);
+  });
+
+  it('只看的表格按「取消選取」：焦點到全選框，不掉到頁面上', async () => {
+    await setup({ interaction: 'none', selected: ['a'] });
+    // Safari 用滑鼠按按鈕不給焦點
+    (document.activeElement as HTMLElement).blur();
+    Array.from(el.querySelectorAll<HTMLElement>('.dt-batch button')).pop()!.click();
+    await render();
+    expect(document.activeElement).toBe(el.querySelector('thead [data-dt-select] button'));
+  });
+
   it('按鍵很快：上一格排著的捲動不會把畫面捲回去', async () => {
     await setup({ columns: ['a', 'b', 'c', 'd'].map((key) => ({ key, label: key, minWidth: 20, cell: () => ({ text: key }) })) });
     el.style.width = '700px';
@@ -473,10 +809,9 @@ describe('DataTableComponent 可以操作的表格', () => {
     expect(cell(0, 0).querySelector('.dt-tip')).toBeNull();
   });
 
-  it('儲存失敗時有還原鈕，按了回到原本的值，焦點在那一格；平常沒有', async () => {
+  it('輸入框有還原鈕：儲存失敗時按了回到原本的值，焦點在那一格', async () => {
     await setup({ reply: '不行' });
     await edit(0, '9');
-    expect(el.querySelector('.dt-undo')).toBeNull();
     await press('Enter');
     const undo = el.querySelector<HTMLButtonElement>('.dt-undo')!;
     expect(undo.getAttribute('aria-label')).toBe('還原成原本的值');

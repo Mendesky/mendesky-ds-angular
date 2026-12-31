@@ -140,6 +140,11 @@ export class ErrorTooltipDirective implements OnChanges, OnDestroy {
     this._closePortal();
   }
 
+  /** 掛的元素被搬到別的地方（例如清單重新排序）時叫：尺寸沒變的話，定位服務不會知道 */
+  reposition(): void {
+    this._overlayRef?.reposition();
+  }
+
   private _currentPlacement(): Placement {
     return this.errorPosition === 'top' ? 'top-start' : 'bottom-start';
   }

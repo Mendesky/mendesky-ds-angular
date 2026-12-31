@@ -14,9 +14,9 @@ import { SortState, nextSort } from '../sort-header/sort-header.model';
 import { SpinnerComponent } from '../spinner/spinner.component';
 import { StatusDotComponent } from '../status-dot/status-dot.component';
 import { DataTableCellContext, DataTableCellDirective } from './data-table-cell.directive';
-import { DataTableGrid, normalizeNumber } from './data-table-grid';
+import { DataTableGrid, GridPosition, normalizeNumber } from './data-table-grid';
 import { DataTableRowDirective } from './data-table-row.directive';
-import { DataTableTipDirective, tipOf } from './data-table-tip.directive';
+import { DataTableErrorDirective, DataTableTipDirective, errorOf, tipOf } from './data-table-tip.directive';
 import {
   DataTableBand, DataTableBatchAction, DataTableBatchEvent, DataTableCell, DataTableCellAction, DataTableCellCommit, DataTableCellKind,
   DataTableColumn, DataTableDensity, DataTableInteraction, DataTableLegendItem, DataTableState,
@@ -33,10 +33,13 @@ interface Draft {
 interface Edit {
   rowKey: string;
   columnKey: string;
-  /** 打開時輸入框裡的字 */
+  /** 輸入框裡現在的字，每打一個字就更新：輸入框可能隨那一列消失，不能等要送出時才去畫面上讀 */
   text: string;
   /** 還沒改之前的值，用來判斷有沒有改 */
   base: string;
+  /** 念給報讀聽的「哪一列 哪一欄」；送出時那一列可能已經不在 */
+  name: string;
+  number: boolean;
   /** 儲存失敗、焦點還在輸入框裡 */
   error?: string;
 }
@@ -86,7 +89,7 @@ interface HeaderCell<T> {
   selector: 'app-data-table',
   standalone: true,
   imports: [
-    NgTemplateOutlet, DataTableRowDirective, DataTableTipDirective, TooltipDirective, ErrorTooltipDirective, ButtonComponent, CheckboxComponent, EmptyStateComponent, IconComponent,
+    NgTemplateOutlet, DataTableRowDirective, DataTableTipDirective, DataTableErrorDirective, TooltipDirective, ErrorTooltipDirective, ButtonComponent, CheckboxComponent, EmptyStateComponent, IconComponent,
     SortHeaderComponent, SpinnerComponent, StatusDotComponent,
   ],
   templateUrl: './data-table.component.html',
@@ -196,14 +199,16 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   /** 捲到看不見的格子：先收起它的錯誤提示，不然會浮在別的地方 */
   private offscreen = new Set<string>();
   /** Shift 連續選取的起點，和開始之前已經選的 */
-  private range: { from: number; base: Set<string> } | null = null;
+  private range: { from: number; at: number; base: Set<string> } | null = null;
   /** 這次畫面更新前焦點在表格裡：更新把焦點弄掉的話要放回去 */
   private keepFocus = false;
   /** 正在更新畫面、或正在送出：這時輸入框失去焦點不算「點了外面」 */
   private busy = false;
   private batchHeight = 0;
-  /** 焦點是元件自己放到外框的 */
-  private parked = false;
+  /** 沒有列可停時（載入中、沒有資料），焦點先借放的地方，和原本的位置：資料回來時放回去 */
+  private lent: { el: Element | null; position: GridPosition } | null = null;
+  /** 畫面更新前表格的上緣，批次列出現、消失時用來補捲動 */
+  private topBefore = 0;
   private grid!: DataTableGrid;
   /** 每一列的版本：頁面給了新資料時全部加一，編輯、提示、錯誤只動到那一列（見 data-table-row.directive.ts） */
   private version = 0;
@@ -255,8 +260,15 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     }
     // 只換選取和批次按鈕時，沒變的列不用重算
     if (Object.keys(changes).some((name) => name !== 'selectedKeys' && name !== 'batchActions')) this.version++;
-    if (changes['selectedKeys']) this.selected = new Set(this.selectedKeys);
-    if (changes['ariaLabel'] && this.scrollerEl) this.measure();
+    if (changes['selectedKeys']) {
+      const next = new Set(this.selectedKeys);
+      // 頁面把剛送出去的選取傳回來不算改變；真的被頁面改了，連續選取就要重新起算
+      if (next.size !== this.selected.size || [...next].some((k) => !this.selected.has(k))) this.range = null;
+      this.selected = next;
+    }
+    if (changes['rows']) this.range = null;
+    this.dropDeadDrafts();
+    if ((changes['ariaLabel'] || changes['interaction']) && this.scrollerEl) this.measure();
     this.holdFocus();
   }
 
@@ -287,9 +299,18 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
         ['focusout', (e: FocusEvent) => this.onFocusOut(e)],
         ['keydown', (e: KeyboardEvent) => this.onKeydown(e)],
         ['click', (e: MouseEvent) => this.onClick(e)],
+        ['input', (e: Event) => { if (this.edit && e.target === this.editor) this.edit.text = (e.target as HTMLInputElement).value; }],
+        ['mouseover', (e: MouseEvent) => this.onHover(e.target as HTMLElement)],
         ['pointerup', (e: PointerEvent) => this.tipOn(e.target as HTMLElement)?.onPointerUp(e)],
       ];
       listeners.forEach(([type, fn]) => table.addEventListener(type, fn));
+      // Safari 用滑鼠按按鈕時不給焦點，批次列收起來後就不知道要把焦點接回表格
+      const hostEl = this.host.nativeElement as HTMLElement;
+      const focusBatch = (e: Event): void => {
+        const button = (e.target as HTMLElement).closest<HTMLElement>('.dt-batch button');
+        if (button && document.activeElement !== button) button.focus({ preventScroll: true });
+      };
+      hostEl.addEventListener('click', focusBatch, true);
       if (this.isGrid) this.grid.sync();
       scroller.addEventListener('scroll', measure, { passive: true });
       // 焦點離開外框後再量一次：不用捲了就拿掉 tabindex
@@ -310,6 +331,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
         scroller.removeEventListener('blur', measure);
         scroller.removeEventListener('focusin', reveal);
         listeners.forEach(([type, fn]) => table.removeEventListener(type, fn));
+        hostEl.removeEventListener('click', focusBatch, true);
       });
     });
   }
@@ -495,7 +517,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     const kind = cellMode ? cell.kind ?? 'view' : 'view';
     const id = this.id(this.rowKey(row), column.key);
     const draft = this.drafts.get(id);
-    const editing = this.edit?.rowKey === this.rowKey(row) && this.edit.columnKey === column.key;
+    const editing = cellMode && this.edit?.rowKey === this.rowKey(row) && this.edit.columnKey === column.key;
     const pending = !!cell.pending || (!!draft && !draft.error);
     const locked = cellMode ? cell.lockedReason ?? '' : '';
     return {
@@ -503,8 +525,8 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
       text: draft ? this.showDraft(cell, draft.value) : cell.text ?? '',
       operable: kind !== 'view' && !locked && !pending,
       error: editing ? this.edit!.error ?? '' : draft?.error ?? '',
-      // 會截斷的欄又不能改：全文和原因放在同一個提示，不要兩個疊在一起
-      tip: locked ? (column.maxWidth ? [cell.text, cell.subText, locked].filter(Boolean).join('｜') : locked) : this.hint?.id === id ? this.hint.text : '',
+      // 截斷又不能改：全文和原因放在同一個提示，不要兩個疊在一起
+      tip: [this.hint?.id === id ? this.hint.text : '', locked].filter(Boolean).join('｜'),
       tipOnHover: !!locked,
     };
   }
@@ -514,7 +536,8 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   isOffscreen(row: T, column: DataTableColumn<T>): boolean { return this.offscreen.has(this.id(this.rowKey(row), column.key)); }
 
   hasPopup(kind: DataTableCellKind): 'dialog' | 'menu' | null {
-    return kind === 'menu' ? 'menu' : kind === 'popover' || kind === 'trigger' ? 'dialog' : null;
+    // trigger 可能是換頁，不一定開視窗，不標
+    return kind === 'menu' ? 'menu' : kind === 'popover' ? 'dialog' : null;
   }
 
   /** 截斷文字的提示：可以操作的表格裡，截斷的字不能多一個 Tab 停留點（給了這個，提示就不會自己掛 tabindex） */
@@ -533,38 +556,76 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
 
   /** 畫面要更新了：記住焦點在不在表格裡。重新排序會搬動列，瀏覽器搬動時會把焦點弄掉 */
   private holdFocus(): void {
-    if (!this.isGrid) return;
     const now = document.activeElement;
+    if (this.batchEl) this.topBefore = this.tableEl.nativeElement.getBoundingClientRect().top;
+    // 只看的表格：只有批次列會自己消失
+    if (!this.isGrid) {
+      this.keepFocus ||= !!this.batchEl?.nativeElement.contains(now);
+      return;
+    }
     // 焦點在外框：只有元件自己放過去的（載入中沒有列可停）才接回列上，使用者點到空白處的不動
-    this.keepFocus ||= now === this.scrollerEl?.nativeElement ? this.parked : this.host.nativeElement.contains(now);
+    this.keepFocus ||= now === this.scrollerEl?.nativeElement ? this.lent?.el === now : this.host.nativeElement.contains(now);
     this.busy = this.keepFocus;
+  }
+
+  /** 批次列出現、消失：把捲動補回來，游標或手指下的那一列不會跑掉。表格自己捲不動就捲外層 */
+  private keepRowsInPlace(): void {
+    const h = this.batchEl?.nativeElement.offsetHeight ?? 0;
+    if (h === this.batchHeight) return;
+    this.batchHeight = h;
+    let left = this.tableEl.nativeElement.getBoundingClientRect().top - this.topBefore;
+    for (let el: Element | null = this.scrollerEl!.nativeElement; el && Math.abs(left) >= 1; el = el.parentElement) {
+      if (el !== document.scrollingElement && !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+      const before = el.scrollTop;
+      el.scrollBy({ top: left, behavior: 'instant' });
+      left -= el.scrollTop - before;
+    }
+  }
+
+  /** 輸入框開著，但焦點不在裡面：那一列不見了，或載入中焦點被移到別處。載入中、失敗時先留著，列可能會回來 */
+  private get strayEdit(): boolean {
+    return !!this.edit && (!this.isGrid || (this.view !== 'loading' && this.view !== 'error')) && document.activeElement !== this.editor;
   }
 
   private afterGridRender(): void {
     if (!this.grid) return;
-    // 批次列出現、消失時，捲得動就跟著捲，游標下的那一列不會跑掉
-    const h = this.batchEl?.nativeElement.offsetHeight ?? 0;
-    if (h !== this.batchHeight) {
-      this.scrollerEl!.nativeElement.scrollTop += h - this.batchHeight;
-      this.batchHeight = h;
-    }
-    if (!this.isGrid) return;
-    this.grid.sync();
-    if (!this.keepFocus) return;
+    this.keepRowsInPlace();
+    if (this.drafts.size || this.edit?.error) this.followErrors();
+    if (this.isGrid) this.grid.sync();
+    if (!this.keepFocus && (this.busy || !this.strayEdit)) return;
+    const keep = this.keepFocus;
     this.keepFocus = false;
     this.zone.runOutsideAngular(() => queueMicrotask(() => {
       this.busy = false;
-      const s = this.scrollerEl!.nativeElement;
-      const now = document.activeElement;
-      // 焦點還在，或頁面自己移走了：不搶
-      // 剛藏起來的批次列：瀏覽器要到下次重畫才把焦點拿掉，這時看起來還在按鈕上
-      const lost = !now || now === document.body || now === s || !!this.batchEl?.nativeElement.hidden && this.batchEl.nativeElement.contains(now);
-      if (!s.isConnected || !lost) return;
-      if (now !== s) this.parked = false;
-      if (this.editor) this.editor.focus({ preventScroll: true });
-      else if (this.grid.element()) this.grid.focus();
-      else if (now !== s) this.focusFrame();
+      if (!this.scrollerEl!.nativeElement.isConnected) return;
+      if (keep) this.restoreFocus();
+      // 沒人在用的輸入框不能留著：跟點了外面一樣，送出打好的值
+      if (this.strayEdit) this.zone.run(() => this.commit(false));
     }));
+  }
+
+  private restoreFocus(): void {
+    const s = this.scrollerEl!.nativeElement;
+    const now = document.activeElement;
+    const batch = this.batchEl?.nativeElement;
+    // 焦點還在，或頁面自己移走了：不搶
+    // 剛藏起來的批次列：瀏覽器要到下次重畫才把焦點拿掉，這時看起來還在按鈕上
+    const lost = !now || now === document.body || now === s || now === this.lent?.el || (!!batch?.hidden && batch.contains(now));
+    if (!lost) return;
+    const position = this.lent?.position ?? this.grid.position;
+    if (!this.isGrid) {
+      const all = this.tableEl.nativeElement.querySelector<HTMLElement>('thead [data-dt-select] button:not(:disabled)');
+      if (all) all.focus({ preventScroll: true });
+      else this.focusFrame();
+      return;
+    }
+    const rows = this.view === 'ready';
+    if (!rows && this.lent && now === this.lent.el) return;
+    this.grid.position = position;
+    if (this.editor) this.editor.focus({ preventScroll: true });
+    else if (this.grid.element()) this.grid.focus();
+    else this.focusFrame();
+    this.lent = rows ? null : { el: document.activeElement, position };
   }
 
   /** 沒有列、也沒有欄名可以停時，焦點先放在外框 */
@@ -574,8 +635,20 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     s.setAttribute('role', 'region');
     s.setAttribute('aria-label', this.ariaLabel);
     s.focus({ preventScroll: true });
-    this.parked = true;
   }
+
+  /** 列可能被搬動、推開了：下一次重畫前，錯誤提示跟著紅框走，看不見的先收起來 */
+  private followErrors(): void {
+    cancelAnimationFrame(this.following);
+    this.zone.runOutsideAngular(() => {
+      this.following = requestAnimationFrame(() => {
+        if (!this.scrollerEl!.nativeElement.isConnected) return;
+        this.checkOffscreen(this.vars.get('--dt-pin-w') ?? 0, this.vars.get('--dt-head-h') ?? 0);
+        this.tableEl.nativeElement.querySelectorAll('.dt-error').forEach((el) => errorOf(el)?.reposition());
+      });
+    });
+  }
+  private following = 0;
 
   /** 值沒變就不寫：變數會傳給每一格，寫一次整張表的樣式都要重算 */
   private setVar(name: string, px: number): void {
@@ -633,7 +706,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     const target = e.target as HTMLElement;
     const pos = this.grid.locate(target);
     if (!pos) return;
-    this.parked = false;
+    if (target !== this.lent?.el) this.lent = null;
     this.grid.position = pos;
     this.grid.sync();
     if (this.hint && this.hint.id !== this.id(pos.rowKey ?? '', pos.columnKey ?? '')) {
@@ -643,32 +716,66 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     }
     // 點了勾選框：焦點放回整列，方向鍵才接得下去
     if (pos.area === 'body' && target.closest('[data-dt-select]')) this.grid.focus();
-    else if (target.matches('th, td')) {
-      const full = this.clippedText(target);
-      if (full && pos.rowKey && pos.columnKey && !this.current()?.view.tip) this.showHint(pos.rowKey, pos.columnKey, full);
-      else this.tipOn(target)?.onFocus();
-    }
+    else if (pos.rowKey && target.matches('th, td, tr')) this.showFullText(pos.rowKey, target);
   }
 
-  private showHint(rowKey: string, columnKey: string, text: string): void {
+  /** 停到的地方有被截斷的字就顯示全文。整列模式進不了格子，整列的全文放在同一個提示，掛在第一個被截斷的格子 */
+  private showFullText(rowKey: string, target: HTMLElement): void {
+    if (target.matches('tr') && this.interaction !== 'row') return;
+    const full = this.clippedText(target);
+    const cell = target.matches('tr') ? this.clipped(target)[0]?.closest<HTMLTableCellElement>('th, td') : target as HTMLTableCellElement;
+    const column = cell && this.columns[cell.cellIndex - (this.selectable ? 1 : 0)];
+    if (full && column) this.showHint(rowKey, column.key, full);
+    else this.tipOn(target)?.onFocus();
+  }
+
+  /** 滑過不能改又被截斷的格子：原因的提示先補上全文 */
+  private onHover(target: HTMLElement): void {
+    if (this.interaction !== 'cell') return;
+    const cell = target.closest<HTMLElement>('th, td');
+    if (cell === this.hovered) return;
+    this.hovered = cell;
+    if (!cell?.querySelector('.dt-tip')) return;
+    const full = this.clippedText(cell);
+    const pos = full ? this.grid.locate(cell) : null;
+    if (pos?.rowKey && pos.columnKey) this.setHint(pos.rowKey, pos.columnKey, full);
+  }
+  private hovered: HTMLElement | null = null;
+
+  private setHint(rowKey: string, columnKey: string, text: string): void {
+    const id = this.id(rowKey, columnKey);
+    if (this.hint?.id === id && this.hint.text === text) return;
     this.zone.run(() => {
-      this.hint = { id: this.id(rowKey, columnKey), text };
+      if (this.hint) this.touch(this.rowKeyOf(this.hint.id));
+      this.hint = { id, text };
       this.touch(rowKey);
       this.cdr.detectChanges();
     });
-    this.tipOn(this.grid.element()!)?.onFocus();
   }
 
-  /** 這一格被截斷的字，兩行都截斷就都給；沒有截斷是空字串 */
-  private clippedText(cell: HTMLElement): string {
-    return Array.from(cell.querySelectorAll<HTMLElement>('.dt-text--clip'))
-      .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent!.trim()).join('｜');
+  private showHint(rowKey: string, columnKey: string, text: string): void {
+    this.setHint(rowKey, columnKey, text);
+    this.hintTip()?.onFocus();
   }
+
+  private hintTip(): TooltipDirective | undefined {
+    if (!this.hint) return undefined;
+    const [rowKey, columnKey] = this.hint.id.split('\u0000');
+    return tipOf(this.grid.cell(this.rows.findIndex((r) => this.rowKey(r) === rowKey), columnKey));
+  }
+
+  private clipped(el: HTMLElement): HTMLElement[] {
+    return Array.from(el.querySelectorAll<HTMLElement>('.dt-text--clip')).filter((t) => t.scrollWidth > t.clientWidth + 1);
+  }
+
+  /** 被截斷的字，好幾段就都給；沒有截斷是空字串 */
+  private clippedText(el: HTMLElement): string { return this.clipped(el).map((t) => t.textContent!.trim()).join('｜'); }
 
   private onFocusOut(e: FocusEvent): void {
     if (!this.isGrid) return;
     const target = e.target as HTMLElement;
     this.tipOn(target)?.onHide();
+    this.hintTip()?.onHide();
     // 切到別的視窗不算離開，回來時焦點還在輸入框
     if (target !== this.editor || this.busy || !this.edit || !document.hasFocus()) return;
     this.zone.run(() => this.commit(false));
@@ -679,6 +786,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   private onKeydown(e: KeyboardEvent): void {
     // 輸入法選字中的按鍵一律不處理
     if (!this.isGrid || e.isComposing || e.keyCode === 229) return;
+    this.lent = null;
     const target = e.target as HTMLElement;
     if (target === this.editor) return this.onEditorKey(e);
     const pos = this.grid.locate(target);
@@ -702,7 +810,6 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
       return true;
     }
     if (mod || e.altKey) return false;
-    if (!e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) this.range = null;
 
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (head) {
@@ -741,9 +848,11 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     if (c?.view.kind !== 'edit') return false;
     if (e.key === 'F2') return this.activate('enter');
     if (e.key.length !== 1 || !c.view.operable) return false;
-    // 直接打字：取代原本的值。數字欄只收數字和負號、小數點
-    if (c.view.cell.inputType === 'number' && !/[\d.-]/.test(e.key.normalize('NFKC'))) return false;
-    this.zone.run(() => this.startEdit(c.rowKey, c.column, e.key));
+    // 直接打數字：取代原本的值，只收數字和負號、小數點
+    // 文字欄只打開輸入框、選取原本的字，這個鍵不輸入：焦點在格子上時輸入法接不到第一個鍵，注音會變成英文字母
+    const number = c.view.cell.inputType === 'number';
+    if (number && !/[\d.-]/.test(e.key.normalize('NFKC'))) return false;
+    this.zone.run(() => this.startEdit(c.rowKey, c.column, number ? e.key : undefined));
     return true;
   }
 
@@ -752,7 +861,8 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
       this.grid.toRow();
       return true;
     }
-    if (this.selected.size) {
+    // 選取的列都被篩掉時，畫面上看不出有選取，不要讓這次 Esc 像沒反應
+    if (this.chosen.length) {
       this.zone.run(() => this.setSelected([]));
       return true;
     }
@@ -824,7 +934,8 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
 
   // ── 選取 ──────────────────────────────
 
-  private setSelected(keys: Iterable<string>): void {
+  private setSelected(keys: Iterable<string>, extending = false): void {
+    if (!extending) this.range = null;
     this.holdFocus();
     this.selected = new Set(keys);
     this.selectedKeysChange.emit([...this.selected]);
@@ -853,30 +964,35 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   private extend(step: number): void {
     const from = this.grid.rowIndex();
     if (from + step < 0 || from + step >= this.rows.length) return;
-    this.range ??= { from, base: new Set(this.selected) };
+    // 上次連續選取停的不是這一列：使用者移到別的地方了，從這一列重新起算
+    if (this.range?.at !== from) this.range = { from, at: from, base: new Set(this.selected) };
+    const range = this.range!;
     this.grid.moveRow(step);
-    const to = this.grid.rowIndex();
-    const [a, b] = [Math.min(this.range.from, to), Math.max(this.range.from, to)];
-    const { base } = this.range;
-    this.zone.run(() => this.setSelected([...base, ...this.rows.slice(a, b + 1).map(this.rowKey)]));
+    const to = range.at = this.grid.rowIndex();
+    const [a, b] = [Math.min(range.from, to), Math.max(range.from, to)];
+    this.zone.run(() => this.setSelected([...range.base, ...this.rows.slice(a, b + 1).map(this.rowKey)], true));
   }
 
   // ── 編輯 ──────────────────────────────
 
   private startEdit(rowKey: string, column: DataTableColumn<T>, typed?: string): void {
+    // 同時只能有一個輸入框
+    if (this.edit) this.commit(false);
     const row = this.rowOf(rowKey);
     if (!row) return;
     const cell = this.cellOf(column, row);
     const raw = cell.value ?? cell.text ?? '';
     const base = cell.inputType === 'number' ? normalizeNumber(raw) : raw;
     const draft = this.drafts.get(this.id(rowKey, column.key));
-    this.edit = { rowKey, columnKey: column.key, base, text: typed ?? draft?.value ?? base, error: draft?.error };
+    this.edit = { rowKey, columnKey: column.key, base, text: typed ?? draft?.value ?? base, error: draft?.error,
+      name: `${this.labelOf(row)} ${column.label}`, number: cell.inputType === 'number' };
     this.touch(rowKey);
     this.busy = true;
     this.cdr.detectChanges();
     this.busy = false;
     const input = this.editor!;
-    input.focus({ preventScroll: true });
+    // 觸控裝置會跳出鍵盤：讓瀏覽器自己把輸入框捲到鍵盤上面
+    input.focus({ preventScroll: !matchMedia('(pointer: coarse)').matches });
     if (typed === undefined) input.select();
     else input.setSelectionRange(input.value.length, input.value.length);
   }
@@ -893,7 +1009,10 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
       const back = e.shiftKey;
       const next = e.key === 'Enter' ? this.nextEditable(back ? -1 : 1) : this.neighbour(back ? -1 : 1);
       this.zone.run(() => {
-        if (this.commit(true)) this.grid.toCell(next.rowKey, next.columnKey);
+        if (!this.commit(true)) return;
+        // 頁面收到值就把焦點移走（例如跳出確認視窗）：不搶回來
+        const now = document.activeElement;
+        if (!now || now === document.body || this.host.nativeElement.contains(now)) this.grid.toCell(next.rowKey, next.columnKey);
       });
     } else {
       // 方向鍵、Home 這類留給輸入框自己用
@@ -923,12 +1042,10 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
    */
   private commit(stay: boolean): boolean {
     const edit = this.edit!;
-    const row = this.rowOf(edit.rowKey);
-    const column = this.columnOf(edit.columnKey);
+    const { text, name } = edit;
     const id = this.id(edit.rowKey, edit.columnKey);
-    const text = this.editor!.value;
-    const value = row && column && this.cellOf(column, row).inputType === 'number' ? normalizeNumber(text) : text;
-    if (value === edit.base || !row || !column) {
+    const value = edit.number ? normalizeNumber(text) : text;
+    if (value === edit.base) {
       this.drafts.delete(id);
       this.closeEditor();
       return true;
@@ -937,7 +1054,6 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     let now = true;
     let done = false;
     let failed = '';
-    const name = `${this.labelOf(row)} ${column.label}`;
     const complete = (error?: string | null): void => {
       if (done) return;
       done = true;
@@ -950,6 +1066,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
         if (error) this.drafts.set(id, { value, error });
         else this.drafts.delete(id);
         if (error) this.say(`${name}，儲存失敗：${error}`);
+        this.dropDeadDrafts();
         this.touch(edit.rowKey);
       });
     };
@@ -959,7 +1076,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     now = false;
     if (failed) this.say(`${name}，儲存失敗：${failed}`);
     if (failed && stay) {
-      this.edit = { ...edit, text, error: failed };
+      this.edit = { ...edit, error: failed };
       this.touch(edit.rowKey);
       return false;
     }
@@ -968,6 +1085,22 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     else this.drafts.set(id, draft);
     this.closeEditor();
     return true;
+  }
+
+  /** 沒存成的值，格子後來變成不能改了：使用者沒辦法重試也沒辦法還原，直接拿掉，顯示頁面給的值 */
+  private dropDeadDrafts(): void {
+    this.drafts.forEach((draft, id) => {
+      if (!draft.error) return;
+      const [rowKey, columnKey] = id.split('\u0000');
+      const row = this.rowOf(rowKey);
+      const column = this.columnOf(columnKey);
+      // 列暫時不在畫面上：留著，回來時還看得到
+      if (this.interaction === 'cell' && (!row || !column)) return;
+      const cell = row && column && this.cellOf(column, row);
+      if (this.interaction === 'cell' && cell && cell.kind === 'edit' && !cell.lockedReason) return;
+      this.drafts.delete(id);
+      this.touch(rowKey);
+    });
   }
 
   /** 下一個（或上一個）可以改的格子，會跨列；沒有就留在原本那格 */

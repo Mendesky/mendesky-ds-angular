@@ -52,7 +52,9 @@ export class DataTableGrid {
   private head(): { key: string | null; el: HTMLElement }[] {
     const out: { key: string | null; el: HTMLElement }[] = [];
     const add = (key: string | null, th: HTMLElement | null): void => {
-      if (th) out.push({ key, el: th.querySelector<HTMLElement>('button') ?? th });
+      const el = th?.querySelector<HTMLButtonElement>('button') ?? th;
+      // 停用的全選框（沒有資料時）停不到，留著會讓整張表沒有 Tab 停留點
+      if (el && !(el as HTMLButtonElement).disabled) out.push({ key, el });
     };
     const ths = Array.from(this.host.table.tHead?.querySelectorAll<HTMLElement>('th[data-dt-col], td[data-dt-select]') ?? []);
     if (this.host.selectable()) add(SELECT, ths.find((t) => t.hasAttribute('data-dt-select')) ?? null);
@@ -63,12 +65,14 @@ export class DataTableGrid {
   /** 目前該停的元素。沒有資料列時停在表頭第一個能按的 */
   element(): HTMLElement | null {
     const { area, rowKey, columnKey } = this.position;
-    if (area === 'head' || !this.row(0)) {
-      const head = this.head();
-      return (area === 'head' ? head.find((h) => h.key === columnKey) : null)?.el
-        ?? head.find((h) => h.el instanceof HTMLButtonElement)?.el ?? null;
-    }
     const keys = this.host.rowKeys();
+    // 用資料判斷有沒有列，不看畫面：載入中畫面上的列是骨架，不能停
+    if (area === 'head' || !keys.length) {
+      const head = this.head();
+      const found = (area === 'head' ? head.find((h) => h.key === columnKey) : undefined) ?? head.find((h) => h.el instanceof HTMLButtonElement);
+      // 停著的那一欄被拿掉、又沒有別的能按：有資料就回到列上
+      if (found || !keys.length) return found?.el ?? null;
+    }
     const known = rowKey !== null && keys.includes(rowKey);
     const i = this.rowIndex();
     // 原本那一列不在了：停在第一列，不停在格子

@@ -15,7 +15,7 @@ export type DataTableInteraction = 'none' | 'row' | 'cell';
 /**
  * 一格按下去做什麼（interaction 是 cell 時才有作用）：
  * view＝沒有動作；edit＝在格子裡改字；toggle＝馬上記錄；popover、menu＝打開浮層、選單；
- * trigger＝打開確認視窗，只接受 Enter 和點擊，按空白鍵不動作，避免誤觸
+ * trigger＝會離開這張表的動作（打開確認視窗、換頁），只接受 Enter 和點擊，按空白鍵不動作，避免誤觸
  */
 export type DataTableCellKind = 'view' | 'edit' | 'toggle' | 'popover' | 'menu' | 'trigger';
 
@@ -37,7 +37,7 @@ export interface DataTableCell {
   todo?: boolean;
   /** 有值就是不能改：前面加鎖，滑過或鍵盤停到時顯示這句原因 */
   lockedReason?: string;
-  /** 存檔中：轉圈，暫時不能操作。格子裡改字的存檔由元件自己顯示，這個給 toggle、popover 這類用 */
+  /** 存檔中：轉圈，暫時不能操作。格子裡改字的存檔由元件自己顯示，這個給 toggle、popover 這類用；要寫在那一列的資料裡 */
   pending?: boolean;
   /** kind 是 edit 時，輸入框裡的值；沒給就用 text */
   value?: string;
@@ -64,6 +64,7 @@ export interface DataTableCellCommit {
   /**
    * 一定要呼叫，不然這一格會一直是存檔中。
    * 成功：先更新 rows，再呼叫 complete()。失敗：complete('原因')，輸入的值會留著。
+   * 失敗時那一列已經不在 rows 裡（換頁、篩掉）：畫面上沒有地方顯示原因，頁面要自己通知使用者。
    */
   complete: (error?: string | null) => void;
 }
@@ -105,7 +106,11 @@ export interface DataTableColumn<T = unknown> {
   sortable?: boolean;
   /** 第一次點這一欄時的排序方向，預設升冪；數量、日期常用 desc */
   defaultSortDir?: 'asc' | 'desc';
-  /** 這一格的內容。每次畫面更新都會呼叫，不要在裡面做重的計算 */
+  /**
+   * 這一格的內容，只能用傳進來的這一列決定，不要在裡面做重的計算。
+   * 可以操作的表格只在 rows、columns 換新或這一列有變時才呼叫：讀了別的變數或 signal，它變了畫面不會跟著變。
+   * 存檔中（pending）也一樣，要放進那一列的資料。
+   */
   cell?: (row: T) => DataTableCell;
 }
 

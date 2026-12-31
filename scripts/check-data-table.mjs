@@ -1,6 +1,8 @@
 // 資料表格：用真的鍵盤和滑鼠操作一遍，三種瀏覽器都跑。單元測試只在 Chrome 跑，量不到這些：
 //   - 整張表只有一個 Tab 停留點（Firefox 會讓捲得動的外框自己多停一次）
-//   - 焦點框有圓角、對比到 3:1；整列的框左右兩端都有
+//   - 焦點框有圓角、對比到 3:1；整列的框左右兩端都有；表頭的三種（全選框、排序按鈕、欄名）同一個顏色
+//   - 用滑鼠按「取消選取」後焦點回到表格（Safari 點按鈕不給焦點）
+//   - 現在該做的點狀底線真的畫得出來，截斷的字也有（Safari 不認得簡寫，截斷會裁掉）
 //   - 有錯誤提示的格子捲到看不見時，提示收起來；紅框不蓋到固定欄上
 //   - 用鍵盤移到的格子不會被表頭、固定欄蓋住
 //
@@ -66,8 +68,45 @@ for (const [name, kind] of Object.entries({ chromium, firefox, webkit })) {
     expect(`${theme} 一格的焦點框`, [cell.left, cell.right, ...cell.r], ['2px', '2px', '4px', '4px']);
     const c = contrast(parse(cell.color), parse(cell.bg));
     if (!(c >= 3)) failures.push(`${name} ${theme} 焦點框對比只有 ${c.toFixed(2)}`);
+    // 表頭：全選框、排序按鈕、不能排序的欄名，焦點框同一個顏色
+    await press(page, 'Escape', 'Home', 'ArrowUp');
+    const heads = await page.evaluate(() => Array.from(document.querySelectorAll('thead [data-dt-select], thead [data-dt-col]')).length);
+    const colors = new Set();
+    await press(page, 'Home');
+    for (let i = 0; i < heads; i++) {
+      colors.add(await page.evaluate(() => { const c = getComputedStyle(document.activeElement); return `${c.outlineStyle} ${c.outlineWidth} ${c.outlineColor}`; }));
+      await press(page, 'ArrowRight');
+    }
+    expect(`${theme} 表頭焦點框的顏色`, [...colors], [`solid 2px ${cell.color}`]);
     await page.close();
   }
+
+  // ── 滑鼠按「取消選取」──
+  page = await open('cells');
+  await page.locator('tbody [data-dt-select] button').nth(1).click();
+  await page.locator('.dt-batch__clear button').click();
+  await page.waitForFunction(() => document.querySelector('.dt-batch').hidden);
+  expect('取消選取後的焦點', await page.evaluate(() => !!document.activeElement.closest('table')), true);
+
+  // ── 點狀底線：拿掉底線前後，字下面那一條有沒有差 ──
+  for (const clip of [false, true]) {
+    const shot = async () => {
+      const r = await page.evaluate((c) => {
+        const t = document.querySelector('.dt-line--todo .dt-text');
+        t.classList.toggle('dt-text--clip', c);
+        const b = t.getBoundingClientRect();
+        return { x: Math.floor(b.left), y: Math.floor(b.top + 16), width: Math.ceil(b.width), height: 10 };
+      }, clip);
+      return (await page.screenshot({ clip: r, animations: 'disabled' })).toString('base64');
+    };
+    await page.mouse.move(0, 0);
+    const on = await shot();
+    await page.addStyleTag({ content: '.dt-line--todo .dt-text { text-decoration-color: transparent !important }' }).then((h) => h.evaluate((e) => { e.id = 'off'; }));
+    const off = await shot();
+    await page.evaluate(() => document.getElementById('off').remove());
+    if (on === off) failures.push(`${name} 現在該做的底線沒畫出來${clip ? '（截斷的字）' : ''}`);
+  }
+  await page.close();
 
   // ── 捲動 ──
   page = await open('many-cells');
@@ -79,9 +118,19 @@ for (const [name, kind] of Object.entries({ chromium, firefox, webkit })) {
   await page.evaluate(() => { document.querySelector('.dt-scroller').scrollLeft = 900; });
   await tip.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => failures.push(`${name} 格子捲出去了，錯誤提示還在`));
   const covered = await page.evaluate(() => {
-    const box = document.querySelector('.dt-error').closest('tr').querySelector('th.dt-pin');
+    // 紅框平常不擋滑鼠，elementFromPoint 點不到它：先讓它點得到，才量得出誰在上面
+    const error = document.querySelector('.dt-error');
+    error.style.pointerEvents = 'auto';
+    const box = error.closest('tr').querySelector('th.dt-pin');
     const r = box.getBoundingClientRect();
-    return [2, 20, r.width - 4].every((x) => box.contains(document.elementFromPoint(r.left + x, r.top + 6)));
+    // 紅框要正好在固定欄底下，不然量了也沒意義
+    const scroller = document.querySelector('.dt-scroller');
+    const e = error.getBoundingClientRect();
+    scroller.scrollLeft += (e.left + e.right) / 2 - (r.left + r.right) / 2;
+    const m = error.getBoundingClientRect();
+    const hit = document.elementFromPoint((m.left + m.right) / 2, (m.top + m.bottom) / 2);
+    error.style.pointerEvents = '';
+    return m.right > r.left && m.left < r.right && box.contains(hit);
   });
   if (!covered) failures.push(`${name} 固定欄被蓋住`);
   await press(page, 'End');

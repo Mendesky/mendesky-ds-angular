@@ -1,4 +1,5 @@
 import { Directive, ElementRef, inject } from '@angular/core';
+import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 
 const tips = new WeakMap<Element, TooltipDirective>();
@@ -17,3 +18,13 @@ export function tipOf(cell: Element | null | undefined): TooltipDirective | unde
   const el = cell?.querySelector('.dt-tip') ?? cell?.querySelector('[dtTip]');
   return el ? tips.get(el) : undefined;
 }
+
+const errors = new WeakMap<Element, ErrorTooltipDirective>();
+
+/** 表格內部用：從紅框找到它的錯誤提示。列被搬動時，提示不會自己跟著走，要表格叫它重新定位 */
+@Directive({ selector: '[dtError]', standalone: true })
+export class DataTableErrorDirective {
+  constructor() { errors.set(inject<ElementRef<Element>>(ElementRef).nativeElement, inject(ErrorTooltipDirective)); }
+}
+
+export function errorOf(el: Element): ErrorTooltipDirective | undefined { return errors.get(el); }
