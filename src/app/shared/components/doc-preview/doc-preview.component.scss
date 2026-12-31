@@ -71,6 +71,21 @@ $leave: 300ms;
   border-radius: var(--radious\/sm, 4px);
 }
 
+/* 鍵盤焦點框：檢視視窗後面是什麼顏色不一定，框的裡外各墊一圈 --surface/card，框對它才有 3:1。
+   墊的寬度＝框的間距 2px＋框 2px＋外面再露出來的寬度 */
+.doc-preview-viewport {
+  @include mx.focus-ring;
+
+  &:focus-visible { box-shadow: 0 0 0 6px var(--surface\/card, #ffffff); }
+}
+
+.doc-preview-nav app-icon-btn {
+  display: inline-flex;
+  border-radius: 99px;
+
+  &:has(:focus-visible) { box-shadow: 0 0 0 6px var(--surface\/card, #ffffff); }
+}
+
 /* 浮動導覽列 */
 .doc-preview-nav {
   position: fixed;
