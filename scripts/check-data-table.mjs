@@ -28,6 +28,14 @@ for (const [name, kind] of Object.entries({ chromium, firefox, webkit })) {
     return page;
   };
   const press = async (page, ...keys) => { for (const k of keys) await page.keyboard.press(k); };
+  /** 每 100ms 看一次有沒有出現（或消失）。不用 locator.waitFor：Firefox 偶爾東西已經在畫面上，它還是等到逾時 */
+  const until = async (page, locator, want) => {
+    for (let i = 0; i < 150; i++) {
+      if (await locator.isVisible() === want) return true;
+      await page.waitForTimeout(100);
+    }
+    return false;
+  };
   /** 焦點在哪：列名／第幾格（列＝null）／是不是輸入框 */
   const at = (page) => page.evaluate(() => {
     const e = document.activeElement;
@@ -48,7 +56,7 @@ for (const [name, kind] of Object.entries({ chromium, firefox, webkit })) {
   await press(page, 'ControlOrMeta+a', '-', '5', 'Enter');
   expect('當場失敗留在輸入框', await at(page), ['倉庫盤點', 4, true]);
   // 畫面上只有提示是這句（報讀用的字前面多了「儲存失敗：」）
-  await page.getByText('預算要是 0 以上的數字', { exact: true }).waitFor({ timeout: 10000 }).catch(() => failures.push(`${name} 失敗的提示沒出現`));
+  if (!await until(page, page.getByText('預算要是 0 以上的數字', { exact: true }), true)) failures.push(`${name} 當場失敗的提示沒出現`);
   await page.close();
 
   // ── 焦點框 ──
@@ -114,9 +122,9 @@ for (const [name, kind] of Object.entries({ chromium, firefox, webkit })) {
   expect('捲得動時外框不多停一次', await at(page), ['春季網站改版', null, false]);
   await press(page, 'ArrowDown', 'Enter', 'ArrowRight', 'ArrowRight', '9', '9', '9', 'Enter');
   const tip = page.getByText('連線中斷，請再試一次', { exact: true });
-  await tip.waitFor({ timeout: 10000 });
+  if (!await until(page, tip, true)) failures.push(`${name} 之後才失敗的提示沒出現`);
   await page.evaluate(() => { document.querySelector('.dt-scroller').scrollLeft = 900; });
-  await tip.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => failures.push(`${name} 格子捲出去了，錯誤提示還在`));
+  if (!await until(page, tip, false)) failures.push(`${name} 格子捲出去了，錯誤提示還在`);
   const covered = await page.evaluate(() => {
     // 紅框平常不擋滑鼠，elementFromPoint 點不到它：先讓它點得到，才量得出誰在上面
     const error = document.querySelector('.dt-error');

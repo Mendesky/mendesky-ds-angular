@@ -453,6 +453,28 @@ describe('DataTableComponent 可以操作的表格', () => {
       await press('Enter');
       expect(host.commits.map((c) => [c.rowKey, c.value])).toEqual([['b', '77'], ['c', '55']]);
     });
+    for (const [how, reply] of [['還在存', undefined], ['存好了', null], ['沒存成', '不行']] as const) {
+      it(`那一列不見又回來（${how}）：只送一次、送對列，不會自己再送`, async () => {
+        await setup({ reply });
+        await edit(1, '77');
+        const all = host.rows;
+        for (let i = 0; i < 2; i++) {
+          host.rows = all.filter((r) => r.id !== 'b');
+          await render();
+          await render();
+          host.rows = [...all].reverse();
+          await render();
+          await render();
+        }
+        expect(host.commits.map((c) => [c.rowKey, c.columnKey, c.value])).toEqual([['b', 'qty', '77']]);
+        expect(input()).toBeNull();
+        const back = cell(1, 2);
+        expect(back.textContent!.includes('77')).toBe(reply !== null);
+        expect(!!back.querySelector('.dt-error')).toBe(!!reply);
+        expect(cell(0, 2).textContent).not.toContain('77');
+        expect(cell(2, 2).textContent).not.toContain('77');
+      });
+    }
     it('沒改就不見：不送', async () => {
       await setup();
       await enterCell(1, 2);
