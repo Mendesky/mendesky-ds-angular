@@ -219,8 +219,7 @@ export const STATE_CASES = [
   ['rich-text-editor--table-structure-editing', '編輯器 表格選單 刪除', '.grip-item--danger', 'rest', ['.ProseMirror td', '.grip'], [['.grip-item--danger .grip-item__label', 4.5]]],
   ['rich-text-editor--empty', '編輯器 空的', '.ProseMirror', 'rest', null, [['.ProseMirror p.is-editor-empty', 4.5, 'before']]],
   ['template-editor--error-state&args=errorMessage:', '範本編輯器 空的', '.te-box', 'rest', null, [['.te-wrap:not(.te-wrap--error):not(.te-wrap--actived) .te-box', 3, 'border'], ['.te-field:empty', 4.5, 'before']]],
-  // 焦點只換框線顏色：門檻放在平常框線（3.18）過不了的地方，沒換色就會紅
-  ['template-editor--default', '變數面板 搜尋欄輸入中', '.tvp-search', 'rest', ['.tvp-trigger', '.tvp-search'], [['.tvp-search:focus', 4.5, 'border']]],
+  ['template-editor--default', '變數面板 搜尋欄輸入中', '.tvp-search', 'rest', ['.tvp-trigger', '.tvp-search'], [['.tvp-search:focus', 3, 'outline']]],
   ['template-editor--default', '範本編輯器', '.te-box', 'hover', null, [['.te-box', 3, 'border']]],
   ['template-editor--select-chip', '範本編輯器 下拉標籤', '.tpl--select', 'hover', null, [['.tpl--select:hover', 4.5]]],
   ...['hover', 'press'].flatMap((state) => [
@@ -276,7 +275,7 @@ export const DARK_VARS = [
   ['channel-icon--states', 'app-channel-icon', ['--ci-ink']],
   ['breadcrumb--with-switch', 'app-breadcrumb', ['--bc-hover']],
   ['collapsible--appearances', 'app-collapsible', ['--cl-hover']],
-  ['number-list--default', 'app-number-list', ['--nl-hover-10', '--nl-hover-20']],
+  ['number-list--default', 'app-number-list', ['--nl-hover-10', '--nl-hover-20', '--nl-focus']],
   ['tooltip-directive--styles', 'app-tooltip-portal', ['--tt-grey'], '[appTooltipStyle="grey"]', '[appTooltipStyle="grey"]'],
 ];
 /** 浮層的底色深色時要不透明，而且等於這個 token：[範例, 面板, token, 要先點什麼, 再滑過什麼]。

@@ -132,7 +132,9 @@
    - 按下（2026-12-08 使用者選「乙 按下再深一階」）：綠、紅 toast 疊 36% 黑（綠 #355319 白字 8.74:1、紅 #812e2e 8.88:1）；
      白底 toast 疊 26% 黑 #bdbdbd，字改 #333333（6.73:1；#535353 在 #bdbdbd 上只有 4.09:1）。原本疊 26% 白，白字只有 2.9:1、3.07:1。
    - 白底 toast（loading、running）的按鈕字用次要字色 #535353：白底 7.69:1、滑過的 #d1d1d1 上 5.04:1（原本 #686868 只有 3.65:1）。
-   - 鍵盤焦點：框畫在按鈕裡面、離邊緣 4px。按鈕貼齊 toast 邊緣，框畫在外面會落到頁面底色上看不到。
+   - 鍵盤焦點：框畫在按鈕裡面、離邊緣 2px，四角都是圓的。按鈕貼齊 toast 邊緣，框畫在外面會落到頁面底色上看不到。
+     框由 ::after 畫，不用按鈕自己的 outline：outline 跟著按鈕的圓角走，按鈕左邊貼著分隔線是直角，框的左邊也會是直角；
+     改按鈕左邊的圓角，分隔線和變深的底色會跟著彎。
      綠、紅 toast：白框，底色跟滑過一樣變深（白框 6.23:1、6.39:1）。
      白底 toast：焦點藍框，底色維持白（3.08:1）；藍框在滑過的灰底上只有 2.02:1，所以焦點和滑過同時發生時以焦點為準。 */
 .toast__action {
@@ -150,11 +152,20 @@
   padding: 0 16px;
   border-radius: 0 10px 10px 0;
   cursor: pointer;
+  position: relative; /* 焦點框以按鈕定位 */
   transition: background-color 150ms var(--ease-enter);
 
   &:focus-visible {
-    outline: 2px solid #ffffff;
-    outline-offset: -4px;
+    outline: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: var(--radious\/sm, 4px) 6px 6px var(--radious\/sm, 4px); /* 右邊＝toast 的 10px 減內縮的 4px，跟 toast 的弧線平行 */
+      outline: 2px solid var(--toast-action-ring, #ffffff);
+      pointer-events: none;
+    }
   }
 }
 
@@ -179,8 +190,8 @@
 
   /* 寫在 :hover 後面、具體度相同：焦點和滑過同時發生時以焦點為準 */
   &:focus-visible {
+    --toast-action-ring: var(--focus-ring-color, #3a9ccd);
     background: transparent;
-    outline-color: var(--focus-ring-color, #3a9ccd);
   }
 
   &:active {
@@ -217,6 +228,8 @@
     margin: -6px -10px -6px 0;
     padding: 0 12px;
     border-radius: 0 8px 8px 0;
+
+    &:focus-visible::after { border-radius: var(--radious\/sm, 4px); }
   }
 }
 

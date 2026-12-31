@@ -18,6 +18,8 @@
     border-color 150ms var(--ease-enter),
     background-color 150ms var(--ease-enter);
 
+  @include mx.focus-ring; // 原本是瀏覽器內建的外框
+
   &:not(.upload-dropzone--disabled):hover,
   &.upload-dropzone--drag-over {
     border-color: var(--button\/action, #3a9ccd);

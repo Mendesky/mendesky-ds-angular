@@ -1,7 +1,8 @@
 <div class="tabs" [class.tabs--pill]="appearance === 'pill'" [class.tabs--equal]="layout === 'equal'">
   <!-- 可視區：頁籤列左右捲動，兩顆箭頭疊在它上面、不跟著捲。箭頭只給滑鼠用：不在 Tab 順序、報讀不念 -->
   <div class="tabs__viewport" #viewport>
-    <div class="tabs__list" #list role="tablist" [attr.aria-label]="ariaLabel" (focusin)="onFocusIn($event)" (mousedown)="onListMousedown($event)">
+    <!-- tabindex="-1"：放不下時 Firefox 會把會捲的區塊變成一個 Tab 停點，畫出直角外框；停點只要在頁籤上 -->
+    <div class="tabs__list" #list role="tablist" tabindex="-1" [attr.aria-label]="ariaLabel" (focusin)="onFocusIn($event)" (mousedown)="onListMousedown($event)">
       @for (tab of items; track tab.value; let i = $index, last = $last) {
         <!-- span 不是 button：按鈕裡的字瀏覽器不讓人反白。全部用同一種元素，換選中時元素不變、焦點不會掉 -->
         <span
