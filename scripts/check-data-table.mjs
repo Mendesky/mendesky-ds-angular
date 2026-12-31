@@ -89,6 +89,28 @@ for (const [name, kind] of Object.entries({ chromium, firefox, webkit })) {
     await page.close();
   }
 
+  // ── 只看的表格：捲動外框、被截斷的字，焦點框有圓角 ──
+  page = await open('default');
+  await page.setViewportSize({ width: 420, height: 520 });
+  // 每一種都要量得到：把字的寬度壓小，一定會截斷
+  await page.addStyleTag({ content: '.dt-text--clip { max-width: 24px }' });
+  await page.locator('.dt-text--clip[tabindex="0"]').first().waitFor({ state: 'attached' });
+  const rings = {};
+  for (let i = 0; i < 40 && Object.keys(rings).length < 2; i++) {
+    await press(page, 'Tab');
+    Object.assign(rings, await page.evaluate(() => {
+      const e = document.activeElement;
+      const c = getComputedStyle(e);
+      if (e.matches('.dt-text--clip')) return { 截斷的字: [c.outlineStyle, c.outlineWidth, c.borderTopLeftRadius, c.borderBottomRightRadius] };
+      if (!e.matches('.dt-scroller')) return {};
+      const r = getComputedStyle(document.querySelector('.dt-ring'));
+      return { 捲動外框: [r.display, r.borderTopWidth, r.borderTopLeftRadius, r.borderBottomRightRadius] };
+    }));
+  }
+  expect('只看的表格，截斷的字的焦點框', rings['截斷的字'], ['solid', '2px', '4px', '4px']);
+  expect('只看的表格，捲動外框的焦點框', rings['捲動外框'], ['block', '2px', '4px', '4px']);
+  await page.close();
+
   // ── 滑鼠按「取消選取」──
   page = await open('cells');
   await page.locator('tbody [data-dt-select] button').nth(1).click();

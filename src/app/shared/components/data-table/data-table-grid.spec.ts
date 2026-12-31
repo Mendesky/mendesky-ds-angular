@@ -652,6 +652,17 @@ describe('DataTableComponent 可以操作的表格', () => {
     });
   });
 
+  it('連續選取時頁面每次都給新的陣列：往回走照樣退掉', async () => {
+    await setup();
+    await focusRow(0);
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp']) {
+      await press(key, { shiftKey: true });
+      host.rows = [...host.rows];
+      await render();
+    }
+    expect([...host.selected].sort()).toEqual(['a', 'b']);
+  });
+
   describe('規格的鍵盤表', () => {
     it('F2 打開輸入框；整列按 → 進格子', async () => {
       await setup();
@@ -701,6 +712,95 @@ describe('DataTableComponent 可以操作的表格', () => {
     expect(cell(1, 2).textContent).toContain('9');
     expect(cell(1, 2).querySelector('.dt-error')).not.toBeNull();
     expect(live()).toBe('乙 數量，儲存失敗：不行');
+  });
+
+  describe('頁面在事件裡當場回報失敗', () => {
+    const outside = (): HTMLElement => el.querySelector<HTMLElement>('.before')!;
+    const failNow = (then: () => void = () => undefined): void => {
+      host.onCommit = (e) => { host.commits.push(e); then(); e.complete('不行'); };
+    };
+    it('頁面同時把焦點移走：只送一次，錯誤留在格子上，不搶焦點', async () => {
+      await setup();
+      failNow(() => outside().focus());
+      await edit(1, '77');
+      const enter = press('Enter');
+      // 當下就關，不等下一次畫面更新
+      expect(input()).toBeNull();
+      await enter;
+      await render();
+      await render();
+      expect(host.commits.length).toBe(1);
+      expect(input()).toBeNull();
+      expect(cell(1, 2).querySelector('.dt-error')).not.toBeNull();
+      expect(cell(1, 2).textContent).toContain('77');
+      expect(document.activeElement).toBe(outside());
+    });
+    it('失敗後那一列不見：不再送一次；回來時值和錯誤都在', async () => {
+      await setup();
+      failNow();
+      await edit(1, '77');
+      await press('Enter');
+      const all = host.rows;
+      host.rows = [all[0], all[2]];
+      await render();
+      await render();
+      expect(host.commits.length).toBe(1);
+      host.rows = all;
+      await render();
+      expect(host.commits.length).toBe(1);
+      expect(cell(1, 2).textContent).toContain('77');
+      expect(cell(1, 2).querySelector('.dt-error')).not.toBeNull();
+    });
+    it('失敗後沒再改就離開：不再送一次；改了才送', async () => {
+      await setup();
+      failNow();
+      await edit(1, '77');
+      await press('Enter');
+      outside().focus();
+      await render();
+      expect(host.commits.length).toBe(1);
+      expect(cell(1, 2).querySelector('.dt-error')).not.toBeNull();
+      await enterCell(1, 2);
+      await press('Enter');
+      expect(input()!.value).toBe('77');
+      outside().focus();
+      await render();
+      expect(host.commits.length).toBe(1);
+      await edit(1, '78');
+      outside().focus();
+      await render();
+      expect(host.commits.map((c) => c.value)).toEqual(['77', '78']);
+    });
+    it('編輯中換成只看：不留紅框，顯示頁面的值，焦點不掉到頁面上', async () => {
+      await setup();
+      failNow();
+      await edit(1, '77');
+      host.interaction = 'none';
+      await render();
+      await render();
+      expect(host.commits.length).toBe(1);
+      expect(el.querySelector('.dt-error')).toBeNull();
+      expect(cell(1, 2).textContent!.trim()).toBe('2');
+      expect(el.querySelector('app-data-table')!.contains(document.activeElement)).toBeTrue();
+    });
+    for (const how of ['點別的地方', '按 Enter']) {
+      it(`編輯中那一格被鎖住，${how}送出失敗：拿掉沒存成的值`, async () => {
+        await setup();
+        failNow();
+        await edit(0, '77');
+        host.extra = { lockedReason: '已結案' };
+        host.rows = [...host.rows];
+        await render();
+        if (how === '按 Enter') await press('Enter');
+        else outside().focus();
+        await render();
+        expect(host.commits.length).toBe(1);
+        expect(input()).toBeNull();
+        expect(el.querySelector('.dt-error')).toBeNull();
+        expect(cell(0, 2).textContent).toContain('1,200');
+        expect(live()).toBe('甲 數量，儲存失敗：不行');
+      });
+    }
   });
 
   it('換排序後，錯誤提示跟著原本那一列', async () => {
@@ -757,6 +857,34 @@ describe('DataTableComponent 可以操作的表格', () => {
       expect(row(0).querySelector('.dt-tip')).toBeNull();
       expect(row(1).querySelector('.dt-tip')).not.toBeNull();
     });
+    it('滑過別的格子：焦點那格的全文還在；離開再滑回來，全文也在', async () => {
+      await setup({ columns });
+      await enterCell(0, 0);
+      const full = (r: number, c: number): string | undefined => cell(r, c).querySelector('.dt-sr[id]')?.textContent ?? undefined;
+      const over = async (r: number, c: number): Promise<void> => {
+        cell(r, c).querySelector('.dt-text')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        await render();
+      };
+      expect(full(0, 0)).toBe(long);
+      await over(0, 2);
+      expect(full(0, 2)).toBe(`三${long}｜已結案`);
+      expect(full(0, 0)).toBe(long);
+      // 焦點移到別格，滑鼠沒動
+      await enterCell(1, 0);
+      expect(full(0, 2)).toBe(`三${long}｜已結案`);
+      await over(1, 2);
+      await over(0, 2);
+      expect(full(0, 2)).toBe(`三${long}｜已結案`);
+      expect(full(1, 0)).toBe(long);
+    });
+    it('整列模式：用滑鼠點的不顯示整列的全文', async () => {
+      await setup({ columns, interaction: 'row' });
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+      await focusRow(0);
+      expect(row(0).querySelector('.dt-tip')).toBeNull();
+      await press('ArrowDown');
+      expect(row(1).querySelector('.dt-tip')).not.toBeNull();
+    });
     it('不能改又截斷：只有一個提示，全文和原因都有；沒截斷就只有原因', async () => {
       await setup({ columns });
       cell(0, 2).querySelector('.dt-text')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
@@ -765,6 +893,49 @@ describe('DataTableComponent 可以操作的表格', () => {
       await enterCell(0, 3);
       expect(cell(0, 3).querySelector('.dt-sr[id]')!.textContent).toBe('已結案');
     });
+  });
+
+  it('借放在欄名的焦點：使用者移走又自己點回來，之後不再被拉走', async () => {
+    await setup();
+    await enterCell(1, 2);
+    host.state = 'loading';
+    await render();
+    const head = el.querySelector<HTMLElement>('th[data-dt-col=name] button')!;
+    expect(document.activeElement).toBe(head);
+    // 移到外面再回來
+    el.querySelector<HTMLElement>('.before')!.focus();
+    head.focus();
+    host.state = 'ready';
+    await render();
+    expect(document.activeElement).toBe(head);
+    // 沒移走，直接點它
+    await enterCell(1, 2);
+    host.state = 'loading';
+    await render();
+    head.click();
+    host.state = 'ready';
+    await render();
+    expect(document.activeElement).toBe(head);
+  });
+
+  it('在固定定位的視窗裡選取：後面的頁面不捲', async () => {
+    await setup();
+    const tail = document.createElement('div');
+    tail.style.height = '4000px';
+    const modal = document.createElement('div');
+    modal.style.cssText = 'position:fixed;inset:0;overflow:hidden';
+    document.body.append(tail, modal);
+    modal.append(el);
+    window.scrollTo(0, 500);
+    const y = window.scrollY;
+    expect(y).toBeGreaterThan(100);
+    row(1).querySelector<HTMLElement>('button')!.click();
+    await render();
+    expect(el.querySelector<HTMLElement>('.dt-batch')!.offsetHeight).toBeGreaterThan(20);
+    expect(window.scrollY).toBe(y);
+    tail.remove();
+    modal.remove();
+    window.scrollTo(0, 0);
   });
 
   it('批次列出現時，外層捲得動就補回來，那一列不會跑掉', async () => {
@@ -781,6 +952,90 @@ describe('DataTableComponent 可以操作的表格', () => {
     expect(el.querySelector<HTMLElement>('.dt-batch')!.offsetHeight).toBeGreaterThan(20);
     expect(Math.abs(row(1).getBoundingClientRect().top - top)).toBeLessThan(1.5);
     box.replaceWith(el);
+  });
+
+  describe('不是使用者選的，批次列出現也不捲畫面', () => {
+    let box: HTMLElement;
+    /** 表格上面有 300px 的內容，外層捲得動，停在最上面 */
+    const open = async (init: Partial<HostComponent>): Promise<void> => {
+      fixture = TestBed.createComponent(HostComponent);
+      host = fixture.componentInstance;
+      Object.assign(host, init);
+      el = fixture.nativeElement;
+      box = document.createElement('div');
+      box.style.cssText = 'height:200px;overflow:auto';
+      const above = document.createElement('div');
+      above.style.height = '300px';
+      const tail = document.createElement('div');
+      tail.style.height = '1000px';
+      box.append(above, el, tail);
+      document.body.append(box);
+      fixture.detectChanges();
+      await settle();
+    };
+    const stays = (): void => {
+      expect(el.querySelector<HTMLElement>('.dt-batch')!.offsetHeight).toBeGreaterThan(20);
+      expect(box.scrollTop).toBe(0);
+    };
+    afterEach(() => box.remove());
+
+    it('打開時就有選取', async () => {
+      await open({ selected: ['a'] });
+      stays();
+      await render();
+      stays();
+    });
+    it('只看的表格，打開時就有選取', async () => {
+      await open({ interaction: 'none', selected: ['a'] });
+      stays();
+    });
+    it('資料到了才出現', async () => {
+      await open({ state: 'loading', selected: ['a'] });
+      host.state = 'ready';
+      await render();
+      stays();
+    });
+    it('頁面改選取', async () => {
+      await open({});
+      host.selected = ['a'];
+      await render();
+      stays();
+    });
+    it('原本藏著，後來才顯示', async () => {
+      await open({ selected: ['a'] });
+      el.style.display = 'none';
+      await render();
+      el.style.display = '';
+      await render();
+      stays();
+    });
+    it('表格自己捲的（固定高度、60 列）', async () => {
+      await open({ selected: ['r1'], rows: Array.from({ length: 60 }, (_, i) => ({ id: `r${i}`, name: `列${i}`, qty: '1' })) });
+      el.querySelector<HTMLElement>('app-data-table')!.style.height = '200px';
+      await render();
+      host.rows = [...host.rows];
+      await render();
+      expect(el.querySelector('.dt-scroller')!.scrollTop).toBe(0);
+      stays();
+    });
+    it('批次列因為變窄折成兩行，之後畫面更新', async () => {
+      await open({ actions: [{ key: 'a', label: '標記完成', count: 2 }, { key: 'b', label: '改交件日期', count: 2 }], selected: ['a'] });
+      const batch = el.querySelector<HTMLElement>('.dt-batch')!;
+      const h = batch.offsetHeight;
+      box.scrollTop = 250;
+      el.style.width = '230px';
+      expect(batch.offsetHeight).toBeGreaterThan(h);
+      const y = box.scrollTop;
+      host.rows = [...host.rows];
+      await render();
+      expect(box.scrollTop).toBe(y);
+    });
+    it('後來才打開選取', async () => {
+      await open({ selectable: false, selected: ['a'] });
+      host.selectable = true;
+      await render();
+      stays();
+    });
   });
 
   it('只看的表格按「取消選取」：焦點到全選框，不掉到頁面上', async () => {
