@@ -62,7 +62,7 @@ rowLabel = (p: Project) => p.name;
 
 save(e: DataTableCellCommit) {
   this.api.update(e.rowKey, e.columnKey, e.value).subscribe({
-    next: () => { this.reload(); e.complete(); },
+    next: (saved) => { this.replaceRow(saved); e.complete(); },
     error: () => e.complete('連線中斷，請再試一次'),
   });
 }`,
@@ -86,6 +86,7 @@ save(e: DataTableCellCommit) {
     '可以操作的格子在 `cell` 多回傳：`kind`（`view` 只看、`edit` 在格子裡改、`toggle` 直接切換、`popover`、`menu`、`trigger`）；`todo` 現在該做的，文字加虛線底線；`lockedReason` 不能改的原因，會顯示鎖頭；`pending` 存檔中；`value`、`inputType` 是編輯時的值和型別。',
     '`popover`、`menu` 按 Enter 或空白鍵都會開；`trigger` 用在會離開這張表的動作（開視窗、換頁），只有 Enter 會開，空白鍵提示「按 Enter 開啟」。',
     '編輯：Enter 存好並移到下一個能改的格子，Tab 存好移到右邊，Esc 還原，點到別的地方也會存。值沒變不會送。數字欄送出的是去掉千分位的半形字串。',
+    '存好之後，先把新的值放進 `rows`，再呼叫 `complete()`。順序反過來，格子會閃一下舊的值。',
     '儲存失敗：值留在格子上，紅框加錯誤提示，報讀會念出是哪一列哪一欄。頁面不要再自己跳提示。',
     '`interaction` 是 `cell` 時，自訂內容裡不要放按鈕、連結、輸入框：鍵盤走不到。要操作的欄位用 `kind`。有自訂內容的表格每次更新都會重算全部的列，列多時少用。',
     '`cell` 的結果只由那一列的資料決定。用到別的變數時，那個變數變了要給新的 `rows` 或 `columns`，不然畫面不會更新（可以操作的表格只重畫有變的列）。',
