@@ -53,7 +53,7 @@ export const States: Story = {
   render: () => ({
     props: { all: ALL },
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:#535353;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--text\\/secondary, #535353);">
         @for (x of all; track x.label) {
           <app-channel-icon [channel]="x.channel" [state]="x.state" [label]="x.label" [showLabel]="true"></app-channel-icon>
         }
@@ -75,9 +75,9 @@ export const List: Story = {
       word: { on: '有', off: '沒有' },
     },
     template: `
-      <ul style="margin:0;padding:0;list-style:none;font-size:14px;color:#535353;">
+      <ul style="margin:0;padding:0;list-style:none;font-size:14px;color:var(--text\\/secondary, #535353);">
         @for (r of rows; track r.name) {
-          <li style="display:flex;align-items:center;gap:4px;padding:8px 0;border-bottom:1px solid #e7e7e7;">
+          <li style="display:flex;align-items:center;gap:4px;padding:8px 0;border-bottom:1px solid var(--border\\/primary, #e7e7e7);">
             <span style="width:80px;">{{ r.name }}</span>
             <app-channel-icon channel="line" [state]="r.line" [label]="'LINE：' + word[r.line]"></app-channel-icon>
             <app-channel-icon channel="email" [state]="r.email" [label]="'Email：' + word[r.email]"></app-channel-icon>
@@ -94,7 +94,7 @@ export const Sizes: Story = {
   render: () => ({
     props: { all: ALL.slice(0, 4), sizes: ['16', '20', '24', '32', '36', '48'] },
     template: `
-      <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:#686868;">
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:var(--text\\/body, #686868);">
         @for (s of sizes; track s) {
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;">
             <span style="width:24px;">{{ s }}</span>

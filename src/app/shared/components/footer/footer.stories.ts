@@ -118,11 +118,11 @@ export const NarrowCompare: Story = {
     template: `
       <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
         <div style="width:320px;border:1px dashed #d0d0d0;">
-          <div class="noto-12-regular" style="color:#686868;padding:6px 8px;">預設</div>
+          <div class="noto-12-regular" style="color:var(--text\\/body, #686868);padding:6px 8px;">預設</div>
           <app-footer></app-footer>
         </div>
         <div style="width:320px;border:1px dashed #d0d0d0;">
-          <div class="noto-12-regular" style="color:#686868;padding:6px 8px;">RWD 覆寫</div>
+          <div class="noto-12-regular" style="color:var(--text\\/body, #686868);padding:6px 8px;">RWD 覆寫</div>
           <app-footer
             style="--footer-padding: 12px 10px; --footer-font-size: 12px; --footer-word-break: keep-all; --footer-overflow-wrap: break-word;">
           </app-footer>

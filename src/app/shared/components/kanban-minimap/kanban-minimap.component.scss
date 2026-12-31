@@ -1,3 +1,26 @@
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的顏色
+:host {
+  --mm-edge: var(--border\/primary-darker, #bebebe);
+  --mm-body: #f8fafc;
+  --mm-body-edge: #eef2f6;
+  --mm-col: rgba(255, 255, 255, 0.8);
+  --mm-col-edge: rgba(229, 231, 235, 0.5);
+  --mm-card: rgba(229, 231, 235, 0.8);
+  --mm-view-edge: rgba(58, 156, 205, 0.65);
+}
+
+@include mx.dark {
+  --mm-edge: var(--border\/control, #6c7683);
+  --mm-body: var(--surface\/page, #0f1318);
+  --mm-body-edge: var(--border\/primary, #2d343e);
+  --mm-col: var(--surface\/panel, #232932);
+  --mm-col-edge: var(--border\/primary-dark, #3a424d);
+  --mm-card: var(--border\/primary-darker, #4b5461);
+  --mm-view-edge: var(--button\/action, #3a9ccd);
+}
+
 .minimap {
   position: fixed;
   bottom: 24px;
@@ -7,9 +30,9 @@
   /* 不透明白底：原本是 rgba(255,255,255,0.5) + backdrop blur，
      疊在卡片上時卡片的文字會透出來，minimap 的欄位縮圖就分不清楚。
      底一旦不透明，blur 也沒有作用對象，一併移除。 */
-  background: #ffffff;
+  background: var(--surface\/card, #ffffff);
   /* 邊框用最深的一級：這個元件浮在淺灰頁面與白卡片之間，兩種底色都要撐得住 */
-  border: 1px solid var(--border\/primary-darker, #bebebe);
+  border: 1px solid var(--mm-edge);
   /* 原本寫死 10px，不在 token 階梯上（sm 4 / md 8 / lg 12 / xl 20）。
      改用 md，與並排的回報問題浮塊一致。內層縮圖的 5/3/1px 是示意元素的尺度，不套 token。 */
   border-radius: var(--radious\/md, 8px);
@@ -42,8 +65,8 @@
   height: 46px;
   border-radius: 5px;
   overflow: hidden;
-  background: #f8fafc;
-  border: 1px solid #eef2f6;
+  background: var(--mm-body);
+  border: 1px solid var(--mm-body-edge);
   cursor: pointer;
 }
 
@@ -59,8 +82,8 @@
   flex: 1;
   height: 100%;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(229, 231, 235, 0.5);
+  background: var(--mm-col);
+  border: 1px solid var(--mm-col-edge);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -78,7 +101,7 @@
 .minimap-card {
   height: 3px;
   border-radius: 1px;
-  background: rgba(229, 231, 235, 0.8);
+  background: var(--mm-card);
   flex-shrink: 0;
 }
 
@@ -87,7 +110,7 @@
   top: 2px;
   height: calc(100% - 4px);
   background: rgba(58, 156, 205, 0.15);
-  border: 1.5px solid rgba(58, 156, 205, 0.65);
+  border: 1.5px solid var(--mm-view-edge);
   border-radius: 4px;
   cursor: grab;
   box-sizing: border-box;

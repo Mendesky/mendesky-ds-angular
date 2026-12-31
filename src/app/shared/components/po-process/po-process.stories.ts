@@ -65,19 +65,19 @@ export const AllStatuses: Story = {
     template: `
       <div style="display:flex; flex-wrap:wrap; gap:24px; padding:16px;">
         <div style="flex:1; min-width:200px;">
-          <p style="font-size:12px;color:#686868;margin-bottom:8px;">Running</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:8px;">Running</p>
           <app-po-process status="Running" message="資料處理中，請稍候..."></app-po-process>
         </div>
         <div style="flex:1; min-width:200px;">
-          <p style="font-size:12px;color:#686868;margin-bottom:8px;">Success</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:8px;">Success</p>
           <app-po-process status="Success" message="成功！項目已完成"></app-po-process>
         </div>
         <div style="flex:1; min-width:200px;">
-          <p style="font-size:12px;color:#686868;margin-bottom:8px;">Error</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:8px;">Error</p>
           <app-po-process status="Error" message="處理失敗，請重試"></app-po-process>
         </div>
         <div style="flex:1; min-width:200px;">
-          <p style="font-size:12px;color:#686868;margin-bottom:8px;">Congratulation</p>
+          <p style="font-size:12px;color:var(--text\\/body, #686868);margin-bottom:8px;">Congratulation</p>
           <app-po-process status="Congratulation" message="恭喜！申請已送出"></app-po-process>
         </div>
       </div>
