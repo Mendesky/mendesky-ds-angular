@@ -22,7 +22,7 @@
 <div #frame class="dt-frame" [class]="'dt-frame--' + density"
   [class.dt-frame--rows]="view === 'ready' || view === 'loading'" [class.dt-frame--bands]="headSub.length" [class.dt-frame--select]="selectable">
   <div #scroller class="dt-scroller">
-    <table #table class="dt" [attr.role]="isGrid ? 'grid' : null"
+    <table #table class="dt" [class.dt--row]="interaction === 'row'" [attr.role]="isGrid ? 'grid' : null"
       [attr.aria-multiselectable]="isGrid && selectable ? 'true' : null" [attr.aria-label]="ariaLabel" [attr.aria-busy]="view === 'loading' ? 'true' : null">
       <thead class="dt-head">
         <tr>
@@ -116,14 +116,19 @@
 <ng-template #box let-column let-row="row" let-v="v" let-id="id">
   <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: column, row: row, v: v }"></ng-container>
   @if (v.editing) {
-    <input class="dt-editor" type="text" autocomplete="off" [class.dt-editor--end]="column.align === 'end'" [value]="edit!.text"
+    <input class="dt-editor" type="text" autocomplete="off" [class.dt-editor--undo]="v.error" [class.dt-editor--end]="column.align === 'end'" [value]="edit!.text"
       [attr.inputmode]="v.cell.inputType === 'number' ? 'decimal' : null" [attr.aria-label]="labelOf(row) + ' ' + column.label"
       [attr.aria-invalid]="v.error ? 'true' : null" [attr.aria-describedby]="v.error ? id + '-d' : null">
+  }
+  @if (v.editing && v.error) {
+    <button class="dt-undo" type="button" tabindex="-1" aria-label="還原成原本的值" (mousedown)="$event.preventDefault()" (click)="undoEdit()">
+      <app-icon name="Recover" size="16" aria-hidden="true"></app-icon>
+    </button>
   }
   @if (v.error) {
     <span class="dt-error" aria-hidden="true" [appErrorTooltip]="v.error" [errorDisabled]="isOffscreen(row, column)"></span>
   } @else if (v.tip) {
-    <span dtTip class="dt-tip" aria-hidden="true" [appTooltip]="v.tip" [appTooltipHoverTarget]="$any(tipHost).parentElement" [appTooltipShowOnTap]="true"
+    <span dtTip class="dt-tip" aria-hidden="true" [appTooltip]="v.tip" [appTooltipHoverTarget]="v.tipOnHover ? $any(tipHost).parentElement : tipHost" [appTooltipShowOnTap]="true"
       [appTooltipWrap]="true" #tipHost></span>
   }
   @if (v.error || v.tip) { <span class="dt-sr" [id]="id + '-d'" aria-hidden="true">{{ v.error ? '儲存失敗：' + v.error : v.tip }}</span> }
@@ -150,7 +155,7 @@
             }
             @if (v.text) {
               @if (column.maxWidth) {
-                <span dtTip #clip class="dt-text dt-text--clip" [appTooltip]="v.text" [appTooltipOnlyWhenTruncated]="true" [appTooltipIsTruncated]="truncatedOf(clip)"
+                <span dtTip #clip class="dt-text dt-text--clip" [appTooltip]="v.tip ? '' : v.text" [appTooltipOnlyWhenTruncated]="true" [appTooltipIsTruncated]="truncatedOf(clip)"
                   [appTooltipWrap]="true">{{ v.text }}</span>
               } @else {
                 <span class="dt-text">{{ v.text }}</span>
@@ -161,7 +166,7 @@
         }
         @if (cell.subText) {
           @if (column.maxWidth) {
-            <div #sub class="dt-sub dt-text--clip" [appTooltip]="cell.subText" [appTooltipOnlyWhenTruncated]="true" [appTooltipIsTruncated]="truncatedOf(sub)"
+            <div #sub class="dt-sub dt-text--clip" [appTooltip]="v.tip ? '' : cell.subText" [appTooltipOnlyWhenTruncated]="true" [appTooltipIsTruncated]="truncatedOf(sub)"
               [appTooltipWrap]="true">{{ cell.subText }}</div>
           } @else {
             <div class="dt-sub">{{ cell.subText }}</div>

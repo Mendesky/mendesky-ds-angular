@@ -150,7 +150,7 @@
   line-height: 0;
 }
 
-.dt-td.dt-select { cursor: pointer; }
+.dt-select { cursor: pointer; }
 
 .dt-frame--select .dt-pin:not(.dt-select) { padding-inline-start: 8px; }
 .dt-frame--pin.dt-frame--select .dt-pin:not(.dt-select) { inset-inline-start: 44px; }
@@ -275,6 +275,34 @@
 }
 
 .dt-editor--end { text-align: end; }
+
+/* 還原鈕：儲存失敗才出現。鍵盤用 Esc，不佔 Tab */
+.dt-editor--undo { padding-inline-end: 36px; }
+
+.dt-undo {
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-end: 6px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radious\/sm, 4px);
+  background: transparent;
+  color: var(--text\/secondary, #535353);
+  cursor: pointer;
+}
+
+.dt-undo:hover { background: var(--surface\/subtle, #f1f3f5); }
+
+/* 整列模式進不了格子：鍵盤停到這一列時，被截斷的字換行顯示全文，跟觸控裝置一樣 */
+.dt--row .dt-row:focus-visible .dt-text--clip {
+  overflow: visible;
+  white-space: normal;
+}
 
 /* 小於 16px 的輸入框，iOS 點下去會放大整頁 */
 @media (pointer: coarse) {

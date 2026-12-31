@@ -430,6 +430,47 @@ describe('DataTableComponent 可以操作的表格', () => {
     });
   });
 
+  it('全選那一格：點到勾選框旁邊的空白也算', async () => {
+    await setup();
+    el.querySelector<HTMLElement>('thead [data-dt-select]')!.click();
+    await render();
+    expect(host.selected.length).toBe(3);
+  });
+
+  it('被截斷的字：停到格子時提示有全文，第二行也有；離開就收掉', async () => {
+    await setup({
+      columns: [
+        { key: 'name', label: '名稱', maxWidth: 4, cell: () => ({ text: '這是一段很長很長很長的名稱', subText: '第二行也是很長很長很長的字' }) },
+        { key: 'qty', label: '數量' },
+      ],
+    });
+    expect(cell(0, 0).querySelector('.dt-tip')).toBeNull();
+    await enterCell(0, 0);
+    expect(cell(0, 0).querySelector('.dt-tip')).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(document.body.querySelector('.cdk-overlay-container')!.textContent).toContain('這是一段很長很長很長的名稱｜第二行也是很長很長很長的字');
+    await press('ArrowRight');
+    expect(cell(0, 0).querySelector('.dt-tip')).toBeNull();
+  });
+
+  it('儲存失敗時有還原鈕，按了回到原本的值，焦點在那一格；平常沒有', async () => {
+    await setup({ reply: '不行' });
+    await edit(0, '9');
+    expect(el.querySelector('.dt-undo')).toBeNull();
+    await press('Enter');
+    const undo = el.querySelector<HTMLButtonElement>('.dt-undo')!;
+    expect(undo.getAttribute('aria-label')).toBe('還原成原本的值');
+    expect(undo.tabIndex).toBe(-1);
+    // 按下去不能先讓輸入框失焦，不然會再存一次
+    expect(undo.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBeFalse();
+    undo.click();
+    await render();
+    expect(input()).toBeNull();
+    expect(host.commits.length).toBe(1);
+    expect(cell(0, 2).textContent).toContain('1,200');
+    expect(document.activeElement).toBe(cell(0, 2));
+  });
+
   it('normalizeNumber：全形、千分位、空白', () => {
     expect(normalizeNumber(' １,２３４.5 ')).toBe('1234.5');
     expect(normalizeNumber('-3')).toBe('-3');

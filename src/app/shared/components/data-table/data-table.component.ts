@@ -50,8 +50,10 @@ interface CellView {
   pending: boolean;
   editing: boolean;
   error: string;
-  /** 停到這格時的提示：不能改的原因，或「按 Enter 開啟」 */
+  /** 停到這格時的提示：不能改的原因、「按 Enter 開啟」，或被截斷的全文 */
   tip: string;
+  /** 滑到這格也要出現（不能改的原因）；其他的只給鍵盤，滑鼠本來就看得到全文 */
+  tipOnHover: boolean;
 }
 
 let nextId = 0;
@@ -189,8 +191,8 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   edit: Edit | null = null;
   private selected = new Set<string>();
   private drafts = new Map<string, Draft>();
-  /** 在 trigger 格按了空白鍵：顯示「按 Enter 開啟」 */
-  private hint: string | null = null;
+  /** 焦點所在那一格臨時多出來的提示：按了空白鍵的「按 Enter 開啟」，或被截斷的全文 */
+  private hint: { id: string; text: string } | null = null;
   /** 捲到看不見的格子：先收起它的錯誤提示，不然會浮在別的地方 */
   private offscreen = new Set<string>();
   /** Shift 連續選取的起點，和開始之前已經選的 */
@@ -499,7 +501,9 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
       text: draft ? this.showDraft(cell, draft.value) : cell.text ?? '',
       operable: kind !== 'view' && !locked && !pending,
       error: editing ? this.edit!.error ?? '' : draft?.error ?? '',
-      tip: locked || (this.hint === id ? '按 Enter 開啟' : ''),
+      // 會截斷的欄又不能改：全文和原因放在同一個提示，不要兩個疊在一起
+      tip: locked ? (column.maxWidth ? [cell.text, cell.subText, locked].filter(Boolean).join('｜') : locked) : this.hint?.id === id ? this.hint.text : '',
+      tipOnHover: !!locked,
     };
   }
 
@@ -630,14 +634,33 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     this.parked = false;
     this.grid.position = pos;
     this.grid.sync();
-    if (this.hint && this.hint !== this.id(pos.rowKey ?? '', pos.columnKey ?? '')) {
-      const from = this.rowKeyOf(this.hint);
+    if (this.hint && this.hint.id !== this.id(pos.rowKey ?? '', pos.columnKey ?? '')) {
+      const from = this.rowKeyOf(this.hint.id);
       this.hint = null;
       this.zone.run(() => this.touch(from));
     }
     // 點了勾選框：焦點放回整列，方向鍵才接得下去
     if (pos.area === 'body' && target.closest('[data-dt-select]')) this.grid.focus();
-    else if (target.matches('th, td')) this.tipOn(target)?.onFocus();
+    else if (target.matches('th, td')) {
+      const full = this.clippedText(target);
+      if (full && pos.rowKey && pos.columnKey && !this.current()?.view.tip) this.showHint(pos.rowKey, pos.columnKey, full);
+      else this.tipOn(target)?.onFocus();
+    }
+  }
+
+  private showHint(rowKey: string, columnKey: string, text: string): void {
+    this.zone.run(() => {
+      this.hint = { id: this.id(rowKey, columnKey), text };
+      this.touch(rowKey);
+      this.cdr.detectChanges();
+    });
+    this.tipOn(this.grid.element()!)?.onFocus();
+  }
+
+  /** 這一格被截斷的字，兩行都截斷就都給；沒有截斷是空字串 */
+  private clippedText(cell: HTMLElement): string {
+    return Array.from(cell.querySelectorAll<HTMLElement>('.dt-text--clip'))
+      .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent!.trim()).join('｜');
   }
 
   private onFocusOut(e: FocusEvent): void {
@@ -761,12 +784,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     else if (view.pending) this.say('存檔中');
     else if (view.kind === 'edit') this.zone.run(() => this.startEdit(rowKey, column));
     else if (view.kind === 'trigger' && trigger === 'space') {
-      this.zone.run(() => {
-        this.hint = this.id(rowKey, column.key);
-        this.touch(rowKey);
-        this.cdr.detectChanges();
-      });
-      this.tipOn(this.grid.element()!)?.onFocus();
+      this.showHint(rowKey, column.key, '按 Enter 開啟');
       this.say('按 Enter 開啟');
     } else if (view.kind !== 'view') {
       const rowKeys = this.selected.has(rowKey) ? this.chosen : [rowKey];
@@ -779,7 +797,12 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   private onClick(e: MouseEvent): void {
     const target = e.target as HTMLElement;
     const td = target.closest<HTMLElement>('td, th');
-    if (!td || !this.tableEl.nativeElement.tBodies[0]?.contains(td) || this.view !== 'ready') return;
+    if (!td || this.view !== 'ready') return;
+    if (td.closest('thead')) {
+      // 全選那一格：點到勾選框旁邊也算
+      if (td.hasAttribute('data-dt-select') && !target.closest('button')) this.zone.run(() => this.toggleAll());
+      return;
+    }
     if (td.hasAttribute('data-dt-select')) {
       // 勾選框自己會處理；點到旁邊的空白也算
       const i = (td.parentElement as HTMLTableRowElement).sectionRowIndex;
@@ -857,15 +880,10 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   }
 
   private onEditorKey(e: KeyboardEvent): void {
-    const { rowKey, columnKey } = this.edit!;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      this.zone.run(() => {
-        this.drafts.delete(this.id(rowKey, columnKey));
-        this.closeEditor();
-        this.grid.toCell(rowKey, columnKey);
-      });
+      this.zone.run(() => this.undoEdit());
     } else if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
       e.stopPropagation();
@@ -879,6 +897,14 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
       // 方向鍵、Home 這類留給輸入框自己用
       e.stopPropagation();
     }
+  }
+
+  /** 還原成原本的值：Esc，或儲存失敗時輸入框裡的還原鈕（觸控裝置沒有 Esc） */
+  undoEdit(): void {
+    const { rowKey, columnKey } = this.edit!;
+    this.drafts.delete(this.id(rowKey, columnKey));
+    this.closeEditor();
+    this.grid.toCell(rowKey, columnKey);
   }
 
   private closeEditor(): void {
