@@ -448,7 +448,7 @@ describe('DataTableComponent 可以操作的表格', () => {
     await enterCell(0, 0);
     expect(cell(0, 0).querySelector('.dt-tip')).not.toBeNull();
     await new Promise((r) => setTimeout(r, 400));
-    expect(document.body.querySelector('.cdk-overlay-container')!.textContent).toContain('這是一段很長很長很長的名稱｜第二行也是很長很長很長的字');
+    expect(Array.from(document.body.children).filter((e) => !e.contains(el)).map((e) => e.textContent).join()).toContain('這是一段很長很長很長的名稱｜第二行也是很長很長很長的字');
     await press('ArrowRight');
     expect(cell(0, 0).querySelector('.dt-tip')).toBeNull();
   });
