@@ -137,3 +137,5 @@ jobs:
       - run: node scripts/check-tabs-equal.mjs storybook-static
       # 圖示按鈕用鍵盤移到時的提示：Tab 顯示、滑鼠點不顯示、按下就收、Esc 只關提示、停用跳過、焦點在上面時被停用就收、載入中停得到、選單關掉焦點回來、浮層裡的色票 Esc 直接關、只按 Cmd 切回來不顯示；Chromium＋WebKit＋Firefox 用真的鍵盤量
       - run: node scripts/check-icon-btn-tooltip.mjs storybook-static
+      # 資料表格：鍵盤走一遍、只有一個 Tab 停留點、焦點框的圓角和對比、捲動時提示收起來且不蓋到固定欄；三種瀏覽器
+      - run: node scripts/check-data-table.mjs storybook-static
