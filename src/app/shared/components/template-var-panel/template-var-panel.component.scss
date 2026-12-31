@@ -24,6 +24,7 @@
   color: var(--text\/secondary, #535353);
   cursor: pointer;
   transition: background 150ms, color 150ms;
+  @include mx.focus-ring(0);
 
   &:hover {
     background: var(--surface\/subtle, #f1f3f5);
@@ -64,7 +65,7 @@
   --tvp-hover: rgba(58, 156, 205, 0.06);
   --tvp-press: rgba(58, 156, 205, 0.12);
   --tvp-key: var(--button\/action, #3a9ccd);
-  --tvp-focus: var(--border\/control-strong, #d3d3d3);
+  --tvp-focus: var(--color\/calmblue\/70, #2980ab); // 選項的焦點框。一般的焦點藍 #3a9ccd 在選項的淺藍底上不到 3:1
   background: var(--tvp-bg);
   border: 1px solid var(--border\/primary-dark, #d3d3d3);
   border-radius: var(--radious\/md, 8px);
@@ -80,7 +81,7 @@
     --tvp-hover: var(--surface\/strong, #2d343e);
     --tvp-press: var(--border\/primary-dark, #3a424d);
     --tvp-key: var(--text\/link, #79d1fc);
-    --tvp-focus: var(--text\/body-light, #98a1ad); // 深色的 control、control-strong 同色，要另外給才看得出焦點
+    --tvp-focus: var(--focus-ring-color, #4fbaef);
   }
 }
 
@@ -137,7 +138,12 @@
   outline: none;
 
   &::placeholder { color: var(--input\/prompt, #939393); }
-  &:focus { border-color: var(--tvp-focus); }
+  /* 跟 app-input 一樣：框線加深，外面一圈焦點框 */
+  &:focus {
+    border-color: var(--border\/control-strong, #d3d3d3);
+    outline: 2px solid var(--focus-ring-color, #3a9ccd);
+    outline-offset: 0;
+  }
 }
 
 .tvp-panel__list {
@@ -183,11 +189,19 @@
   &:hover  { background: var(--tvp-hover); }
   &:active { background: var(--tvp-press); }
 
+  /* 選項貼齊面板左右邊，框畫在裡面才不會被裁掉 */
+  @include mx.focus-ring(-2px);
+  &:focus-visible {
+    outline-color: var(--tvp-focus);
+    border-radius: var(--radious\/sm, 4px);
+  }
+
   /* inline autocomplete 鍵盤高亮（↑↓ 移動的目前項）— 焦點環 + 底色，對比足夠供鍵盤操作辨識 */
   &--active {
     background: var(--tvp-press);
-    outline: 2px solid var(--button\/action, #3a9ccd);
+    outline: 2px solid var(--tvp-focus);
     outline-offset: -2px;
+    border-radius: var(--radious\/sm, 4px);
   }
 }
 

@@ -5,11 +5,14 @@
 :host {
   --nl-hover-10: #f7f7f7;
   --nl-hover-20: #dedede;
+  // 一般的焦點藍 #3a9ccd 在滑過的灰底上不到 3:1（#dedede 2.28）；深一階的是 3.27
+  --nl-focus: var(--color\/calmblue\/70, #2980ab);
 }
 
 @include mx.dark {
   --nl-hover-10: var(--surface\/subtle, #262d37);
   --nl-hover-20: var(--surface\/strong, #2d343e);
+  --nl-focus: var(--focus-ring-color, #4fbaef);
 }
 
 // ── Row ──────────────────────────────────────────────────────
@@ -63,6 +66,16 @@
 
   .nl-row--S & { padding: 6px 8px;  font-size: 12px; }
   .nl-row--M & { padding: 8px 12px; font-size: 14px; }
+}
+
+// 標題、檔名被截斷時可以用鍵盤移到（看全文），原本是瀏覽器內建的外框。框畫在裡面，不壓到隔壁
+.nl-label,
+.nl-text {
+  @include mx.focus-ring(-2px);
+  &:focus-visible {
+    outline-color: var(--nl-focus);
+    border-radius: 4px;
+  }
 }
 
 // ── Main text ─────────────────────────────────────────────────
@@ -143,6 +156,10 @@
   .nl-row--M & { height: 28px; padding: 4px 8px; }
 
   &:hover { filter: brightness(0.93); }
+
+  // 按鈕之間只有 4px，框貼著按鈕畫，不壓到隔壁
+  @include mx.focus-ring(0);
+  &:focus-visible { outline-color: var(--nl-focus); }
 
   &--grey {
     background: var(--surface\/subtle, #f1f3f5);

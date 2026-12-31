@@ -9,7 +9,7 @@
 //   版面（手機 767、390 寬）：寬度不是 320（照手機的規則），訊息最多兩行。
 //   長訊息在 1280、390 寬時全文要超過上限，確認截斷真的有量到。
 //   顏色（桌面 1280）：每種 toast 的平常、滑過、按下、鍵盤焦點、焦點加滑過、焦點加按下（空白鍵），按鈕底色和字色要等於 EXPECTED；
-//     字對底的對比要 ≥ 4.5:1，焦點框對按鈕底要 ≥ 3:1（按鈕底透明時拿 toast 的底色算），焦點框畫在按鈕裡面（outline-offset 負值）。
+//     字對底的對比要 ≥ 4.5:1，焦點框對按鈕底要 ≥ 3:1（按鈕底透明時拿 toast 的底色算），焦點框畫在按鈕裡面、四角都是圓的。
 //   放在真的 toast-container 裡（toast-container--mixed-widths）：桌面寬窄兩顆右緣對齊；手機每顆都填滿容器寬。
 //   強制色彩（Windows 高對比，1280 寬）：toast 外框對頁面底色 ≥ 3:1（底色、陰影被換掉後要看得出邊緣），
 //     訊息字、按鈕字 ≥ 4.5:1，分隔線、鍵盤焦點框 ≥ 3:1。
@@ -221,7 +221,14 @@ async function checkLayout(page, width, failures) {
 async function readState(btn) {
   return btn.evaluate((el) => {
     const s = getComputedStyle(el); const t = getComputedStyle(el.closest('.toast'));
-    return { bg: s.backgroundColor, fg: s.color, toastBg: t.backgroundColor, outline: s.outlineStyle === 'none' ? null : s.outlineColor, outlineW: parseFloat(s.outlineWidth), outlineOffset: parseFloat(s.outlineOffset) };
+    // 焦點框由 ::after 畫（四角都要圓，按鈕自己左邊是直角）；content 是 none 就是沒畫。inset＝框的外緣離按鈕邊緣多遠
+    const a = getComputedStyle(el, '::after'); const on = a.content !== 'none' && a.outlineStyle !== 'none';
+    const w = parseFloat(a.outlineWidth) + parseFloat(a.outlineOffset);
+    return {
+      bg: s.backgroundColor, fg: s.color, toastBg: t.backgroundColor, own: s.outlineStyle !== 'none', outline: on ? a.outlineColor : null, outlineW: parseFloat(a.outlineWidth),
+      inset: on ? Math.min(...['top', 'right', 'bottom', 'left'].map((k) => parseFloat(a[k]))) - w : null,
+      radii: on ? [a.borderTopLeftRadius, a.borderTopRightRadius, a.borderBottomRightRadius, a.borderBottomLeftRadius].map(parseFloat) : [],
+    };
   });
 }
 
@@ -267,9 +274,11 @@ async function checkColors(page, failures, rows, expected) {
         if (ring !== wantRing) failures.push(`${tag}：焦點框應該是 ${wantRing}，量到 ${ring ?? '沒有框'}`);
         if (oc && st.outlineW < 2) failures.push(`${tag}：焦點框只有 ${st.outlineW}px，至少 2px`);
         // 按鈕貼齊 toast 邊緣，框畫在外面會落到頁面底色上，所以要畫在按鈕裡面
-        if (oc && !(st.outlineOffset < 0)) failures.push(`${tag}：焦點框要畫在按鈕裡面（outline-offset 負值），量到 ${st.outlineOffset}px`);
+        if (oc && !(st.inset > 0)) failures.push(`${tag}：焦點框要畫在按鈕裡面，外緣量到離按鈕邊緣 ${st.inset}px`);
+        if (oc && st.radii.some((x) => !(x >= 4))) failures.push(`${tag}：焦點框四角都要是圓的（至少 4px），量到 ${st.radii.join('、')}`);
+        if (st.own) failures.push(`${tag}：按鈕自己也畫了外框，會變成兩圈`);
         if (oc) { const rr = contrast(oc, under); if (rr < RING_MIN) failures.push(`${tag}：焦點框 ${ring} 對底 ${hex(under)} 只有 ${rr.toFixed(2)}:1，不到 ${RING_MIN}`); }
-      } else if (st.outline && st.outlineW > 0 && wantRing === null && (await btn.evaluate((el) => el.matches(':focus-visible')))) {
+      } else if ((st.outline || st.own) && wantRing === null && (await btn.evaluate((el) => el.matches(':focus-visible')))) {
         failures.push(`${tag}：不是鍵盤焦點卻有焦點框`);
       }
       rows.push({ type: t.type, state, bg: gotBg ?? `透明（toast ${hex(tbg)}）`, fg: hex(fgc), ratio: +ratio.toFixed(2), ring });
@@ -348,7 +357,7 @@ async function checkForced(browser, base, breakCss, breakJs, failures, forcedRow
       let ring = 0;
       if (!(await tabTo(page, btn))) failures.push(`${tag}：鍵盤焦點沒有套上，不讀焦點框`);
       else {
-        const f = await btn.evaluate((el) => { const s = getComputedStyle(el); return { style: s.outlineStyle, w: parseFloat(s.outlineWidth), c: s.outlineColor, bg: s.backgroundColor }; });
+        const f = await btn.evaluate((el) => { const b = getComputedStyle(el); const s = getComputedStyle(el, '::after'); return { style: s.content === 'none' ? 'none' : s.outlineStyle, w: parseFloat(s.outlineWidth), c: s.outlineColor, bg: b.backgroundColor }; });
         const under = (() => { const x = parseColor(f.bg); return !x || x.a === 0 ? bg : x; })();
         ring = f.style === 'none' ? 0 : contrast(flat(f.c, under), under);
         if (f.style === 'none' || f.w < 2) failures.push(`${tag}：鍵盤焦點框不見了或不到 2px（${f.style} ${f.w}px）`);
