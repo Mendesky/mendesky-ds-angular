@@ -33,7 +33,7 @@ export const uploadDropzoneDoc: ComponentApi = {
       name: 'errorMessage',
       type: 'string',
       default: "''",
-      desc: '欄位驗證錯誤訊息；有值時顯示 tooltip（位置見 errorPosition，預設下方）＋ 框線轉錯誤紅（--border/error，與 app-input 錯誤框線同 token；hover/drag-over 期間錯誤紅優先）。空字串 = 無錯誤狀態（2026-07-08 一致化）。報讀軟體移到這裡時念這段訊息；訊息出現或換字時也會念',
+      desc: '欄位驗證錯誤訊息；有值時顯示 tooltip（位置見 errorPosition，預設下方）＋ 框線轉錯誤紅（--border/error，與 app-input 錯誤框線同 token；hover/drag-over 期間錯誤紅優先）。空字串 = 無錯誤狀態（2026-07-08 一致化）。報讀軟體移到這裡時念這段訊息；焦點在裡面時，訊息出現或換字也會念',
     },
     {
       name: 'errorPosition',

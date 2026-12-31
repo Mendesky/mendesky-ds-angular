@@ -39,7 +39,7 @@ export const templateEditorDoc: ComponentApi = {
       name: 'errorMessage',
       type: 'string',
       default: "''",
-      desc: '錯誤訊息；有值時切換 error 狀態（appErrorTooltip）。報讀軟體移到欄位時念「無效」和這段訊息；訊息出現或換字時也會念',
+      desc: '錯誤訊息；有值時切換 error 狀態（appErrorTooltip）。報讀軟體移到欄位時念「無效」和這段訊息；焦點在裡面時，訊息出現或換字也會念',
     },
     {
       name: 'disabled',

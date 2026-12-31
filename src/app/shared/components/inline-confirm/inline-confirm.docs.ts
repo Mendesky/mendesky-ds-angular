@@ -63,13 +63,13 @@ export const inlineConfirmDoc: ComponentApi = {
       name: 'error',
       type: 'boolean',
       default: 'false',
-      desc: '驗證失敗時切換為警示色框（var(--border/error)）；各 inline-confirm 獨立綁定，不共用外框',
+      desc: '驗證失敗時切換為警示色框（var(--border/error)）；各 inline-confirm 獨立綁定，不共用外框。單獨設也會讓報讀軟體念「無效」，但沒有原因，請一起設 errorMessage',
     },
     {
       name: 'errorMessage',
       type: 'string',
       default: "''",
-      desc: '欄位驗證錯誤訊息；有值時顯示 tooltip（位置見 errorPosition，預設下方；空字串 = 不顯示）。與 error prop 通常一起使用。報讀軟體移到欄位時念「無效」和這段訊息；訊息出現或換字時也會念。',
+      desc: '欄位驗證錯誤訊息；有值時顯示 tooltip（位置見 errorPosition，預設下方；空字串 = 不顯示）。與 error prop 通常一起使用。報讀軟體移到欄位時念「無效」和這段訊息；焦點在裡面時，訊息出現或換字也會念。',
     },
     {
       name: 'errorPosition',

@@ -15,7 +15,7 @@ import { UploadDropzoneComponent } from '../components/upload-dropzone/upload-dr
  * 欄位錯誤的報讀關聯（2026-12-31）：每個表單元件都要
  * - 有錯誤時，控制項的 aria-describedby 指得到錯誤訊息；角色支援時加 aria-invalid="true"。
  * - 沒有錯誤、或停用而不顯示錯誤提示時，兩個屬性都不輸出。
- * - 錯誤文字的報讀區一直都在、平常是空的；不佔版面、不撐出捲動範圍。
+ * - 錯誤文字的報讀區一直都在、平常是空的；焦點在這個欄位裡才主動念（aria-live 是 polite），不然是 off；不佔版面、不撐出捲動範圍。
  */
 interface Case {
   name: string;
@@ -27,6 +27,8 @@ interface Case {
   invalid: boolean;
   /** 停用時錯誤提示不顯示的元件 */
   hidesWhenDisabled: boolean;
+  /** 停用時沒有角色、不能操作的那一塊；錯誤提示還在，但不掛任何報讀屬性 */
+  disabledControl?: string;
   /** 控制項原本就有的說明數 */
   ownDescriptions?: number;
 }
@@ -42,7 +44,7 @@ const CASES: Case[] = [
   { name: 'app-autocomplete', component: AutocompleteComponent, control: 'input', invalid: true, hidesWhenDisabled: true },
   { name: 'app-date-picker', component: DatePickerComponent, control: '[role="combobox"]', invalid: true, hidesWhenDisabled: false },
   { name: 'app-button-group', component: ButtonGroupComponent, control: 'button', inputs: { options: OPTIONS }, invalid: false, hidesWhenDisabled: true },
-  { name: 'app-upload-dropzone', component: UploadDropzoneComponent, control: '[role="button"]', invalid: false, hidesWhenDisabled: false },
+  { name: 'app-upload-dropzone', component: UploadDropzoneComponent, control: '[role="button"]', disabledControl: '.upload-dropzone', invalid: false, hidesWhenDisabled: false },
   { name: 'app-inline-confirm', component: InlineConfirmComponent, control: '[role="checkbox"]', inputs: { label: '確認', checkLabel: '我已確認' }, invalid: true, hidesWhenDisabled: false, ownDescriptions: 1 },
   { name: 'app-template-editor', component: TemplateEditorComponent, control: '[role="textbox"]', invalid: true, hidesWhenDisabled: false },
 ];
@@ -86,7 +88,6 @@ describe('欄位錯誤的報讀關聯', () => {
         const control = host.querySelector(c.control)!;
         const before = region();
         const own = c.ownDescriptions ?? 0;
-        expect(before.getAttribute('aria-live')).toBe('polite');
         expect(before.textContent).toBe('');
         expect(control.hasAttribute('aria-invalid')).toBeFalse();
         expect(descriptions(control).length).toBe(own);
@@ -107,10 +108,26 @@ describe('欄位錯誤的報讀關聯', () => {
       });
 
       it('停用時，報讀的訊息跟畫面上的錯誤提示一致', () => {
-        create(c, { errorMessage: MESSAGE, disabled: true });
+        const host = create(c, { errorMessage: MESSAGE, disabled: true });
         const shown = !!document.querySelector('app-form-error-portal');
         expect(shown).toBe(!c.hidesWhenDisabled);
         expect(region().textContent).toBe(shown ? MESSAGE : '');
+        const control = host.querySelector(c.disabledControl ?? c.control)!;
+        const described = shown && !c.disabledControl;
+        expect(control.getAttribute('aria-invalid')).toBe(described && c.invalid ? 'true' : null);
+        expect(descriptions(control).filter((t) => t === MESSAGE).length).toBe(described ? 1 : 0);
+        if (!c.ownDescriptions && !described) expect(control.hasAttribute('aria-describedby')).toBeFalse();
+      });
+
+      it('焦點在欄位裡才主動念，離開就關掉', () => {
+        const control = create(c).querySelector(c.control)!;
+        expect(region().getAttribute('aria-live')).toBe('off');
+        control.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        expect(region().getAttribute('aria-live')).toBe('polite');
+        control.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: control }));
+        expect(region().getAttribute('aria-live')).withContext('焦點還在欄位裡').toBe('polite');
+        control.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+        expect(region().getAttribute('aria-live')).toBe('off');
       });
 
       it('240px 窄欄、可捲動的區塊裡：不改變大小，不撐出捲動範圍', () => {
@@ -127,12 +144,12 @@ describe('欄位錯誤的報讀關聯', () => {
     });
   }
 
-  it('app-select：狀態標記在前、錯誤訊息在後', () => {
-    create(CASES[3]);
+  for (const i of [3, 4]) it(`${CASES[i].name}：狀態標記在前、錯誤訊息在後`, () => {
+    create(CASES[i]);
     (fixture.componentInstance as SelectComponent).writeValue('b');
     fixture.componentRef.setInput('errorMessage', MESSAGE);
     fixture.detectChanges();
-    expect(descriptions(fixture.nativeElement.querySelector('[role="combobox"]'))).toEqual(['已停用', MESSAGE]);
+    expect(descriptions(fixture.nativeElement.querySelector(CASES[i].control))).toEqual(['已停用', MESSAGE]);
   });
 
   it('app-inline-confirm：只有警示框、沒有訊息時也是 aria-invalid', () => {
@@ -150,15 +167,26 @@ describe('欄位錯誤的報讀關聯', () => {
     expect(buttons.map(descriptions)).toEqual([[], []]);
   });
 
-  it('同一頁兩個欄位各指到自己的訊息', () => {
+  it('好幾個欄位一起出錯：各指到自己的訊息，只有焦點所在的那一格主動念', () => {
     @Component({
       standalone: true,
-      imports: [InputComponent],
-      template: `<app-input ariaLabel="甲" errorMessage="甲錯了" /><app-input ariaLabel="乙" errorMessage="乙錯了" />`,
+      imports: [InputComponent, TextareaComponent],
+      template: `
+        <app-input ariaLabel="甲" [errorMessage]="failed ? '甲錯了' : ''" />
+        <app-textarea [errorMessage]="failed ? '乙錯了' : ''" />
+        <app-input ariaLabel="丙" [errorMessage]="failed ? '丙錯了' : ''" />
+      `,
     })
-    class TwoFields {}
-    create({ name: '', component: TwoFields, control: '', invalid: true, hidesWhenDisabled: true });
-    const inputs = Array.from<Element>(fixture.nativeElement.querySelectorAll('input'));
-    expect(inputs.map(descriptions)).toEqual([['甲錯了'], ['乙錯了']]);
+    class Fields { failed = false; }
+    create({ name: '', component: Fields, control: '', invalid: true, hidesWhenDisabled: true });
+    const controls = Array.from<Element>(fixture.nativeElement.querySelectorAll('input, textarea'));
+    const live = () => Array.from<Element>(fixture.nativeElement.querySelectorAll('app-field-error-text')).map((e) => e.getAttribute('aria-live'));
+    controls[1].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    (fixture.componentInstance as Fields).failed = true;
+    fixture.detectChanges();
+    expect(controls.map(descriptions)).toEqual([['甲錯了'], ['乙錯了'], ['丙錯了']]);
+    expect(live()).toEqual(['off', 'polite', 'off']);
+    controls[1].dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+    expect(live()).withContext('焦點在送出鈕上').toEqual(['off', 'off', 'off']);
   });
 });

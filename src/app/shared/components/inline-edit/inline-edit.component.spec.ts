@@ -402,6 +402,11 @@ describe('InlineEditComponent', () => {
     host.error.set('名稱不能空白');
     fixture.detectChanges();
     expect(status.textContent!.trim()).withContext('還沒按 Enter：不念').toBe('');
+    // 輸入框自己的錯誤文字只給 aria-describedby 用，焦點在裡面也不主動念，不然同一句會念兩次
+    const described = document.getElementById(input()!.getAttribute('aria-describedby')!)!;
+    input()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(described.textContent).toBe('名稱不能空白');
+    expect(described.getAttribute('aria-live')).toBe('off');
     press(input()!, 'Enter');
     expect(status.textContent!.trim()).toBe('名稱不能空白');
     host.error.set('');
