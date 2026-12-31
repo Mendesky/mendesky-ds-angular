@@ -1,9 +1,17 @@
+@use '../../../../styles/mixins' as mx;
+
 /*
- * 對比（白底／滑過 #f1f3f5）：
- * 欄名、第二行、muted #686868 5.57／5.01；內文 #535353 7.69／6.92
- * info #1a6489 6.51／5.85；warning #755c2c 6.32／5.68；error #a53b3b 6.39／5.74
- * 焦點框（表格外框、截斷文字）#287ea9 4.52／4.06：列可能同時被滑過，#3a9ccd 在滑過的底色上只有 2.77
- * 格線 #e7e7e7 只是裝飾，欄和列靠對齊與間距分辨
+ * 對比：白底／滑過／選取。圖形與框線要 3:1，文字要 4.5:1
+ *                淺色                 深色
+ * 內文           7.69／6.92／7.19     10.45／8.76／8.72
+ * 欄名、第二行   5.57／5.01／5.21     8.48／7.10／7.07
+ * info           6.51／5.85／6.08     9.73／8.16／8.12
+ * warning        6.32／5.68／5.91     9.89／8.29／8.25
+ * error          6.39／5.74／5.97     6.39／5.36／5.33
+ * 焦點框         4.52／4.06／4.22     7.57／6.35／6.32
+ * 淺色的焦點框不用 --focus-ring-color（#3a9ccd）：在滑過的底色上只有 2.77
+ * 淺色的錯誤字不用 --text/error（#c94848）：在滑過的底色上只有 4.19
+ * 格線只是裝飾，欄和列靠對齊與間距分辨
  */
 :host {
   position: relative;
@@ -14,7 +22,16 @@
   max-height: 100%;
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
   font-size: 14px;
-  color: var(--color\/grey\/90, #535353);
+  color: var(--text\/secondary, #535353);
+  --dt-ring-color: var(--color\/calmblue\/75, #287ea9);
+  --dt-error-text: var(--color\/red\/90, #a53b3b);
+  --dt-fade: rgba(62, 62, 62, 0.12);
+}
+
+@include mx.dark {
+  --dt-ring-color: var(--focus-ring-color, #4fbaef);
+  --dt-error-text: var(--text\/error, #f08080);
+  --dt-fade: rgba(0, 0, 0, 0.4);
 }
 
 .dt-frame {
@@ -24,7 +41,7 @@
   flex-direction: column;
   flex: 0 1 auto;
   min-height: 0;
-  background: var(--bg\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
 }
 
 .dt-frame--S { --dt-row-h: 36px; }
@@ -62,12 +79,12 @@
 
 .dt-th {
   --ds-sort-header-color: var(--text\/body, #686868);
-  --ds-sort-header-active-color: var(--color\/calmblue\/80, #1a6489);
+  --ds-sort-header-active-color: var(--text\/link, #1a6489);
   box-sizing: border-box;
   height: var(--dt-row-h);
   padding: 4px 16px;
   border-bottom: 1px solid var(--border\/primary-dark, #d3d3d3);
-  background: var(--bg\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
   font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--text\/body, #686868);
@@ -95,14 +112,17 @@
   /* 上下 3px：兩行（20＋16）加底線是 43px，M 的 44px 放得下 */
   padding: 3px 16px;
   border-bottom: 1px solid var(--border\/primary, #e7e7e7);
-  background: var(--bg\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
   font-weight: 400;
   text-align: start;
   vertical-align: middle;
 }
 
-.dt-row:hover > .dt-td { background: var(--color\/white\/20, #f1f3f5); }
-.dt-row--skeleton:hover > .dt-td { background: var(--bg\/white, #ffffff); }
+.dt-row:hover > .dt-td { background: var(--surface\/subtle, #f1f3f5); }
+.dt-row--skeleton:hover > .dt-td { background: var(--surface\/card, #ffffff); }
+/* 選取的列滑過時不再換色：選取比滑過重要 */
+.dt-row--chosen > .dt-td,
+.dt-row--chosen:hover > .dt-td { background: var(--surface\/selected, #eef9ff); }
 
 .dt-align-start { text-align: start; }
 .dt-align-center { text-align: center; }
@@ -119,6 +139,150 @@
 }
 
 .dt-frame--pin.dt-frame--scrolled .dt-pin { border-inline-end: 1px solid var(--border\/primary-dark, #d3d3d3); }
+
+.dt-frame--pin.dt-frame--select.dt-frame--scrolled .dt-select { border-inline-end: 0; }
+
+/* ── 勾選欄：固定在第一欄左邊 ── */
+.dt-select {
+  width: 44px;
+  min-width: 44px;
+  padding: 0 0 0 12px;
+  line-height: 0;
+}
+
+.dt-td.dt-select { cursor: pointer; }
+
+.dt-frame--select .dt-pin:not(.dt-select) { padding-inline-start: 8px; }
+.dt-frame--pin.dt-frame--select .dt-pin:not(.dt-select) { inset-inline-start: 44px; }
+
+/* ── 批次列 ── */
+.dt-batch {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border\/primary-dark, #d3d3d3);
+  background: var(--surface\/selected, #eef9ff);
+}
+
+.dt-batch[hidden] { display: none; }
+
+.dt-batch__count {
+  font-weight: 500;
+  color: var(--text\/title, #1c1c2e);
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-batch__clear { margin-inline-start: auto; }
+
+/* ── 可以操作：焦點框、按得下去的格子 ── */
+.dt-td,
+.dt-row { outline: none; }
+
+/* 焦點框、編輯框、紅框都疊在格子上，要有定位的基準；固定的欄本來就有 */
+.dt-td { position: relative; }
+
+/* 鍵盤移到的格子捲進來時，留出表頭和固定欄的位置 */
+.dt-td { scroll-margin-block-start: var(--dt-head-h, 0); }
+.dt-td:not(.dt-pin) { scroll-margin-inline-start: var(--dt-pin-w, 0); }
+
+.dt-td--op { cursor: pointer; }
+
+/* 列的框由每一格各畫一段：整列比畫面寬時，左邊那段跟著固定欄留在畫面上 */
+.dt-row:focus-visible > .dt-td::after,
+.dt-td:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0 solid var(--dt-ring-color);
+  border-block-width: 2px;
+  pointer-events: none;
+}
+
+.dt-row:focus-visible > .dt-td:first-child::after {
+  border-inline-start-width: 2px;
+  border-start-start-radius: var(--radious\/sm, 4px);
+  border-end-start-radius: var(--radious\/sm, 4px);
+}
+
+.dt-row:focus-visible > .dt-td:last-child::after {
+  border-inline-end-width: 2px;
+  border-start-end-radius: var(--radious\/sm, 4px);
+  border-end-end-radius: var(--radious\/sm, 4px);
+}
+
+.dt-td:focus-visible::after {
+  border-width: 2px;
+  border-radius: var(--radious\/sm, 4px);
+}
+
+.dt-th:focus-visible {
+  outline: 2px solid var(--dt-ring-color);
+  outline-offset: -2px;
+  border-radius: var(--radious\/sm, 4px);
+}
+
+/* 現在該做的：不用滑過也看得到。底線跟內文的灰一樣深（5.57） */
+.dt-line--todo .dt-text {
+  text-decoration: underline dotted var(--text\/body, #686868) 1.5px;
+  text-underline-offset: 4px;
+}
+
+/* 只有狀態點、沒有文字的格子 */
+.dt-line--todo.dt-line--bare { box-shadow: 0 4px 0 -2.5px var(--text\/body, #686868); }
+
+/* ── 編輯 ── */
+/* 原本的內容留著佔位，欄寬和列高才不會變 */
+.dt-td--editing > .dt-cell { visibility: hidden; }
+
+.dt-editor {
+  position: absolute;
+  inset: 4px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: calc(100% - 8px);
+  min-width: 0;
+  padding: 0 11px;
+  border: 1px solid var(--dt-ring-color);
+  border-radius: var(--radious\/sm, 4px);
+  outline: 1px solid var(--dt-ring-color);
+  background: var(--input\/background, #ffffff);
+  color: var(--text\/title, #1c1c2e);
+  font: inherit;
+  font-variant-numeric: inherit;
+}
+
+.dt-editor[aria-invalid] {
+  border-color: var(--border\/error, #c94848);
+  outline-color: var(--border\/error, #c94848);
+}
+
+.dt-editor--end { text-align: end; }
+
+/* 小於 16px 的輸入框，iOS 點下去會放大整頁 */
+@media (pointer: coarse) {
+  .dt-editor { font-size: 16px; }
+}
+
+/* 儲存失敗的紅框；原因由錯誤提示顯示，字一律在提示裡 */
+.dt-error,
+.dt-tip {
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+}
+
+.dt-error {
+  z-index: 2;
+  border: 2px solid var(--border\/error, #c94848);
+  border-radius: var(--radious\/sm, 4px);
+}
+
 
 /* ── 格子 ── */
 .dt-cell {
@@ -162,8 +326,9 @@
 }
 
 .dt-text--clip:focus-visible {
-  outline: 2px solid var(--color\/calmblue\/75, #287ea9);
+  outline: 2px solid var(--dt-ring-color);
   outline-offset: -2px;
+  border-radius: var(--radious\/sm, 4px);
 }
 
 .dt-sub {
@@ -173,9 +338,9 @@
 }
 
 .dt-tone-muted { color: var(--text\/body, #686868); }
-.dt-tone-info { color: var(--color\/calmblue\/80, #1a6489); }
-.dt-tone-warning { color: var(--color\/gold\/90, #755c2c); }
-.dt-tone-error { color: var(--color\/red\/90, #a53b3b); }
+.dt-tone-info { color: var(--text\/link, #1a6489); }
+.dt-tone-warning { color: var(--text\/warning, #755c2c); }
+.dt-tone-error { color: var(--dt-error-text); }
 
 /* ── 載入中 ── */
 .dt-bar {
@@ -200,28 +365,36 @@
   bottom: var(--dt-scrollbar-x, 0);
   inset-inline-end: var(--dt-scrollbar-y, 0);
   width: 24px;
-  background: linear-gradient(to right, rgba(62, 62, 62, 0), rgba(62, 62, 62, 0.12));
+  background: linear-gradient(to right, transparent, var(--dt-fade));
 }
 
 .dt-frame--more .dt-fade { display: block; }
 
 .dt-ring {
   inset: 0;
-  border: 2px solid var(--color\/calmblue\/75, #287ea9);
+  border: 2px solid var(--dt-ring-color);
+  border-radius: var(--radious\/sm, 4px);
 }
 
 .dt-scroller:focus-visible ~ .dt-ring { display: block; }
 
 @media (forced-colors: active) {
   .dt-frame--more .dt-fade { display: none; }
-  .dt-ring { border-color: Highlight; }
+  .dt-ring,
+  .dt-row:focus-visible > .dt-td::after,
+  .dt-td:focus-visible::after { border-color: Highlight; }
+  .dt-text--clip:focus-visible,
+  .dt-th:focus-visible { outline-color: Highlight; }
+  .dt-line--todo.dt-line--bare { border-bottom: 1px dotted CanvasText; }
+  .dt-row--chosen > .dt-td,
+  .dt-row--chosen:hover > .dt-td { border-block: 1px solid Highlight; }
 }
 
 /* ── 空的、失敗、圖例 ── */
 .dt-message {
   flex: none;
   padding: 32px 16px;
-  background: var(--bg\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
 }
 
 .dt-legend {
@@ -230,7 +403,7 @@
   flex-wrap: wrap;
   gap: 4px 16px;
   padding: 8px 16px;
-  background: var(--bg\/white, #ffffff);
+  background: var(--surface\/card, #ffffff);
   font-size: 12px;
   color: var(--text\/body, #686868);
 }

@@ -28,6 +28,14 @@ export const CASES = [
   ['divider--with-label', '.divider__badge', 4.5, 1],
   ['status-dot--legend', '.ds-status-dot', 3, 6],
   ['status-dot--on-selected-row', '.ds-status-dot', 3, 1],
+  // ── 資料表格 ──
+  ['data-table--cells', '.dt-text', 4.5, 15],
+  ['data-table--cells', '.dt-sub', 4.5, 3],
+  ['data-table--cells', '.dt-th .ds-sort-header, .dt-th:not(:has(button))', 4.5, 5],
+  ['data-table--cells', '.dt-cell .app-icon, .dt-cell app-icon', 3, 3],
+  ['data-table--selection', '.dt-row--chosen .dt-text', 4.5, 10],
+  ['data-table--selection', '.dt-row--chosen .dt-sub', 4.5, 2],
+  ['data-table--selection', '.dt-batch__count', 4.5, 1],
   // ── 表單元件 ──（第五欄：量什麼。不寫是文字色；placeholder 是提示字；border 是框線配外面的底，underline 是只有底線的；fill 是底色配外面的底）
   ['input--all-states', 'app-input input:not(:disabled)', 4.5, 2, 'placeholder'],
   ['input--all-states', '.input-box:not(:has(input:disabled))', 3, 2, 'border'],
@@ -180,6 +188,7 @@ export const STATE_CASES = [
     ...['grey', 'red'].map((n) => ['number-list--all-actions', `編號清單 ${n} 按鈕`, `.nl-action-btn--${n}`, state, null, [[`.nl-action-btn--${n}`, 4.5]]]),
     ['number-list--default', '編號清單 整列', '.nl-row', state, null, [['.nl-text', 4.5]]],
     ['number-list--grey-background', '編號清單 灰底整列', '.nl-row', state, null, [['.nl-text', 4.5]]],
+    ['data-table--cells', '資料表格 整列', '.dt-row', state, null, [['.dt-row:hover .dt-text', 4.5], ['.dt-row:hover .dt-sub', 4.5]]],
     ['sort-header--default', '排序標題', '.ds-sort-header', state, null, [['.ds-sort-header__label', 4.5]]],
   ]),
   ['tabs--default', '頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'outline']]],
@@ -198,6 +207,7 @@ export const STATE_CASES = [
 /** 用到共用 mx.dark 的元件：[範例, 元件根層, 變數, 要先點什麼, 再滑過什麼]。
  *  變數深色要跟淺色不同；auto 要跟著電腦；列印一律淺色。元件樣式裡每多一處 mx.dark 就要加進來（下面會對） */
 export const DARK_VARS = [
+  ['data-table--default', 'app-data-table', ['--dt-ring-color', '--dt-error-text', '--dt-fade']],
   ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
   ['option-card--all-states', '.option-card', ['--option-card-hover', '--option-card-selected']],
   ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-hover']],
