@@ -371,6 +371,9 @@
   --button\/disabled-text: #d3d3d3;
   --input\/disabled: #f7f7f7;
   --option\/text-on-selected: #ffffff;
+  /* 載入骨架的閃光條：底與亮處 */
+  --skeleton\/base: #f0f0f0;
+  --skeleton\/shine: #e8e8e8;
   --label\/grey-16: #e8e8e8;
   --label\/grey-25: #d9d9d9;
   --label\/text: #686868;
@@ -429,6 +432,11 @@
     --option\/selected: #a1e0ff;
     --option\/text-on-selected: #073045;
     --option\/selected-hover-ring: #1a6489;
+    --skeleton\/base: #2d343e;
+    --skeleton\/shine: #3a424d;
+    /* 危險項在深色面板上亮一階（Red 85、Red 90）：滑過的底對面板 3.14:1，看得出移到哪一列；白字 4.66:1、6.39:1 */
+    --option\/danger-hover: #c94848;
+    --option\/danger-pressed: #a53b3b;
     --label\/primary: #2f7f8a;
     --label\/accent-golden: #8a6d33;
     --label\/accent-salmon: #9a5544;
@@ -508,6 +516,11 @@
     --option\/selected: #a1e0ff;
     --option\/text-on-selected: #073045;
     --option\/selected-hover-ring: #1a6489;
+    --skeleton\/base: #2d343e;
+    --skeleton\/shine: #3a424d;
+    /* 危險項在深色面板上亮一階（Red 85、Red 90）：滑過的底對面板 3.14:1，看得出移到哪一列；白字 4.66:1、6.39:1 */
+    --option\/danger-hover: #c94848;
+    --option\/danger-pressed: #a53b3b;
     --label\/primary: #2f7f8a;
     --label\/accent-golden: #8a6d33;
     --label\/accent-salmon: #9a5544;
@@ -908,7 +921,7 @@ button {
   }
 }
 .sk-shimmer {
-  background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%);
+  background-image: linear-gradient(90deg, var(--skeleton\/base) 25%, var(--skeleton\/shine) 50%, var(--skeleton\/base) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
   border-radius: 4px;
