@@ -162,6 +162,9 @@ export const STATE_CASES = [
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'hover', null, [['.inline-edit__display:hover', 3, 'border'], ['.inline-edit__display:hover .inline-edit__text', 4.5]]],
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'focus', null, [['.inline-edit__display:focus-visible', 3, 'border'], ['.inline-edit__display:focus-visible .inline-edit__text', 4.5]]],
   ['inline-edit--empty-and-disabled', 'inline-edit 沒有值', '.inline-edit__display:not(:disabled)', 'hover', null, [['.inline-edit__display:hover .inline-edit__text--placeholder', 4.5]]],
+  // 危險選項滑過：整列的底要跟面板分得開（按下只在按住的當下出現，不量）
+  ['menu-item--state-colors', 'menu-item danger 整列的底', '[data-case="danger"] .mi', 'hover', null, [['[data-case="danger"] .mi:hover', 3, 'fill']]],
+  ['menu-item--state-colors', '選單裡的 ghost-danger 整列的底', '[data-case="ghost-danger"] .btn', 'hover', null, [['[data-case="ghost-danger"] .btn:hover', 3, 'fill']]],
   ...['hover', 'press'].flatMap((state) => [
     ...['item', 'desc', 'danger', 'selected'].map((c) => ['menu-item--state-colors', `menu-item ${c}`, `[data-case="${c}"] .mi`, state, null, [[`[data-case="${c}"] .mi *:not(:empty):is(.mi__label, .mi__desc)`, 4.5]]]),
     ...['ghost-primary', 'ghost-neutral', 'ghost-danger'].map((c) => ['menu-item--state-colors', `選單裡的 ${c}`, `[data-case="${c}"] .btn`, state, null, [[`[data-case="${c}"] .btn__text`, 4.5]]]),
