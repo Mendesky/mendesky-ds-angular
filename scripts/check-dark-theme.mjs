@@ -124,6 +124,23 @@ export const CASES = [
   ['progress-bar--default', '.ds-progress__fill', 3, 1, 'fill'],
   ['process-modal--running-open', '.process-modal__text', 4.5, 1],
   ['process-modal--congratulation-open', '.process-modal__text', 4.5, 1],
+  // ── 編輯器、文件預覽、看板縮圖、提示訊息 ──
+  ['rich-text-editor--default', '.rte__body', 3, 1, 'border'],
+  ['rich-text-editor--default', '.ProseMirror h3, .ProseMirror p', 4.5, 3],
+  ['rich-text-editor--default', '.rte__toolbar svg', 3, 8],
+  ['rich-text-editor--table-structure-editing', '.ProseMirror th, .ProseMirror td', 4.5, 6],
+  ['template-editor--default', '.te-box', 3, 1, 'border'],
+  ['template-editor--default', '.te-field', 4.5, 1],
+  ['template-editor--default', '.tpl', 4.5, 2],
+  ['template-editor--error-state', '.te-box', 3, 1, 'border'],
+  ['doc-preview--pdf-error', '.doc-preview-error-card span', 4.5, 1],
+  ['doc-preview--default', '.doc-preview-nav button:not(:disabled) svg', 3, 2],
+  ['kanban-minimap--default', '.minimap--visible', 3, 1, 'border'],
+  ['kanban-minimap--default', '.minimap-viewport', 3, 1, 'border'],
+  ['po-process--all-statuses', '.po-process__text', 4.5, 4],
+  ['process-toast--action-types', '.toast__action', 4.5, 4],
+  ['process-toast--action-types', '.toast--loading, .toast--running', 4.5, 1],
+  ['channel-icon--states', '.ds-channel-icon', 3, 6],
 ];
 /** 滑鼠狀態：[範例, 說明, 滑鼠移到哪個元素, 狀態, 先做什麼, 量哪些 [選擇器, 門檻, 量什麼]]。狀態 hover、press 用真的滑鼠，focus 用鍵盤的 Tab。
  *  先做什麼：不寫是直接量，填選擇器是先點它。每一格都要量到，沒量到會紅 */
@@ -145,6 +162,9 @@ export const STATE_CASES = [
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'hover', null, [['.inline-edit__display:hover', 3, 'border'], ['.inline-edit__display:hover .inline-edit__text', 4.5]]],
   ['inline-edit--default', 'inline-edit', '.inline-edit__display', 'focus', null, [['.inline-edit__display:focus-visible', 3, 'border'], ['.inline-edit__display:focus-visible .inline-edit__text', 4.5]]],
   ['inline-edit--empty-and-disabled', 'inline-edit 沒有值', '.inline-edit__display:not(:disabled)', 'hover', null, [['.inline-edit__display:hover .inline-edit__text--placeholder', 4.5]]],
+  // 危險選項滑過：整列的底要跟面板分得開（按下只在按住的當下出現，不量）
+  ['menu-item--state-colors', 'menu-item danger 整列的底', '[data-case="danger"] .mi', 'hover', null, [['[data-case="danger"] .mi:hover', 3, 'fill']]],
+  ['menu-item--state-colors', '選單裡的 ghost-danger 整列的底', '[data-case="ghost-danger"] .btn', 'hover', null, [['[data-case="ghost-danger"] .btn:hover', 3, 'fill']]],
   ...['hover', 'press'].flatMap((state) => [
     ...['item', 'desc', 'danger', 'selected'].map((c) => ['menu-item--state-colors', `menu-item ${c}`, `[data-case="${c}"] .mi`, state, null, [[`[data-case="${c}"] .mi *:not(:empty):is(.mi__label, .mi__desc)`, 4.5]]]),
     ...['ghost-primary', 'ghost-neutral', 'ghost-danger'].map((c) => ['menu-item--state-colors', `選單裡的 ${c}`, `[data-case="${c}"] .btn`, state, null, [[`[data-case="${c}"] .btn__text`, 4.5]]]),
@@ -183,6 +203,22 @@ export const STATE_CASES = [
     ['sort-header--default', '排序標題', '.ds-sort-header', state, null, [['.ds-sort-header__label', 4.5]]],
   ]),
   ['tabs--default', '頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'outline']]],
+  ['rich-text-editor--default', '編輯器 輸入中', '.ProseMirror', 'rest', '.ProseMirror', [['.rte__body:focus-within', 3, 'border']]],
+  ['rich-text-editor--table-structure-editing', '編輯器 表格的把手', '.ProseMirror td', 'hover', null, [['.grip svg', 3]]],
+  // 滑過的底跟選單的底分得開就好（1.1），不是框線，不用到 3
+  ...[['刪除', '.grip-item--danger'], ['一般', '.grip-item:not(.grip-item--danger)']].map(([n, sel]) => ['rich-text-editor--table-structure-editing', `編輯器 表格選單 ${n}`, sel, 'hover', ['.ProseMirror td', '.grip'], [[`${sel}:hover .grip-item__label`, 4.5], [`${sel}:hover svg`, 3], [`${sel}:hover`, 1.1, 'fill']]]),
+  ['rich-text-editor--table-structure-editing', '編輯器 表格選單 刪除', '.grip-item--danger', 'rest', ['.ProseMirror td', '.grip'], [['.grip-item--danger .grip-item__label', 4.5]]],
+  ['rich-text-editor--empty', '編輯器 空的', '.ProseMirror', 'rest', null, [['.ProseMirror p.is-editor-empty', 4.5, 'before']]],
+  ['template-editor--error-state&args=errorMessage:', '範本編輯器 空的', '.te-box', 'rest', null, [['.te-wrap:not(.te-wrap--error):not(.te-wrap--actived) .te-box', 3, 'border'], ['.te-field:empty', 4.5, 'before']]],
+  // 焦點只換框線顏色：門檻放在平常框線（3.18）過不了的地方，沒換色就會紅
+  ['template-editor--default', '變數面板 搜尋欄輸入中', '.tvp-search', 'rest', ['.tvp-trigger', '.tvp-search'], [['.tvp-search:focus', 4.5, 'border']]],
+  ['template-editor--default', '範本編輯器', '.te-box', 'hover', null, [['.te-box', 3, 'border']]],
+  ['template-editor--select-chip', '範本編輯器 下拉標籤', '.tpl--select', 'hover', null, [['.tpl--select:hover', 4.5]]],
+  ...['hover', 'press'].flatMap((state) => [
+    ['template-editor--default', '變數面板', '.tvp-chip', state, '.tvp-trigger', [['.tvp-chip__label', 4.5], ['.tvp-chip__key', 4.5]]],
+    ['process-toast--action-types', '處理中訊息的按鈕', ':is(.toast--loading, .toast--running) .toast__action', state, null, [[':is(.toast--loading, .toast--running) .toast__action', 4.5]]],
+  ]),
+  ['template-editor--default', '變數面板的搜尋欄', '.tvp-search', 'rest', '.tvp-trigger', [['.tvp-search', 3, 'border'], ['.tvp-search', 4.5, 'placeholder'], ['.tvp-group__label', 4.5]]],
   ['tabs--pill', '膠囊頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'inline-outline']]],
   // 選中、綠底上的白框：畫在裡面，跟自己的底比
   // 第一個標籤是全圓角時，選中的焦點框畫在頁籤外面、托盤上
@@ -219,6 +255,14 @@ export const DARK_VARS = [
   ['side-nav--with-children', 'app-nav-link-panel', ['--nlp-bg', '--nlp-hover'], '.side-nav__item--current'],
   ['stepper--nav-with-statuses', 'app-stepper', ['--stp-done', '--stp-idle', '--stp-locked', '--stp-on-active', '--stp-dot-edge', '--stp-active-hover', '--stp-active-press', '--stp-active-hover-line', '--stp-active-press-line']],
   ['page-skeleton--default', 'app-page-skeleton', ['--pgsk-page']],
+  ['rich-text-editor--default', 'app-rich-text-editor', ['--rte-focus']],
+  ['rich-text-editor--table-structure-editing', '.grip-item', ['--grip-item-hover', '--grip-danger-hover'], ['.ProseMirror td', '.grip']],
+  ['template-editor--default', 'app-template-editor', ['--te-tpl-bg', '--te-tpl-hover', '--te-tpl-text']],
+  ['template-editor--default', '.tvp-panel', ['--tvp-bg', '--tvp-hover', '--tvp-press', '--tvp-key', '--tvp-focus'], '.tvp-trigger'],
+  ['doc-preview--default', '.doc-preview-overlay', ['--dp-backdrop', '--dp-tray', '--dp-nav', '--dp-nav-line', '--dp-bone', '--dp-shine']],
+  ['kanban-minimap--default', '.minimap', ['--mm-edge', '--mm-body', '--mm-body-edge', '--mm-col', '--mm-col-edge', '--mm-card', '--mm-view-edge']],
+  ['process-toast--action-types', '.toast', ['--pt-bg', '--pt-hover', '--pt-press', '--pt-press-ink']],
+  ['channel-icon--states', 'app-channel-icon', ['--ci-ink']],
   ['breadcrumb--with-switch', 'app-breadcrumb', ['--bc-hover']],
   ['collapsible--appearances', 'app-collapsible', ['--cl-hover']],
   ['number-list--default', 'app-number-list', ['--nl-hover-10', '--nl-hover-20']],
@@ -238,11 +282,14 @@ export const OPAQUE_CASES = [
   ['side-nav--with-children', 'app-nav-link-panel', '--surface/panel', '.side-nav__item--current'],
   ['tabs--pill', '.tabs--pill', '--surface/panel'],
   ['button-group--round-type', '.btn-group--round', '--surface/panel'],
+  ['template-editor--default', '.tvp-panel', '--surface/panel', '.tvp-trigger'],
+  ['doc-preview--default', '.doc-preview-nav', '--surface/panel'],
 ];
 /** 彈窗後面的遮罩，一組一組比：第一個蓋上去要比頁面暗，後一個要比前一個更暗 */
 export const BACKDROP_CASES = [
   [['modal-shell--default', '.modal-backdrop'], ['modal-shell--dark-backdrop', '.modal-backdrop']],
   [['process-modal--running-open', '.process-modal-overlay']],
+  [['doc-preview--default', '.doc-preview-overlay']],
 ];
 /** 載入骨架的閃光條：[範例, 至少幾條]。漸層的每個顏色跟後面的底要看得出來，但不能亮成一片：對比在 SOFT 的範圍裡 */
 export const SHIMMER_CASES = [
@@ -286,10 +333,11 @@ const PAGE_BG_RGB = 'rgb(15, 19, 24)';
 /** 量線的幾種：線不見了就要紅 */
 const LINES = ['border', 'underline', 'outline', 'inline-outline', 'edge'];
 
-const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
+// 進場動畫先直接跳到結尾再量：剛出現的那一刻 opacity 是 0，會量成 1.00（轉圈這種一直重複的跳過）
+const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => (document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()), [...document.querySelectorAll(sel)]).filter((e) => e.getClientRects().length).map((e) => {
   const layers = [];
   const own = getComputedStyle(e);
-  const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, border: own.borderTopColor, underline: own.borderBottomColor, fill: own.backgroundColor, outline: own.outlineColor, 'inline-outline': own.outlineColor, edge: own.borderTopColor }[what];
+  const color = { color: own.color, placeholder: getComputedStyle(e, '::placeholder').color, before: getComputedStyle(e, '::before').color, border: own.borderTopColor, underline: own.borderBottomColor, fill: own.backgroundColor, outline: own.outlineColor, 'inline-outline': own.outlineColor, edge: own.borderTopColor }[what];
   // 框線、底色跟元件外面的底比；文字跟元件自己的底比，edge 是框線跟元件自己的底比
   for (let n = ['border', 'underline', 'fill', 'outline'].includes(what) ? e.parentElement : e; n; n = n.parentElement) layers.push(getComputedStyle(n).backgroundColor);
   // 字自己的 opacity 會讓它變淡，brightness 會連底一起變暗：都算進去。其他 filter 算不準，直接報錯
@@ -304,6 +352,11 @@ const readAll = (page, sel, what = 'color') => page.evaluate(([sel, what]) => [.
   }
   return { fade, filtered, bright, text: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30), color, line: (([style, width]) => style !== 'none' && parseFloat(width) > 0)({ underline: [own.borderBottomStyle, own.borderBottomWidth], outline: [own.outlineStyle, own.outlineWidth], 'inline-outline': [own.outlineStyle, own.outlineWidth] }[what] ?? [own.borderTopStyle, own.borderTopWidth]), layers, canvas: getComputedStyle(document.documentElement).backgroundColor };
 }), [sel, what]);
+
+/** 照順序點：一個選擇器，或好幾個（例如先點儲存格，把手出現了再點把手） */
+const clickAll = async (page, click) => {
+  for (const sel of [click ?? []].flat()) await page.locator(sel).first().click();
+};
 
 const openNavPanel = async (page) => {
   await page.locator('.side-nav__item--current').first().hover();
@@ -471,10 +524,10 @@ export async function checkDarkTheme(dir) {
       await page.close();
     }
     for (const [id, name, target, state, click, parts] of STATE_CASES) {
-      const page = await open(id, click ?? target);
+      const page = await open(id, [click ?? target].flat()[0]);
       const label = `${name} ${{ rest: '平常', hover: '滑過', press: '按下', focus: '鍵盤焦點', kb: '滑鼠停著改用鍵盤' }[state]}`;
       if (click) {
-        await page.locator(click).first().click();
+        await clickAll(page, click);
         await page.waitForSelector(target);
         await page.mouse.move(0, 0);
       }
@@ -570,6 +623,33 @@ export async function checkDarkTheme(dir) {
       }
       await page.close();
     }
+    // 文件預覽：讓 PDF 一直讀不完，停在載入骨架。骨架對卡片、閃光條對骨架都要看得出來；圖片後面是白的，去背的圖才看得清楚
+    {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 1200 } });
+      await page.addInitScript(() => {
+        const real = window.fetch;
+        window.fetch = (url, ...rest) => (String(url).startsWith('data:application/pdf') ? new Promise(() => {}) : real(url, ...rest));
+      });
+      await page.goto(`${base}doc-preview--pdf-error`);
+      await page.waitForSelector('.doc-preview-skeleton-page', { timeout: 15000 });
+      const [card, bone, stops] = await page.evaluate(() => {
+        const e = document.querySelector('.doc-preview-skeleton-page');
+        return [getComputedStyle(e.closest('.doc-preview-card')).backgroundColor, getComputedStyle(e).backgroundColor, getComputedStyle(e, '::before').backgroundImage.match(/rgba?\([^)]*\)/g) ?? []];
+      });
+      const shine = stops.find((c) => (parse(c)[3] ?? 1) > 0);
+      if (!shine) failures.push('文件預覽的載入骨架：沒有閃光條的顏色');
+      for (const [what, top, under] of [['骨架對卡片', bone, card], ...(shine ? [['閃光條對骨架', shine, bone]] : [])]) {
+        const bg = parse(under);
+        const c = contrast(over(parse(top), bg), bg);
+        rows.push({ label: `文件預覽 載入中 ${what}`, fg: hex(parse(top)), bg: hex(bg), c, min: SOFT[0] });
+        if (c < SOFT[0] || c > SOFT[1]) failures.push(`文件預覽 載入中 ${what}：${c.toFixed(2)}，要在 ${SOFT.join(' 到 ')} 之間`);
+      }
+      await page.close();
+      const image = await open('doc-preview--default', '.doc-preview-img');
+      const paper = await image.evaluate(() => getComputedStyle(document.querySelector('.doc-preview-img')).backgroundColor);
+      if (paper !== 'rgb(255, 255, 255)') failures.push(`文件預覽的圖片：後面是 ${paper}，要是白的`);
+      await image.close();
+    }
     for (const group of BACKDROP_CASES) {
       let last = parse(PAGE_BG_RGB);
       for (const [id, sel] of group) {
@@ -583,8 +663,8 @@ export async function checkDarkTheme(dir) {
       }
     }
     for (const [id, sel, names, click, thenHover] of DARK_VARS) {
-      const page = await open(id, click ?? sel);
-      if (click) await page.locator(click).first().click();
+      const page = await open(id, [click ?? sel].flat()[0]);
+      await clickAll(page, click);
       if (thenHover) await page.locator(thenHover).first().hover();
       await page.waitForSelector(sel, { state: 'attached' });
       const look = (theme, media) => page.emulateMedia({ media: 'screen', colorScheme: 'light', ...media }).then(() => page.evaluate(([sel, names, theme]) => {

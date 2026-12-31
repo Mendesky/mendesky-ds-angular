@@ -9,7 +9,7 @@ const meta: Meta<ProcessToastComponent> = {
   tags: ['autodocs'],
   argTypes: {
     type: {
-      description: 'Toast 類型：success（成功）/ error（錯誤）/ loading（進行中，白底轉圈）',
+      description: 'Toast 類型：success（成功）/ error（錯誤）/ loading（進行中，中性底轉圈：淺色模式白、深色模式深灰）',
       control: { type: 'select' },
       options: ['success', 'error', 'loading'] satisfies ToastType[],
       table: { defaultValue: { summary: 'error' } },
@@ -146,7 +146,7 @@ export const Interactive: Story = {
   render: () => ({
     template: `
       <div style="padding:16px; min-height:120px;">
-        <p style="font-size:13px;color:#686868;margin-bottom:12px;">
+        <p style="font-size:13px;color:var(--text\\/body, #686868);margin-bottom:12px;">
           點擊按鈕顯示 Toast，3 秒後自動消失。
         </p>
         <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">

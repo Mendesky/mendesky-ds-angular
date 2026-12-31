@@ -124,6 +124,23 @@ describe('DocPreviewComponent — 開啟和關閉的漸變', () => {
     });
   }
 
+  for (const theme of ['light', 'dark']) {
+    it(`淡出時遮罩、內容區、導覽列的底色跟關閉前一樣（${theme}）`, async () => {
+      document.documentElement.setAttribute('data-theme', theme);
+      try {
+        create();
+        const backgrounds = (overlay: HTMLElement) => [overlay, ...['viewport', 'nav'].map((n) => overlay.querySelector(`.doc-preview-${n}`)!)]
+          .map((el) => getComputedStyle(el).backgroundColor);
+        const before = backgrounds(find(LIVE)!);
+        for (const bg of before) expect(bg).not.toBe('rgba(0, 0, 0, 0)');
+        await press('Escape');
+        expect(backgrounds(find(LEAVING)!)).toEqual(before);
+      } finally {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    });
+  }
+
   it('點內容區：不關閉', () => {
     create();
     find('.doc-preview-viewport')!.click();

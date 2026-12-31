@@ -31,7 +31,7 @@ import {
         <app-button variant="elevated" color="danger" size="M" text="錯誤 toast" (btnClick)="showError()"></app-button>
         <app-button variant="elevated" color="neutral" size="M" text="含復原 toast" (btnClick)="showUndo()"></app-button>
       </div>
-      <p style="margin:0;padding:0 24px;font-size:12px;color:#686868;">成功 3 秒、錯誤與含復原 5 秒後自動消失；多顆時最新的排在最下面。</p>
+      <p style="margin:0;padding:0 24px;font-size:12px;color:var(--text\\/body, #686868);">成功 3 秒、錯誤與含復原 5 秒後自動消失；多顆時最新的排在最下面。</p>
     }
     <app-toast-container></app-toast-container>
   `,
@@ -96,7 +96,7 @@ type Args = ToastContainerComponent & ToastDemoArgs;
 // 範例才會關在框內，不會飄到說明頁的右下角。
 const STAGE_STYLE =
   'position:relative;height:280px;overflow:hidden;transform:translateZ(0);' +
-  'border-radius:8px;background:#f1f3f5;';
+  'border-radius:8px;background:var(--surface\\/subtle, #f1f3f5);';
 
 const meta: Meta<Args> = {
   title: '浮層元件/Toast Container 全域 Toast 容器',
