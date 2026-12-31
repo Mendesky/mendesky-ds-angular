@@ -1,6 +1,6 @@
 import { REMOVE_STYLES_ON_COMPONENT_DESTROY } from '@angular/platform-browser';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { ButtonComponent, DocPreviewComponent, DocPreviewItem } from '../../../../index';
+import { ButtonComponent, DocPreviewComponent, DocPreviewItem, ModalShellComponent } from '../../../../index';
 
 // 說明：
 // - 元件是全螢幕浮層（ngAfterViewInit 會把自己搬到 document.body），所以說明頁改用 iframe 呈現每個範例
@@ -125,4 +125,25 @@ export const StartFromSecond: Story = {
 export const PdfError: Story = {
   name: '錯誤狀態：PDF 預覽失敗（不含真實 PDF）',
   args: { docs: [brokenPdf], startIndex: 0 },
+};
+
+// ── 從視窗裡打開：Tab 只在檢視視窗裡循環，關閉後焦點回到「檢視」 ──────────
+// 真的按鍵走一遍的檢查在 scripts/check-doc-preview-focus.mjs，用的就是這個範例
+export const OverModal: Story = {
+  name: '從視窗裡打開（鍵盤焦點）',
+  render: (args) => ({
+    props: { ...args, open: false },
+    template: `
+      <app-modal-shell [isOpen]="true" ariaLabel="附件">
+        <div style="display:flex; gap:12px; padding:40px;">
+          <app-button variant="outlined" size="S" text="刪除"></app-button>
+          <app-button variant="outlined" size="S" text="檢視" (btnClick)="open = true"></app-button>
+        </div>
+      </app-modal-shell>
+      @if (open) {
+        <app-doc-preview [docs]="docs" [startIndex]="startIndex" (closed)="open = false; closed()"></app-doc-preview>
+      }
+    `,
+    moduleMetadata: { imports: [DocPreviewComponent, ModalShellComponent, ButtonComponent] },
+  }),
 };

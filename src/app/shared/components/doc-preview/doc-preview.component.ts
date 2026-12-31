@@ -1,11 +1,13 @@
 import {
-  Component, Input, Output, EventEmitter,
+  ChangeDetectorRef, Component, Input, Output, EventEmitter,
   OnInit, AfterViewInit, OnDestroy, HostListener, NgZone, signal, computed, inject, ElementRef,
  ChangeDetectionStrategy, } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { IconComponent } from '../icon/icon.component';
 import { IconBtnComponent } from '../icon-btn/icon-btn.component';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
+import { FOCUS_HOLDER_ATTR, focusReturnTarget } from '../../services/focus-holder';
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import * as pdfjsLib from 'pdfjs-dist';
 import { loadPdfDocument } from '@mendesky/ds';
@@ -27,6 +29,12 @@ export interface DocPreviewItem {
 
 /** 淡出的時長，要跟 doc-preview.component.scss 的 $leave 一致 */
 const LEAVE_MS = 300;
+
+/** 焦點沒有落在任何元件上：焦點所在的元素被拿掉或停用之後，瀏覽器會把焦點放回 body */
+function focusIsNowhere(): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body || active === document.documentElement || active.matches(':disabled');
+}
 
 /** 在 window 的捕獲階段聽 Esc，比底下的視窗先收到。swallow 回傳 true 就吃掉這一下；回傳的函式用來停止 */
 function interceptEscape(swallow: (event: KeyboardEvent) => boolean): () => void {
@@ -60,10 +68,11 @@ function swallowEscapeRepeats(): void {
 @Component({
   selector: 'app-doc-preview',
   standalone: true,
-  imports: [CommonModule, IconComponent, IconBtnComponent],
+  imports: [CommonModule, A11yModule, IconComponent, IconBtnComponent],
   templateUrl: './doc-preview.component.html',
   styleUrls: ['./doc-preview.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { [FOCUS_HOLDER_ATTR]: '' },
 })
 export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input({ required: true }) docs: DocPreviewItem[] = [];
@@ -76,6 +85,9 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly zone = inject(NgZone);
   /** 播淡出；使用端沒把 REMOVE_STYLES_ON_COMPONENT_DESTROY 設成 false 時是 null，直接移除（見 services/overlay-leave.ts） */
   private readonly playLeave = injectOverlayLeave();
+  private readonly cdr = inject(ChangeDetectorRef);
+  /** 打開前焦點在哪，關閉後還給它 */
+  private opener: Element | null = null;
   /** 捲到哪裡：元素從頁面拿掉時會歸零，淡出前要補回去 */
   private scrollTop = 0;
   private readonly modalId = `doc-preview-${Math.random().toString(36).slice(2)}`;
@@ -115,11 +127,14 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
     const viewport = this.part('.doc-preview-viewport');
     this.zone.runOutsideAngular(() =>
       viewport?.addEventListener('scroll', () => { if (viewport.isConnected) this.scrollTop = viewport.scrollTop; }, { passive: true }));
+    this.takeFocus();
   }
 
   ngOnDestroy(): void {
     this.modalStack.unregister(this.modalId);
+    const heldFocus = focusIsNowhere() || (this.el.nativeElement as HTMLElement).contains(document.activeElement);
     this.leave();
+    if (heldFocus) this.returnFocus();
     this.cancelPendingRenders();
     if (document.body.contains(this.el.nativeElement)) {
       document.body.removeChild(this.el.nativeElement);
@@ -130,6 +145,41 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private part(selector: string): HTMLElement | null {
     return (this.el.nativeElement as HTMLElement).querySelector<HTMLElement>(selector);
+  }
+
+  /**
+   * 打開後把焦點移進來，不然 Tab 只會在底下的視窗裡繞。放在內容區、不放在按鈕上：
+   * 用 Enter 打開時手還按著，焦點落在「下載文件」上，連發的 Enter 會直接觸發下載。
+   * 等這一輪畫面更新完（microtask）再移：更新途中移焦點，底下欄位的 blur 會在更新途中改狀態；
+   * 同一輪關掉的選單也先把焦點還給它的觸發鈕，關閉後才回得去。
+   */
+  private takeFocus(): void {
+    const before = document.activeElement;
+    queueMicrotask(() => {
+      const viewport = this.part('.doc-preview-viewport');
+      if (!viewport?.isConnected || !this.modalStack.isTopmost(this.modalId)) return;
+      this.opener = focusIsNowhere() ? before : document.activeElement;
+      viewport.focus({ preventScroll: true });
+    });
+  }
+
+  /** 焦點還給打開它的元件，不等淡出播完。那個元件已經不在頁面上、或別的視窗已經接走焦點時不動 */
+  private returnFocus(): void {
+    const { opener } = this;
+    queueMicrotask(() => {
+      if (focusIsNowhere()) focusReturnTarget(this.el.nativeElement, opener)?.focus({ preventScroll: true });
+    });
+  }
+
+  /**
+   * 換到第一份或最後一份時，焦點所在的按鈕會停用、焦點跟著不見：移到文件內容。
+   * 不移到另一顆換份鈕：按住 Enter 一路翻到底時，連發的 Enter 會接著按到它，畫面自己往回翻
+   */
+  private keepFocusInside(): void {
+    const nav = this.part('.doc-preview-nav');
+    if (!nav?.contains(document.activeElement)) return;
+    this.cdr.detectChanges();
+    if (focusIsNowhere()) this.part('.doc-preview-viewport')?.focus({ preventScroll: true });
   }
 
   /** 元件移除時把畫面留下來淡出。父層已經當它關了，所以淡出途中可以馬上打開另一份 */
@@ -159,12 +209,14 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.isFirst()) return;
     this.currentIndex.update(i => i - 1);
     this.triggerLoad();
+    this.keepFocusInside();
   }
 
   next(): void {
     if (this.isLast()) return;
     this.currentIndex.update(i => i + 1);
     this.triggerLoad();
+    this.keepFocusInside();
   }
 
   private triggerLoad(): void {

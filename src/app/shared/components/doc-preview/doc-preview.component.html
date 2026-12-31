@@ -1,7 +1,13 @@
-<div class="doc-preview-overlay" (click)="onBackdropClick($event)">
+<div
+  class="doc-preview-overlay"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="currentDoc()?.name || '文件預覽'"
+  cdkTrapFocus
+  (click)="onBackdropClick($event)">
 
-  <!-- 文件內容區 -->
-  <div class="doc-preview-viewport">
+  <!-- 文件內容區：打開後焦點停在這裡，上下鍵、Page Down、空白鍵可以捲動 -->
+  <div class="doc-preview-viewport" tabindex="0" role="group" aria-label="文件內容">
     @if (currentDoc()) {
       @if (isPdf()) {
 
