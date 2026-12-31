@@ -31,6 +31,7 @@ const ts = require('typescript');
 export const INTERNAL_COMPONENTS = [
   'autocomplete-panel',
   'date-panel',
+  'field-error-text',
   'nav-link-panel',
   'select-panel',
   'template-var-panel',

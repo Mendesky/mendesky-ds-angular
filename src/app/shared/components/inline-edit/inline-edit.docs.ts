@@ -33,7 +33,7 @@ export const inlineEditDoc: ComponentApi = {
       name: 'errorMessage',
       type: 'string',
       default: "''",
-      desc: '有值就擋住送出：按 Enter 或離開輸入框都不發 (commit)，輸入框留著並顯示這段訊息，報讀軟體也會念出這段訊息。Esc 照樣可以放棄。通常由 (draftChange) 算出來',
+      desc: '有值就擋住送出：按 Enter 或離開輸入框都不發 (commit)，輸入框留著並顯示這段訊息，送出被擋下時報讀軟體念出這段訊息；還沒送出時不主動念，移到輸入框時念得到。Esc 照樣可以放棄。通常由 (draftChange) 算出來',
     },
     {
       name: 'saving',

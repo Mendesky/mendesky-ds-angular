@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { InputComponent } from '../input/input.component';
 import { SpinnerComponent } from '../spinner/spinner.component';
+import { FIELD_ERROR_SILENT } from '../../directives/field-error-text.component';
 import { injectRunAfterRender } from '../../services/run-after-render';
 
 /** 編輯是怎麼收起的：key＝按 Enter 或 Esc；blur＝焦點離開輸入框（點到別處、按 Tab） */
@@ -39,6 +40,8 @@ export type InlineEditCloseReason = 'key' | 'blur';
   imports: [InputComponent, SpinnerComponent],
   templateUrl: './inline-edit.component.html',
   styleUrls: ['./inline-edit.component.scss'],
+  // 錯誤由這個元件在送出被擋下時念；輸入框不另外念，不然同一句會念兩次
+  providers: [{ provide: FIELD_ERROR_SILENT, useValue: true }],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InlineEditComponent implements OnChanges, OnInit, AfterViewInit {

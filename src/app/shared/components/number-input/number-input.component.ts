@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, SimpleCha
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 import { yieldToIme } from '../../services/ime-key';
 
 export type NumberInputSize = 'S' | 'M' | 'L';
@@ -9,7 +10,7 @@ export type NumberInputSize = 'S' | 'M' | 'L';
 @Component({
   selector: 'app-number-input',
   standalone: true,
-  imports: [CommonModule, IconComponent, ErrorTooltipDirective],
+  imports: [CommonModule, IconComponent, ErrorTooltipDirective, FieldErrorTextComponent],
   templateUrl: './number-input.component.html',
   styleUrls: ['./number-input.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +36,14 @@ export class NumberInputComponent implements OnChanges, OnDestroy {
   @Output() valueChange = new EventEmitter<number | null>();
   @Output() valueCommit = new EventEmitter<number | null>();
   @Output() inputBlur = new EventEmitter<void>();
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.disabled ? '' : this.errorMessage || '';
+  }
 
   displayValue = '';
   numericValue: number | null = null;

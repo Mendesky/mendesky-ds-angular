@@ -28,7 +28,8 @@
         [attr.aria-disabled]="isDisabled() || null"
         [class.select-field--placeholder]="!hasValue()"
         [class.select-field--with-status]="showStatus()"
-        [attr.aria-describedby]="showStatus() ? statusId : null"
+        [attr.aria-invalid]="shownError ? 'true' : null"
+        [attr.aria-describedby]="describedBy"
         [appTooltip]="triggerTipText()"
         [appTooltipOnlyWhenTruncated]="true"
         [appTooltipIsTruncated]="isTriggerCut"
@@ -73,7 +74,8 @@
         [placeholder]="inputPlaceholder()"
         [value]="inputDisplayValue()"
         [disabled]="isDisabled()"
-        [attr.aria-describedby]="showStatus() ? statusId : null"
+        [attr.aria-invalid]="shownError ? 'true' : null"
+        [attr.aria-describedby]="describedBy"
         (focus)="onTriggerFocus()"
         (blur)="onTriggerBlur()"
         (input)="onInput($event)"
@@ -116,5 +118,6 @@
 
   </div>
 
+  <app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>
 
 </div>

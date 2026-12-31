@@ -31,6 +31,8 @@
       <!-- 文字輸入 -->
       <input
         class="autocomplete-input"
+        [attr.aria-invalid]="shownError ? 'true' : null"
+        [attr.aria-describedby]="shownError ? errorId : null"
         [placeholder]="_selected.length === 0 ? placeholder : ''"
         [disabled]="disabled"
         [value]="inputValue"
@@ -61,5 +63,6 @@
 
   </div>
 
+  <app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>
 
 </div>

@@ -1,5 +1,9 @@
 @use '../../../../styles/mixins' as mx;
 
+:host {
+  position: relative; // 看不見的錯誤文字以這裡定位
+}
+
 .upload-dropzone {
   --dropzone-hover: var(--color\/white\/10, #f0f6fc);
   border: 2px dashed var(--border\/control-strong, #d3d3d3);
