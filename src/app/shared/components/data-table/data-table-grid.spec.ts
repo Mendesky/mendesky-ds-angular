@@ -614,10 +614,12 @@ describe('DataTableComponent 可以操作的表格', () => {
       await render();
       await focusRow(0);
       await down();
-      await focusRow(0);
-      await press('ArrowDown', { shiftKey: true });
-      expect(picked()).toEqual(['a', 'b']);
+      // 接著點最後一列往上選：從那一列起算，不是從第一列
+      await focusRow(2);
+      await press('ArrowUp', { shiftKey: true });
+      expect(picked()).toEqual(['a', 'b', 'c']);
 
+      await focusRow(1);
       host.rows = [host.rows[2], host.rows[1], host.rows[0]];
       await render();
       expect(document.activeElement).toBe(row(1));
@@ -688,6 +690,8 @@ describe('DataTableComponent 可以操作的表格', () => {
     const gap = (): number => Math.round(tip().top - el.querySelector('.dt-error')!.getBoundingClientRect().top);
     const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     await frames();
+    // 等進場動畫和定位服務自己的第一次重算都結束，之後的移動才是表格叫的
+    await new Promise((r) => setTimeout(r, 500));
     const [top, was] = [tip().top, gap()];
     host.rows = [host.rows[0], host.rows[2], host.rows[1]];
     await render();
