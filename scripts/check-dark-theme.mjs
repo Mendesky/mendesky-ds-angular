@@ -234,7 +234,7 @@ export const STATE_CASES = [
 /** 用到共用 mx.dark 的元件：[範例, 元件根層, 變數, 要先點什麼, 再滑過什麼]。
  *  變數深色要跟淺色不同；auto 要跟著電腦；列印一律淺色。元件樣式裡每多一處 mx.dark 就要加進來（下面會對） */
 export const DARK_VARS = [
-  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
+  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-filled-neutral', '--btn-filled-neutral-hover', '--btn-filled-neutral-active', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
   ['option-card--all-states', '.option-card', ['--option-card-hover', '--option-card-selected']],
   ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-hover']],
   ['check-chip--all-themes', '.chip--transparent', ['--chip-on-text']],

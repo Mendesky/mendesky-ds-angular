@@ -2,11 +2,12 @@ import { Component, input, model, ChangeDetectionStrategy } from '@angular/core'
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 
 @Component({
   selector: 'app-inline-confirm',
   standalone: true,
-  imports: [CommonModule, IconComponent, ErrorTooltipDirective],
+  imports: [CommonModule, IconComponent, ErrorTooltipDirective, FieldErrorTextComponent],
   templateUrl: './inline-confirm.component.html',
   styleUrls: ['./inline-confirm.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +30,9 @@ export class InlineConfirmComponent {
 
   private static _seq = 0;
   readonly uid = `inline-confirm-${++InlineConfirmComponent._seq}`;
+
+  /** 錯誤文字的 id，給勾選鈕的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
 
   toggle(): void {
     this.confirmed.update((v) => !v);

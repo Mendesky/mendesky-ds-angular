@@ -1157,15 +1157,15 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(t.closest('label')).toBeNull();
   });
 
-  it('錯誤訊息沒有連到選取框：沒有 aria-describedby、aria-errormessage、aria-invalid', async () => {
+  it('錯誤訊息連到選取框：aria-invalid，aria-describedby 指到訊息', async () => {
     for (const searchable of [false, true]) {
       const r = render({ errorMessage: '必填', searchable });
       await nextFrame();
       expect(document.body.querySelector('app-form-error-portal')).not.toBeNull();
       const t = r.trigger();
-      expect(t.hasAttribute('aria-describedby')).withContext(`searchable=${searchable}`).toBeFalse();
-      expect(t.hasAttribute('aria-errormessage')).withContext(`searchable=${searchable}`).toBeFalse();
-      expect(t.hasAttribute('aria-invalid')).withContext(`searchable=${searchable}`).toBeFalse();
+      expect(t.getAttribute('aria-invalid')).withContext(`searchable=${searchable}`).toBe('true');
+      const described = document.getElementById(t.getAttribute('aria-describedby') ?? '');
+      expect(described?.textContent).withContext(`searchable=${searchable}`).toBe('必填');
       r.f.destroy();
     }
   });
@@ -1294,5 +1294,27 @@ describe('SelectComponent — 改值不讓整頁更新往後延', () => {
     expect(f.componentInstance.value()).toBeNull();
     expect(selected()).toEqual([]);
     f.destroy();
+  });
+});
+
+describe('SelectComponent — 箭頭顏色', () => {
+  afterEach(() => { delete document.documentElement.dataset['theme']; });
+
+  it('用淺灰 --text/disabled，跟下拉輸入框一致：淺色 #939393、深色 #6b7480，選了值也一樣', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent] }).compileComponents();
+    const f = TestBed.createComponent(SelectComponent);
+    document.body.appendChild(f.nativeElement as HTMLElement);
+    f.componentRef.setInput('options', [{ value: 'a', label: 'Apple' }]);
+    const arrow = () => getComputedStyle((f.nativeElement as HTMLElement).querySelector('.select-arrow')!).color;
+    for (const value of ['', 'a']) {
+      f.componentInstance.writeValue(value);
+      f.detectChanges();
+      delete document.documentElement.dataset['theme'];
+      expect(arrow()).withContext(`淺色「${value}」`).toBe('rgb(147, 147, 147)');
+      document.documentElement.dataset['theme'] = 'dark';
+      expect(arrow()).withContext(`深色「${value}」`).toBe('rgb(107, 116, 128)');
+    }
+    f.destroy();
+    (f.nativeElement as HTMLElement).remove();
   });
 });

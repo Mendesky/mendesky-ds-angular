@@ -31,6 +31,7 @@
       [attr.tabindex]="focusIndex() === i ? 0 : -1"
       [attr.aria-pressed]="value === opt.value"
       [attr.aria-label]="ariaLabelOf(opt)"
+      [attr.aria-describedby]="shownError ? errorId : null"
       [attr.aria-haspopup]="isMenuTrigger(opt) ? 'menu' : null"
       [attr.aria-expanded]="isMenuTrigger(opt) ? menuOpen : null"
       [appTooltip]="tooltipOf(opt)"
@@ -44,5 +45,7 @@
 
   </div>
 
+  <!-- 每顆按鈕都指向它：指在 role="group" 上，有些報讀軟體不念群組的說明。按鈕不支援 aria-invalid，不設 -->
+  <app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>
 
 </div>

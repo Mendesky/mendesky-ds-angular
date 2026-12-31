@@ -6,6 +6,7 @@
   [attr.tabindex]="disabled ? null : '0'"
   [attr.role]="disabled ? null : 'button'"
   [attr.aria-label]="disabled ? null : '點擊或拖曳上傳文件'"
+  [attr.aria-describedby]="shownError && !disabled ? errorId : null"
   [appErrorTooltip]="errorMessage"
   [errorPosition]="errorPosition"
   (dragover)="onDragOver($event)"
@@ -62,3 +63,5 @@
     [attr.accept]="acceptString || null"
     (change)="onFileInputChange($event)">
 </div>
+<!-- 放在上傳區外面：role="button" 裡的內容報讀軟體不會單獨念。按鈕不支援 aria-invalid，不設 -->
+<app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>

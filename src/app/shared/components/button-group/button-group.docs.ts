@@ -57,7 +57,7 @@ export const buttonGroupDoc: ComponentApi = {
       name: 'errorMessage',
       type: 'string',
       default: "''",
-      desc: '非空時顯示 error 狀態（僅 form 有效）',
+      desc: '非空時顯示 error 狀態（僅 form 有效）。報讀軟體移到這裡時念這段訊息；焦點在裡面時，訊息出現或換字也會念',
     },
     {
       name: 'errorPosition',

@@ -1,11 +1,12 @@
 import { Component, Input, Output, EventEmitter, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 
 @Component({
   selector: 'app-upload-dropzone',
   standalone: true,
-  imports: [CommonModule, ErrorTooltipDirective],
+  imports: [CommonModule, ErrorTooltipDirective, FieldErrorTextComponent],
   templateUrl: './upload-dropzone.component.html',
   styleUrls: ['./upload-dropzone.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +35,14 @@ export class UploadDropzoneComponent {
 
   /** 有任一檔案驗證失敗時 emit 錯誤訊息 */
   @Output() fileError = new EventEmitter<string>();
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.errorMessage || '';
+  }
 
   isDragOver = signal(false);
   private dragEnterCount = 0;
