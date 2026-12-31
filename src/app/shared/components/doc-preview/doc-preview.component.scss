@@ -5,10 +5,17 @@ $enter: 450ms;
 $leave: 300ms;
 
 .doc-preview-overlay {
+  // 只有深色不一樣的顏色。寫在這一層、不寫在 :host：關閉時這一層會離開元件、單獨放回 body 播淡出，寫在 :host 會整片變透明
+  --dp-backdrop: rgba(28, 28, 46, 0.4);
+  --dp-tray: var(--color\/grey\/30, #d3d3d3);
+  --dp-nav: rgba(255, 255, 255, 0.1);
+  --dp-nav-line: rgba(255, 255, 255, 0.4);
+  --dp-bone: #dde1e5;
+  --dp-shine: rgba(255, 255, 255, 0.9);
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(28, 28, 46, 0.4);
+  background: var(--dp-backdrop);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   display: flex;
@@ -16,6 +23,17 @@ $leave: 300ms;
   justify-content: center;
   /* 內容區和導覽列在它裡面，跟著一起淡入淡出 */
   @include mx.backdrop-enter($enter);
+}
+
+@include mx.dark-in-body {
+  .doc-preview-overlay {
+    --dp-backdrop: rgba(0, 0, 0, 0.5);
+    --dp-tray: var(--surface\/panel, #232932);
+    --dp-nav: var(--surface\/panel, #232932);
+    --dp-nav-line: var(--border\/primary-darker, #4b5461);
+    --dp-bone: var(--surface\/strong, #2d343e);
+    --dp-shine: var(--border\/primary-dark, #3a424d);
+  }
 }
 
 .doc-preview-overlay.ds-overlay-leaving {
@@ -43,7 +61,7 @@ $leave: 300ms;
 }
 
 .doc-preview-viewport {
-  background: var(--color\/grey\/30, #d3d3d3);
+  background: var(--dp-tray);
   border-radius: var(--radious\/lg, 12px);
   padding: 24px;
   width: min(720px, calc(100vw - 160px));
@@ -55,7 +73,7 @@ $leave: 300ms;
 }
 
 .doc-preview-card {
-  background: white;
+  background: var(--surface\/card, #ffffff);
   border-radius: var(--radious\/md, 8px);
   border: 1px solid var(--border\/primary, #e7e7e7);
   padding: 8px;
@@ -66,6 +84,7 @@ $leave: 300ms;
 
 .doc-preview-img {
   display: block;
+  background: #ffffff; /* 紙的顏色，深色也是白的：去背的簽名、印章是深色線條，直接放在深色卡片上看不清楚 */
   width: 100%;
   height: auto;
   border-radius: var(--radious\/sm, 4px);
@@ -81,7 +100,7 @@ $leave: 300ms;
   gap: var(--spacing\/xxs, 4px);
   padding: var(--spacing\/xs, 8px);
   border-radius: var(--radious\/xxxxl, 200px);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--dp-nav);
   border: 1px solid var(--border\/white, #ffffff);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -92,7 +111,7 @@ $leave: 300ms;
   display: block;
   width: 1px;
   height: 16px;
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--dp-nav-line);
   margin: 0 2px;
 }
 
@@ -105,7 +124,7 @@ $leave: 300ms;
   width: 100%;
   aspect-ratio: 1 / 1.414;
   border-radius: var(--radious\/sm, 4px);
-  background: #dde1e5;
+  background: var(--dp-bone);
   overflow: hidden;
   isolation: isolate;
 
@@ -117,7 +136,7 @@ $leave: 300ms;
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(255, 255, 255, 0.9) 50%,
+      var(--dp-shine) 50%,
       transparent 100%
     );
     animation: doc-preview-shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;

@@ -9,7 +9,7 @@ export const processToastDoc: ComponentApi = {
       name: 'type',
       type: "'success' | 'error' | 'loading'",
       default: "'error'",
-      desc: 'Toast 類型：success 綠勾 / error 紅 / loading 中性白底 + 旋轉 spinner（進行中）；決定背景色與 icon',
+      desc: 'Toast 類型：success 綠勾 / error 紅 / loading 中性底（淺色模式白、深色模式深灰）+ 旋轉 spinner（進行中）；決定背景色與 icon',
     },
     {
       name: 'message',
@@ -33,7 +33,7 @@ export const processToastDoc: ComponentApi = {
       name: 'action',
       type: 'ToastAction',
       default: 'undefined',
-      desc: '選填的 undo 按鈕。提供時於右側顯示文字按鈕：延伸到 toast 右緣、上下貼齊，跟訊息之間一條直線；滑過、按下會變深，鍵盤焦點的框畫在按鈕裡面。按下呼叫 onClick（通常是呼叫還原 API）並關閉 toast；toast 自動消失代表使用者未反悔，不觸發 onClick',
+      desc: '選填的 undo 按鈕。提供時於右側顯示文字按鈕：延伸到 toast 右緣、上下貼齊，跟訊息之間一條直線；滑過、按下會變深（深色模式的 loading 是變亮），鍵盤焦點的框畫在按鈕裡面。按下呼叫 onClick（通常是呼叫還原 API）並關閉 toast；toast 自動消失代表使用者未反悔，不觸發 onClick',
     },
     {
       name: 'stackMode',

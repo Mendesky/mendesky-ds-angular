@@ -26,7 +26,7 @@ const BOARD_TEMPLATE = `
         <div class="noto-14-medium" style="padding:6px 8px;border-radius:4px;color:#fff;" [style.background]="col.color">{{ col.label }}</div>
         @for (i of [1, 2, 3]; track i) {
           @if (i <= col.cardCount) {
-            <div style="height:28px;border-radius:4px;background:#fff;border:1px solid #e7e7e7;"></div>
+            <div style="height:28px;border-radius:4px;background:var(--surface\\/card, #ffffff);border:1px solid var(--border\\/primary, #e7e7e7);"></div>
           }
         }
       </div>

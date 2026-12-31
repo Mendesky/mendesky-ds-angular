@@ -1,3 +1,14 @@
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的顏色
+:host {
+  --ci-ink: var(--color\/grey\/70, #7d7d7d);
+}
+
+@include mx.dark {
+  --ci-ink: var(--text\/body, #b3bac5);
+}
+
 :host {
   /* 報讀文字（position: absolute）的定位基準，不讓它跑到捲動容器外面撐出捲軸 */
   position: relative;
@@ -19,8 +30,8 @@
   flex: none;
   box-sizing: border-box;
   border-radius: 20%;
-  color: var(--color\/grey\/70, #7d7d7d);
-  background: var(--color\/grey\/20, #e7e7e7);
+  color: var(--ci-ink);
+  background: var(--surface\/strong, #e7e7e7);
 }
 
 .ds-channel-icon--on {

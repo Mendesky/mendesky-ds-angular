@@ -144,7 +144,7 @@ export const SelectChip: Story = {
         (templateChange)="template = $event; templateChange($event)"
         (optionSelect)="onOptionSelect($event); optionSelect($event)">
       </app-template-editor>
-      <p class="noto-12-regular" style="color:#686868;margin-top:8px;">目前範本字串：{{ template }}</p>
+      <p class="noto-12-regular" style="color:var(--text\\/body, #686868);margin-top:8px;">目前範本字串：{{ template }}</p>
     `,
     moduleMetadata: { imports: [TemplateEditorComponent] },
   }),

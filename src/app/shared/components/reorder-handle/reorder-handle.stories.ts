@@ -40,7 +40,7 @@ function reorder<T extends { name: string }>(
     .wrap { max-width: 480px; position: relative; }
     .list { display: flex; flex-direction: column; gap: 8px; }
     .row { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px;
-      background: #fff; border: 1px solid #e7e7e7; border-radius: 8px; color: #686868; }
+      background: var(--surface\\/card, #ffffff); border: 1px solid var(--border\\/primary, #e7e7e7); border-radius: 8px; color: var(--text\\/body, #686868); }
     .row .name { flex: 1; }
     .header { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; color: #fff; border-radius: 8px; }
   `],
@@ -84,10 +84,10 @@ class ReorderListDemoComponent {
   styles: [`
     .wrap { max-width: 520px; position: relative; }
     .groups { display: flex; flex-direction: column; gap: 12px; }
-    .group { border: 1px solid #e7e7e7; border-radius: 8px; overflow: hidden; background: #fff; }
+    .group { border: 1px solid var(--border\\/primary, #e7e7e7); border-radius: 8px; overflow: hidden; background: var(--surface\\/card, #ffffff); }
     .group-header { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; background: #535353; color: #fff; }
     .rows { display: flex; flex-direction: column; }
-    .row { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; background: #fff; color: #686868; border-top: 1px solid #e7e7e7; }
+    .row { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; background: var(--surface\\/card, #ffffff); color: var(--text\\/body, #686868); border-top: 1px solid var(--border\\/primary, #e7e7e7); }
   `],
   template: `
     <div class="wrap">
@@ -140,8 +140,8 @@ class ReorderNestedDemoComponent {
   styles: [`
     .wrap { max-width: 560px; position: relative; }
     .list { display: flex; flex-direction: column; gap: 8px; }
-    .card { border: 1px solid #e7e7e7; border-radius: 8px; background: #fff; }
-    .body { padding: 12px 16px; color: #686868; }
+    .card { border: 1px solid var(--border\\/primary, #e7e7e7); border-radius: 8px; background: var(--surface\\/card, #ffffff); }
+    .body { padding: 12px 16px; color: var(--text\\/body, #686868); }
   `],
   template: `
     <div class="wrap">

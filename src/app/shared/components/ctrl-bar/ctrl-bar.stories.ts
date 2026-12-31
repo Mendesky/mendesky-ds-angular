@@ -11,8 +11,8 @@ import { CtrlBarComponent, CheckChipComponent, InputComponent } from '../../../.
  *  內容區左緣對齊操作列的左內距：操作列在 768px 以下內距從 20px 縮成 10px，內容區跟著縮。 */
 const PAGE_STYLE = 'background:#f0f4f8;padding:0 20px 16px 0;min-height:200px;';
 const CONTENT_STYLE =
-  'height:120px;border:1px dashed #bebebe;border-radius:8px;background:#fff;' +
-  'display:flex;align-items:center;justify-content:center;color:#686868;';
+  'height:120px;border:1px dashed var(--border\\/primary-darker, #bebebe);border-radius:8px;background:var(--surface\\/card, #ffffff);' +
+  'display:flex;align-items:center;justify-content:center;color:var(--text\\/body, #686868);';
 
 const meta: Meta<CtrlBarComponent> = {
   title: '展示元件/Ctrl Bar',
