@@ -6,9 +6,12 @@
   --ic-hint-on: 0.75;
   --ic-on-hover: brightness(0.92);
   --ic-on-hover-line: none;
+  // 焦點框（2026-12-31 使用者同意）：淺色用深一階的藍，白底 4.40:1、頁面底 3.89:1；原本的淺藍 #79d1fc 在白底只有 1.70:1
+  --ic-focus: var(--color\/calmblue\/70, #2980ab);
 }
 
 @include mx.dark {
+  --ic-focus: var(--focus-ring-color, #4fbaef);
   --ic-hint: var(--text\/body-light, #98a1ad);
   // 變淡、整體壓暗都會讓白字不到 4.5，所以維持全白，滑過改加白線
   --ic-hint-on: 1;
@@ -83,7 +86,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color\/calmblue\/40, #79d1fc);
+    outline: 2px solid var(--ic-focus);
     outline-offset: 2px;
   }
 
