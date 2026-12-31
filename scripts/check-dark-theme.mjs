@@ -201,6 +201,7 @@ export const STATE_CASES = [
   ]),
   ['tabs--default', '頁籤', '.tabs__tab', 'focus', null, [['.tabs__tab:focus-visible', 3, 'outline']]],
   ['rich-text-editor--default', '編輯器 輸入中', '.ProseMirror', 'rest', '.ProseMirror', [['.rte__body:focus-within', 3, 'border']]],
+  ['rich-text-editor--table-structure-editing', '編輯器 表格的把手', '.ProseMirror td', 'hover', null, [['.grip svg', 3]]],
   ['template-editor--default', '範本編輯器', '.te-box', 'hover', null, [['.te-box', 3, 'border']]],
   ['template-editor--select-chip', '範本編輯器 下拉標籤', '.tpl--select', 'hover', null, [['.tpl--select:hover', 4.5]]],
   ...['hover', 'press'].flatMap((state) => [
