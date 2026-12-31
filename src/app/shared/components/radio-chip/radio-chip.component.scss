@@ -79,6 +79,10 @@
   padding: 0;
   transition: background-color 150ms var(--ease-enter);
 
+  /* 晶片的底是深灰，藍框看不清楚，跟著字的顏色用白 */
+  @include mx.focus-ring(0);
+  &:focus-visible { outline-color: currentColor; }
+
   &:hover:not(:disabled) {
     background: var(--chip-cancel-hover, rgba(255, 255, 255, 0.45));
   }
