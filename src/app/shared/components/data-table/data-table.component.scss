@@ -184,7 +184,11 @@
 .dt-row { outline: none; }
 
 /* 焦點框、編輯框、紅框都疊在格子上，要有定位的基準；固定的欄本來就有 */
-.dt-td { position: relative; }
+/* isolation：疊的東西只在自己這格裡排上下，橫向捲動時才不會蓋到固定欄上面 */
+.dt-td {
+  position: relative;
+  isolation: isolate;
+}
 
 /* 鍵盤移到的格子捲進來時，留出表頭和固定欄的位置 */
 .dt-td { scroll-margin-block-start: var(--dt-head-h, 0); }
@@ -234,7 +238,15 @@
 }
 
 /* 只有狀態點、沒有文字的格子 */
-.dt-line--todo.dt-line--bare { box-shadow: 0 4px 0 -2.5px var(--text\/body, #686868); }
+.dt-line--todo.dt-line--bare { position: relative; }
+
+.dt-line--todo.dt-line--bare::after {
+  content: '';
+  position: absolute;
+  inset-inline: -2px;
+  inset-block-end: -4px;
+  border-bottom: 1.5px dotted var(--text\/body, #686868);
+}
 
 /* ── 編輯 ── */
 /* 原本的內容留著佔位，欄寬和列高才不會變 */
@@ -385,7 +397,6 @@
   .dt-td:focus-visible::after { border-color: Highlight; }
   .dt-text--clip:focus-visible,
   .dt-th:focus-visible { outline-color: Highlight; }
-  .dt-line--todo.dt-line--bare { border-bottom: 1px dotted CanvasText; }
   .dt-row--chosen > .dt-td,
   .dt-row--chosen:hover > .dt-td { border-block: 1px solid Highlight; }
 }
