@@ -430,6 +430,26 @@ describe('DataTableComponent 可以操作的表格', () => {
     });
   });
 
+  it('按鍵很快：上一格排著的捲動不會把畫面捲回去', async () => {
+    await setup({ columns: ['a', 'b', 'c', 'd'].map((key) => ({ key, label: key, minWidth: 20, cell: () => ({ text: key }) })) });
+    el.style.width = '700px';
+    // 只有鍵盤移到的才會捲（:focus-visible），測試環境不一定成立
+    const matches = Element.prototype.matches;
+    spyOn(Element.prototype, 'matches').and.callFake(function (this: Element, q: string) { return q === ':focus-visible' || matches.call(this, q); });
+    await enterCell(0, 0);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const s = el.querySelector('.dt-scroller')!;
+    const key = (k: string): void => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); };
+    key('End');
+    key('ArrowLeft');
+    key('ArrowLeft');
+    key('End');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    expect(document.activeElement).toBe(cell(0, 3));
+    expect(s.scrollLeft).toBeGreaterThan(0);
+    expect(cell(0, 3).getBoundingClientRect().right).toBeLessThanOrEqual(s.getBoundingClientRect().right + 1);
+  });
+
   it('全選那一格：點到勾選框旁邊的空白也算', async () => {
     await setup();
     el.querySelector<HTMLElement>('thead [data-dt-select]')!.click();

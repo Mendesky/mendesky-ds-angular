@@ -409,6 +409,8 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     if (target === s || !cell || !target.matches(':focus-visible')) return;
     // 瀏覽器自己的捲動可能在 focus 事件之後，下一幀再量
     requestAnimationFrame(() => {
+      // 按鍵很快時，這一幀焦點已經到別格：照舊的那格捲，會把畫面捲回去、新的那格跑到外面
+      if (document.activeElement !== target) return;
       const head = this.tableEl.nativeElement.tHead;
       const t = target.getBoundingClientRect();
       const box = s.getBoundingClientRect();
