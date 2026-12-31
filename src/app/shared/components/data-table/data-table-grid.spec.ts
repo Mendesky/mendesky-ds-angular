@@ -877,6 +877,27 @@ describe('DataTableComponent 可以操作的表格', () => {
       expect(full(0, 2)).toBe(`三${long}｜已結案`);
       expect(full(1, 0)).toBe(long);
     });
+    it('內容換短了：全文跟著拿掉；換成別的長字就跟著換', async () => {
+      const text = { focus: long, hover: long };
+      const live = columns.map((c) => c.key === 'name' ? { ...c, cell: () => ({ text: text.focus }) }
+        : c.key === 'lock' ? { ...c, cell: () => ({ text: text.hover, lockedReason: '已結案' }) } : c);
+      await setup({ columns: live });
+      await enterCell(0, 0);
+      cell(0, 2).querySelector('.dt-text')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await render();
+      const tip = (c: number): string | undefined => cell(0, c).querySelector('.dt-sr[id]')?.textContent ?? undefined;
+      expect([tip(0), tip(2)]).toEqual([long, `${long}｜已結案`]);
+      const change = async (focus: string, hover: string): Promise<void> => {
+        Object.assign(text, { focus, hover });
+        host.rows = [...host.rows];
+        await render();
+        await render();
+      };
+      await change(`新${long}`, `新${long}`);
+      expect([tip(0), tip(2)]).toEqual([`新${long}`, `新${long}｜已結案`]);
+      await change('短', '短');
+      expect([tip(0), tip(2)]).toEqual([undefined, '已結案']);
+    });
     it('整列模式：用滑鼠點的不顯示整列的全文', async () => {
       await setup({ columns, interaction: 'row' });
       document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));

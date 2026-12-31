@@ -1,5 +1,9 @@
 @use '../../../../styles/mixins' as mx;
 
+// 焦點框（2026-12-31 使用者同意）：淺色用深一階的藍，白底 4.40:1、頁面底 3.89:1；原本的淺藍 #79d1fc 在白底只有 1.70:1
+:host { --chip-focus: var(--color\/calmblue\/70, #2980ab); }
+@include mx.dark { --chip-focus: var(--focus-ring-color, #4fbaef); }
+
 /* ── Base ── */
 .chip {
   display: inline-flex;
@@ -19,7 +23,7 @@
               color            150ms var(--ease-enter);
 
   &:focus-visible {
-    outline: 2px solid var(--color\/calmblue\/40, #79d1fc);
+    outline: 2px solid var(--chip-focus);
     outline-offset: 2px;
   }
 }

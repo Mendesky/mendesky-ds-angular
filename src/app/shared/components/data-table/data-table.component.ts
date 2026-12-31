@@ -47,6 +47,14 @@ interface Edit {
   failed?: string;
 }
 
+/** 停到、滑到一格時多加的提示 */
+interface Hint {
+  id: string;
+  text: string;
+  /** 是被截斷的全文：格子的內容換了要重新量 */
+  full: boolean;
+}
+
 /** 畫一格需要的東西 */
 interface CellView {
   cell: DataTableCell;
@@ -198,9 +206,9 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   private selected = new Set<string>();
   private drafts = new Map<string, Draft>();
   /** 焦點所在那一格臨時多出來的提示：按了空白鍵的「按 Enter 開啟」，或被截斷的全文 */
-  private hint: { id: string; text: string } | null = null;
+  private hint: Hint | null = null;
   /** 滑鼠停的那一格的全文。跟焦點那格分開記，不然滑過別格會把焦點那格的全文換掉 */
-  private hoverHint: { id: string; text: string } | null = null;
+  private hoverHint: Hint | null = null;
   /** 捲到看不見的格子：先收起它的錯誤提示，不然會浮在別的地方 */
   private offscreen = new Set<string>();
   /** Shift 連續選取的起點，和開始之前已經選的 */
@@ -614,6 +622,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     this.keepRowsInPlace();
     if (this.drafts.size || this.edit?.error) this.followErrors();
     if (this.isGrid) this.grid.sync();
+    if (this.hint?.full || this.hoverHint) this.zone.runOutsideAngular(() => queueMicrotask(() => { if (this.scrollerEl!.nativeElement.isConnected) this.refreshHints(); }));
     if (!this.keepFocus && (this.busy || !this.strayEdit)) return;
     const keep = this.keepFocus;
     this.keepFocus = false;
@@ -766,20 +775,33 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
   }
   private hovered: HTMLElement | null = null;
 
-  private setHint(slot: 'hint' | 'hoverHint', rowKey: string, columnKey: string, text: string): void {
+  private setHint(slot: 'hint' | 'hoverHint', rowKey: string, columnKey: string, text: string, full = true): void {
     const id = this.id(rowKey, columnKey);
     const before = this[slot];
     if (before?.id === id && before.text === text) return;
     this.zone.run(() => {
       if (before) this.touch(this.rowKeyOf(before.id));
-      this[slot] = { id, text };
+      this[slot] = text ? { id, text, full } : null;
       this.touch(rowKey);
       this.cdr.detectChanges();
     });
   }
 
-  private showHint(rowKey: string, columnKey: string, text: string): void {
-    this.setHint('hint', rowKey, columnKey, text);
+  /** 格子的內容換了：全文跟著換，不再截斷就拿掉，不然提示會留著舊的字 */
+  private refreshHints(): void {
+    for (const slot of ['hint', 'hoverHint'] as const) {
+      const now = this[slot];
+      if (!now?.full) continue;
+      const [rowKey, columnKey] = now.id.split('\u0000');
+      const cell = this.grid.cell(this.rows.findIndex((r) => this.rowKey(r) === rowKey), columnKey);
+      if (!cell) continue;
+      const row = slot === 'hint' && this.interaction === 'row' ? cell.parentElement : null;
+      this.setHint(slot, rowKey, columnKey, this.clippedText(row ?? cell));
+    }
+  }
+
+  private showHint(rowKey: string, columnKey: string, text: string, full = true): void {
+    this.setHint('hint', rowKey, columnKey, text, full);
     this.hintTip()?.onFocus();
   }
 
@@ -921,7 +943,7 @@ export class DataTableComponent<T = any> implements OnChanges, AfterContentInit,
     else if (view.pending) this.say('存檔中');
     else if (view.kind === 'edit') this.zone.run(() => this.startEdit(rowKey, column));
     else if (view.kind === 'trigger' && trigger === 'space') {
-      this.showHint(rowKey, column.key, '按 Enter 開啟');
+      this.showHint(rowKey, column.key, '按 Enter 開啟', false);
       this.say('按 Enter 開啟');
     } else if (view.kind !== 'view') {
       const rowKeys = this.selected.has(rowKey) ? this.chosen : [rowKey];
