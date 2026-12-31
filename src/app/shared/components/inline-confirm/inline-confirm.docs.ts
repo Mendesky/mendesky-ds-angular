@@ -63,7 +63,7 @@ export const inlineConfirmDoc: ComponentApi = {
       name: 'error',
       type: 'boolean',
       default: 'false',
-      desc: '驗證失敗時切換為警示色框（var(--button/error)）；各 inline-confirm 獨立綁定，不共用外框',
+      desc: '驗證失敗時切換為警示色框（var(--border/error)）；各 inline-confirm 獨立綁定，不共用外框',
     },
     {
       name: 'errorMessage',

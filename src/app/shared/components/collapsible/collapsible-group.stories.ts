@@ -14,7 +14,7 @@ const meta: Meta<CollapsibleGroupComponent> = {
 export default meta;
 type Story = StoryObj<CollapsibleGroupComponent>;
 
-const BODY = `<div style="padding:12px 16px;color:#686868">這一組的設定。</div>`;
+const BODY = `<div style="padding:12px 16px;color:var(--text\\/body,#686868)">這一組的設定。</div>`;
 
 // ── 一次只開一段：打開另一段，原本開著的那段收起來 ──────────
 export const Single: Story = {

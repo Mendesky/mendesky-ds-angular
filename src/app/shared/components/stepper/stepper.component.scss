@@ -1,6 +1,32 @@
 @use '../../../../styles/breakpoints' as bp;
 @use '../../../../styles/mixins' as mx;
 
+// 只有深色不一樣的顏色
+:host {
+  --stp-done: var(--button\/success, #538227);
+  --stp-idle: var(--button\/neutral-dark, #7d7d7d);
+  --stp-locked: var(--button\/neutral-lightest, #e7e7e7);
+  --stp-on-active: var(--button\/neutral-lightest, #e7e7e7);
+  --stp-dot-edge: var(--border\/primary-darker, #bebebe);
+  --stp-active-hover: var(--button\/neutral-darkest-actived, #535353);
+  --stp-active-press: var(--button\/black, #333333);
+  --stp-active-hover-line: none;
+  --stp-active-press-line: none;
+}
+
+@include mx.dark {
+  --stp-done: var(--text\/success, #8fd053);
+  --stp-idle: var(--text\/body, #b3bac5);
+  --stp-locked: var(--text\/disabled, #6b7480);
+  --stp-on-active: var(--text\/on-fill, #ffffff);
+  --stp-dot-edge: var(--border\/control, #6c7683);
+  // 再深一階會跟深色的底黏在一起，所以底色不變，裡面加白線（同 button-group 帶選單的選中項）
+  --stp-active-hover: var(--button\/neutral-darker-hover, #6c7683);
+  --stp-active-press: var(--button\/neutral-darker-hover, #6c7683);
+  --stp-active-hover-line: inset 0 0 0 1px var(--text\/on-fill, #ffffff);
+  --stp-active-press-line: inset 0 0 0 2px var(--text\/on-fill, #ffffff);
+}
+
 :host {
   display: block;
 }
@@ -40,7 +66,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
   transition: background 300ms var(--ease-enter);
 
   .step-item--active & {
@@ -78,7 +104,7 @@
   }
 
   .step-item--done & {
-    color: var(--button\/success, #538227);
+    color: var(--stp-done);
   }
 }
 
@@ -86,7 +112,7 @@
 .step-connector {
   flex: 1;
   height: 2px;
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
   margin: 0 8px;
   margin-bottom: 24px;
   transition: background 300ms var(--ease-enter);
@@ -135,7 +161,7 @@
 
 .sn-section-label {
   font-size: 1em;
-  color: var(--color\/grey\/80, #686868);
+  color: var(--text\/body, #686868);
   font-family: 'Noto Sans TC', sans-serif;
   white-space: nowrap;
   overflow: hidden;
@@ -161,7 +187,7 @@
 
   /* 未完成 hover：白底 + 灰框線（排除已完成、焦點、鎖定） */
   &:hover:not(:disabled):not(.sn-pill--active):not(.sn-pill--locked):not(:has(.sn-pill-num--complete)) {
-    background: var(--button\/white, #ffffff);
+    background: var(--surface\/card, #ffffff);
     box-shadow: inset 0 0 0 1px var(--button\/neutral, #939393);
   }
 
@@ -184,13 +210,13 @@
     opacity: 1;
 
     .sn-pill-num {
-      border-color: var(--button\/neutral-lightest, #e7e7e7);
-      background: var(--button\/white, #ffffff);
-      color: var(--button\/neutral-lightest, #e7e7e7);
+      border-color: var(--stp-locked);
+      background: var(--surface\/card, #ffffff);
+      color: var(--stp-locked);
     }
 
     .sn-pill-label {
-      color: var(--button\/neutral-lightest, #e7e7e7);
+      color: var(--stp-locked);
     }
   }
 
@@ -198,10 +224,10 @@
     background: var(--button\/neutral-darker-hover, #686868);
     box-shadow: none;
 
-    &:hover { background: var(--button\/neutral-darkest-actived, #535353); box-shadow: none; }
-    &:active { background: var(--button\/black, #333333); box-shadow: none; }
+    &:hover { background: var(--stp-active-hover); box-shadow: var(--stp-active-hover-line); }
+    &:active { background: var(--stp-active-press); box-shadow: var(--stp-active-press-line); }
 
-    .sn-pill-label { color: var(--button\/neutral-lightest, #e7e7e7); }
+    .sn-pill-label { color: var(--stp-on-active); }
   }
 }
 
@@ -235,13 +261,13 @@
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
   flex-shrink: 0;
   border: 1px solid var(--button\/neutral, #939393);
-  background: var(--button\/white, #ffffff);
-  color: var(--button\/neutral-dark, #7d7d7d);
+  background: var(--surface\/card, #ffffff);
+  color: var(--stp-idle);
   transition: background 150ms, color 150ms, border-color 150ms;
 
   &--active {
     background: transparent;
-    border-color: var(--border\/white, #ffffff);
+    border-color: var(--text\/on-fill, #ffffff);
     color: white;
 
     &.sn-pill-num--complete {
@@ -256,8 +282,8 @@
   }
 
   &--warning {
-    border-color: var(--button\/warning, #c94848);
-    color: var(--button\/warning, #c94848);
+    border-color: var(--border\/error, #c94848);
+    color: var(--text\/error, #c94848);
   }
 }
 
@@ -277,7 +303,7 @@
   flex: 1;
   min-width: 0;
   font-size: 1em;
-  color: var(--button\/neutral-dark, #7d7d7d);
+  color: var(--stp-idle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -325,7 +351,7 @@
   width: 100%;
   @include mx.focus-ring;
 
-  &:hover { background: var(--button\/neutral-lightest, #e7e7e7); }
+  &:hover { background: var(--surface\/strong, #e7e7e7); }
 
   &:active:not(.sn-sub-item--active) {
     background: var(--button\/neutral-darker-hover, #686868);
@@ -338,7 +364,7 @@
     .sn-sub-label { color: var(--text\/body, #686868); }
 
     &:hover {
-      background: var(--button\/neutral-lightest, #e7e7e7);
+      background: var(--surface\/strong, #e7e7e7);
 
       .sn-sub-label { color: var(--text\/headings, #535353); }
     }
@@ -365,13 +391,13 @@
   height: 20px;
   border-radius: 99px;
   flex-shrink: 0;
-  border: 1px solid var(--border\/primary-darker, #bebebe);
-  background: white;
+  border: 1px solid var(--stp-dot-edge);
+  background: var(--surface\/card, #ffffff);
   transition: background 150ms, border-color 150ms;
 
   &--active {
-    background: var(--text\/body, #686868);
-    border-color: var(--text\/body, #686868);
+    background: var(--button\/neutral-darker-hover, #686868);
+    border-color: var(--button\/neutral-darker-hover, #686868);
   }
 
   &--complete {
@@ -380,7 +406,7 @@
   }
 
   &--warning {
-    border-color: var(--button\/warning, #c94848);
+    border-color: var(--border\/error, #c94848);
   }
 }
 

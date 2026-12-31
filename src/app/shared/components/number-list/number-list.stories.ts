@@ -98,7 +98,7 @@ export const GreyBackground: Story = {
     template: `
       <div style="display:flex; flex-direction:column; gap:4px; padding:16px; max-width:520px;">
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">grey10</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:4px;">grey10</p>
           <app-number-list
             background="grey10"
             label="活動企劃"
@@ -108,7 +108,7 @@ export const GreyBackground: Story = {
           ></app-number-list>
         </div>
         <div>
-          <p style="font-size:12px;color:#686868;margin-bottom:4px;">grey20</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin-bottom:4px;">grey20</p>
           <app-number-list
             background="grey20"
             label="會議紀錄"
@@ -150,7 +150,7 @@ export const Interactive: Story = {
   render: () => ({
     template: `
       <div style="padding:16px; max-width:520px;">
-        <p style="font-size:13px;color:#686868;margin-bottom:12px;">
+        <p style="font-size:13px;color:var(--text\\/body,#686868);margin-bottom:12px;">
           點擊操作按鈕可查看觸發的 actionClick 事件（見 Actions 面板）：
         </p>
         <app-number-list

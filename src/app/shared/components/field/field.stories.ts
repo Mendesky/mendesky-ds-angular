@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular';
 import { FieldComponent } from '../../../../index';
 
 const INPUT_STYLE =
-  'width:100%;padding:8px 12px;border:1px solid #d0d0d0;border-radius:6px;font-size:14px;outline:none;box-sizing:border-box;';
+  'width:100%;padding:8px 12px;border:1px solid var(--border\\/control,#d0d0d0);border-radius:6px;font-size:14px;outline:none;box-sizing:border-box;';
 
 const meta: Meta<FieldComponent> = {
   title: '表單元件/Field',
@@ -79,10 +79,10 @@ export const Emphasis: Story = {
     template: `
       <div style="width:360px;padding:24px;display:flex;flex-direction:column;gap:16px;">
         <app-field label="收件人" [emphasis]="true">
-          <div style="padding:8px 0;font-size:14px;color:#333;">王小明</div>
+          <div style="padding:8px 0;font-size:14px;color:var(--text\\/title,#333);">王小明</div>
         </app-field>
         <app-field label="說明" [emphasis]="true" [required]="true">
-          <div style="padding:8px 0;font-size:14px;color:#333;white-space:pre-wrap;">本次申請用於更新聯絡資料，送出後會寄送確認信到您的信箱。</div>
+          <div style="padding:8px 0;font-size:14px;color:var(--text\\/title,#333);white-space:pre-wrap;">本次申請用於更新聯絡資料，送出後會寄送確認信到您的信箱。</div>
         </app-field>
       </div>
     `,

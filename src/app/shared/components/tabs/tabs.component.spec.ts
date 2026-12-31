@@ -484,7 +484,8 @@ describe('TabsComponent', () => {
       expect(hover.length).withContext('有套到未選中頁籤的膠囊 :hover 規則').toBeGreaterThan(0);
       const decl = (prop: string) => hover.map(r => r.style.getPropertyValue(prop)).filter(Boolean).pop() ?? '';
       expect(decl('color')).toContain('#535353');
-      expect(decl('background-color') || decl('background')).toBe('rgba(255, 255, 255, 0.3)');
+      expect(decl('background-color') || decl('background')).toBe('var(--tabs-tray-hover)');
+      expect(css(tabs()[1]).getPropertyValue('--tabs-tray-hover').trim()).toBe('rgba(255, 255, 255, 0.3)');
       expect(decl('border-top-color') || decl('border-color')).toContain('#ffffff');
       expect(decl('box-shadow')).toBe('rgba(0, 0, 0, 0.25) 0px 2px 8px');
       expect(pillRules(tabs()[0], ':hover').length).withContext('選中的不套滑過').toBe(0);

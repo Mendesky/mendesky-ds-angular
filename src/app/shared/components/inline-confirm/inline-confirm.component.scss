@@ -1,3 +1,21 @@
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的值
+:host {
+  --ic-hint: var(--text\/disabled, #939393);
+  --ic-hint-on: 0.75;
+  --ic-on-hover: brightness(0.92);
+  --ic-on-hover-line: none;
+}
+
+@include mx.dark {
+  --ic-hint: var(--text\/body-light, #98a1ad);
+  // 變淡、整體壓暗都會讓白字不到 4.5，所以維持全白，滑過改加白線
+  --ic-hint-on: 1;
+  --ic-on-hover: none;
+  --ic-on-hover-line: inset 0 0 0 1px var(--text\/on-fill, #ffffff);
+}
+
 .inline-confirm {
   display: flex;
   flex-direction: column;
@@ -26,7 +44,7 @@
 }
 
 .inline-confirm__icon-required {
-  color: var(--button\/warning, #c94848);
+  color: var(--text\/error, #c94848);
 }
 
 /* display: contents 讓空的 details div 對 flex layout 透明（不佔 gap 空間）；
@@ -60,7 +78,7 @@
               color            150ms var(--ease-enter);
 
   &:hover:not(.inline-confirm__check--on) {
-    background: var(--color\/white\/20, #f1f3f5);
+    background: var(--surface\/subtle, #f1f3f5);
   }
 
   &:focus-visible {
@@ -69,24 +87,25 @@
   }
 
   &.inline-confirm__check--on {
-    background: var(--button\/action, #3a9ccd);
-    color: var(--button\/white, #ffffff);
+    background: var(--button\/action-fill, #3a9ccd);
+    color: var(--text\/on-fill, #ffffff);
 
     .inline-confirm__optional-hint {
       /* selected 後主文字變白，hint 也跟著同色系降透明，避免「白字 + 灰 hint」的撕裂感 */
-      color: var(--button\/white, #ffffff);
-      opacity: 0.75;
+      color: var(--text\/on-fill, #ffffff);
+      opacity: var(--ic-hint-on);
     }
 
     &:hover {
-      /* 已選中狀態 hover 回饋：整體壓暗 8%，保留主題色相 */
-      filter: brightness(0.92);
+      /* 已選中狀態 hover 回饋：淺色整體壓暗 8%，深色加白線 */
+      filter: var(--ic-on-hover);
+      box-shadow: var(--ic-on-hover-line);
     }
   }
 }
 
 .inline-confirm__optional-hint {
-  color: var(--text\/disabled, #939393);
+  color: var(--ic-hint);
 }
 
 /* ─────────────── size: lg ─────────────── */
@@ -129,7 +148,7 @@
 
 /* ─────────────── requirement: required（警告 callout） ─────────────── */
 .inline-confirm--required {
-  background: var(--color\/white\/20, #f1f3f5);
+  background: var(--surface\/subtle, #f1f3f5);
   border-color: var(--border\/primary-dark, #d3d3d3);
 
   .inline-confirm__label {
@@ -139,7 +158,7 @@
 
 /* ─────────────── error（驗證失敗警示色框） ─────────────── */
 .inline-confirm--error {
-  border-color: var(--button\/error, #c94848);
+  border-color: var(--border\/error, #c94848);
 }
 
 /* ─────────────── requirement: optional（極簡 callout） ─────────────── */

@@ -32,7 +32,7 @@ export const tabsDoc: ComponentApi = {
       name: 'appearance',
       type: "'underline' | 'pill'",
       default: "'underline'",
-      desc: '外觀。underline 是底線樣式：選中的頁籤深藍字加底線。pill 是膠囊：頁籤放在半透明白底的圓角托盤裡，選中的頁籤深灰底白字，沒有底線。兩種外觀的鍵盤、報讀、捲動行為一樣。',
+      desc: '外觀。underline 是底線樣式：選中的頁籤深藍字加底線（深色模式是淺藍）。pill 是膠囊：頁籤放在半透明白底的圓角托盤裡（深色模式的托盤是不透明的 --surface/panel），選中的頁籤深灰底白字，沒有底線。兩種外觀的鍵盤、報讀、捲動行為一樣。',
     },
     {
       name: 'layout',

@@ -1,4 +1,23 @@
 @use '../../../../styles/touch';
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的顏色
+:host {
+  --tabs-accent: var(--color\/calmblue\/80, #1a6489);
+  --tabs-tray: rgba(255, 255, 255, 0.1);
+  --tabs-tray-hover: rgba(255, 255, 255, 0.3);
+  --tabs-focus: var(--color\/calmblue\/70, #2980ab);
+  --tabs-selection-ink: var(--text\/title, #1c1c2e);
+}
+
+@include mx.dark {
+  --tabs-accent: var(--text\/link, #79d1fc);
+  --tabs-tray: var(--surface\/panel, #232932);
+  --tabs-tray-hover: var(--surface\/strong, #2d343e);
+  --tabs-focus: var(--focus-ring-color, #4fbaef);
+  --tabs-selection-ink: var(--option\/text-on-selected, #073045);
+}
+
 // 頁籤：底線樣式。灰色底線與選中的深藍線一樣粗（2px），都用 inset box-shadow 畫，頁籤列左右捲動時不會被裁掉。
 :host {
   display: block;
@@ -166,9 +185,9 @@
   }
 
   &--selected {
-    color: var(--color\/calmblue\/80, #1a6489);
+    color: var(--tabs-accent);
     font-weight: 600;
-    box-shadow: inset 0 -2px 0 var(--color\/calmblue\/80, #1a6489);
+    box-shadow: inset 0 -2px 0 var(--tabs-accent);
     // 選中的字可以反白複製（點了本來就沒事）；游標 auto：滑到字上瀏覽器顯示 I 字形，告訴使用者字可以選
     -webkit-user-select: text;
     user-select: text;
@@ -248,7 +267,7 @@
 // 底座高度：頁籤 28px＋上下內距 16px＋框 2px＝46px（字級 14px 時）
 .tabs--pill {
   // 選中頁籤反白時的字色。選中的頁籤把 --text/title 換成白字，這裡在外層先取原本的標題色，傳進頁籤裡用
-  --_selection-ink: var(--text\/title, #1c1c2e);
+  --_selection-ink: var(--tabs-selection-ink);
   // 頁籤列有 8px 內距，箭頭離邊緣 8px、跟頁籤同一條中線
   --_arrow-inset: 8px;
   --_arrow-lift: 0px;
@@ -259,7 +278,7 @@
   gap: 4px;
   border: 1px solid var(--border\/white, #ffffff);
   border-radius: 50px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--tabs-tray);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   box-shadow: 0 12px 20px -6px rgba(0, 0, 0, 0.25);
@@ -289,7 +308,7 @@
     // 滑過：跟按鈕組 round 型同一組值，字深一階。只靠底色的話，白底頁面上看不出來
     &:hover:not(.tabs__tab--disabled):not(.tabs__tab--selected) {
       color: var(--text\/secondary, #535353);
-      background: rgba(255, 255, 255, 0.3);
+      background: var(--tabs-tray-hover);
       border-color: var(--border\/white, #ffffff);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
@@ -297,7 +316,7 @@
     // 沒選中的鍵盤焦點框用 calmblue/70（使用者 12-28 選定）。托盤只有 10% 白，底色會透上來：
     // #3a9ccd 在灰底 #e7e7e7 上只有 2.54:1，calmblue/70 有 3.63:1（白底 4.40）。到 #d0d0d0 剛好 3:1
     &:focus-visible:not(.tabs__tab--selected) {
-      outline-color: var(--color\/calmblue\/70, #2980ab);
+      outline-color: var(--tabs-focus);
     }
   }
 
@@ -334,7 +353,7 @@
     }
 
     &:focus-visible {
-      outline-color: var(--border\/white, #ffffff);
+      outline-color: var(--text\/on-fill, #ffffff);
       outline-offset: -4px;
     }
 
@@ -343,7 +362,7 @@
     // 改畫在頁籤外面、留 1px 縫，用跟沒選中一樣的 calmblue/70：框對托盤白底 4.40、#F3F4F7 4.04、#E7E7E7 3.63。
     // 頁籤之間 4px，框伸出去 3px，不碰到隔壁；頁籤列有 8px 內距，不被裁
     &.tabs__tab--lead-round:focus-visible {
-      outline-color: var(--color\/calmblue\/70, #2980ab);
+      outline-color: var(--tabs-focus);
       outline-offset: 1px;
     }
   }

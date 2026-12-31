@@ -1,3 +1,14 @@
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的顏色
+:host {
+  --cl-hover: var(--color\/grey\/30, #d3d3d3);
+}
+
+@include mx.dark {
+  --cl-hover: var(--border\/primary-dark, #3a424d);
+}
+
 // 收合區塊。視覺定稿見原型 https://claude.ai/artifact/J5BbpZKEeWVoQVqeaHCHf5（方案二），每條視覺都寫出它解決什麼問題。
 :host {
   display: block;
@@ -127,11 +138,11 @@
 // ── 外觀：區段（頁面上的大段落）──
 // 灰底整條：段落之間分得開，也看得出整條可以點。滑過變深：提示滑鼠下這條可以點
 :host(.collapsible--section) > .collapsible__header {
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
   border-bottom: 0.5px solid var(--border\/primary-dark, #d3d3d3);
 
   &:hover {
-    background: var(--color\/grey\/30, #d3d3d3);
+    background: var(--cl-hover);
   }
 
   .collapsible__trigger {
@@ -159,7 +170,7 @@
 // 沒有底色，卡片裡不再多一條色塊；滑過才出現淺灰，提示可以點
 :host(.collapsible--card) > .collapsible__header {
   &:hover {
-    background: var(--color\/white\/20, #f1f3f5);
+    background: var(--surface\/subtle, #f1f3f5);
   }
 
   // 前置區、尾端區的 #icon-btn SectionBtn：預設滑過也是 --color/white/20，跟標頭滑過同色，看不出按鈕的範圍。
@@ -167,11 +178,11 @@
   .collapsible__leading ::ng-deep .icon-btn--section-btn,
   .collapsible__trailing ::ng-deep .icon-btn--section-btn {
     &:hover:not(:disabled) {
-      background: var(--color\/grey\/20, #e7e7e7);
+      background: var(--surface\/strong, #e7e7e7);
     }
 
     &:active:not(:disabled) {
-      background: var(--color\/grey\/30, #d3d3d3);
+      background: var(--cl-hover);
     }
   }
 
@@ -210,7 +221,7 @@
     padding: 0 12px;
 
     &:focus-visible {
-      outline-color: var(--border\/white, #ffffff);
+      outline-color: var(--text\/on-fill, #ffffff);
       box-shadow: none;
     }
   }
@@ -255,7 +266,7 @@
     }
 
     &:focus-visible {
-      outline-color: var(--border\/white, #ffffff);
+      outline-color: var(--text\/on-fill, #ffffff);
     }
   }
 }
@@ -293,7 +304,7 @@
 }
 
 :host(.collapsible--disabled.collapsible--section) > .collapsible__header:hover {
-  background: var(--color\/grey\/20, #e7e7e7);
+  background: var(--surface\/strong, #e7e7e7);
 }
 
 :host(.collapsible--disabled.collapsible--card) > .collapsible__header:hover {
@@ -303,7 +314,7 @@
 :host(.collapsible--disabled.collapsible--accent) > .collapsible__header {
   &,
   &:hover {
-    background: var(--color\/grey\/20, #e7e7e7);
+    background: var(--surface\/strong, #e7e7e7);
     color: var(--text\/body, #686868);
   }
 
@@ -327,7 +338,7 @@
 
     &:hover:not(:disabled),
     &:active:not(:disabled) {
-      background: var(--color\/grey\/30, #d3d3d3);
+      background: var(--cl-hover);
       color: var(--icon\/body, #686868);
     }
 

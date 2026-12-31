@@ -155,7 +155,7 @@ export const HoverStatus: Story = {
 export const AllLevels: Story = {
   render: () => ({
     template: `
-      <div style="width:480px;padding:16px;background:#fff;border:1px solid #e7e7e7;border-radius:8px;">
+      <div style="width:480px;padding:16px;background:var(--surface\\/card,#ffffff);border:1px solid var(--border\\/primary,#e7e7e7);border-radius:8px;">
         <app-list
           level="1"
           title="帳號狀態"

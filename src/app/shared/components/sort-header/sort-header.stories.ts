@@ -85,7 +85,7 @@ export const AlignEnd: Story = {
   render: (args) => ({
     props: args,
     template: `
-      <div style="width:160px;border:1px dashed #d9d9d9;padding:4px 8px;">
+      <div style="width:160px;border:1px dashed var(--border\\/primary-dark,#d9d9d9);padding:4px 8px;">
         <app-sort-header [label]="label" [key]="key" [sort]="sort" [align]="align" (sortChange)="sortChange($event)"></app-sort-header>
       </div>
     `,
@@ -104,7 +104,7 @@ export const AlignCenter: Story = {
   render: (args) => ({
     props: args,
     template: `
-      <div style="width:160px;border:1px dashed #d9d9d9;padding:4px 8px;">
+      <div style="width:160px;border:1px dashed var(--border\\/primary-dark,#d9d9d9);padding:4px 8px;">
         <app-sort-header [label]="label" [key]="key" [sort]="sort" [align]="align" (sortChange)="sortChange($event)"></app-sort-header>
       </div>
     `,
@@ -123,7 +123,7 @@ export const WithLeftIcon: Story = {
   render: (args) => ({
     props: args,
     template: `
-      <div style="width:160px;border:1px dashed #d9d9d9;padding:4px 8px;">
+      <div style="width:160px;border:1px dashed var(--border\\/primary-dark,#d9d9d9);padding:4px 8px;">
         <app-sort-header [label]="label" [key]="key" [sort]="sort" [align]="align" [leftIcon]="leftIcon" (sortChange)="sortChange($event)"></app-sort-header>
       </div>
     `,
@@ -143,7 +143,7 @@ export const LongLabel: Story = {
   render: (args) => ({
     props: args,
     template: `
-      <div style="width:120px;border:1px dashed #d9d9d9;padding:4px 8px;">
+      <div style="width:120px;border:1px dashed var(--border\\/primary-dark,#d9d9d9);padding:4px 8px;">
         <app-sort-header [label]="label" [key]="key" [sort]="sort" [leftIcon]="leftIcon" (sortChange)="sortChange($event)"></app-sort-header>
       </div>
     `,
@@ -196,7 +196,7 @@ export const HeaderRow: Story = {
           <app-sort-header label="承辦人員" key="person" align="center" [sort]="sort" (sortChange)="onSort($event)"></app-sort-header>
           <app-sort-header label="最後修改時間" key="time" align="center" [sort]="sort" (sortChange)="onSort($event)"></app-sort-header>
         </div>
-        <span style="font-size:12px;color:#686868;">
+        <span style="font-size:12px;color:var(--text\\/body,#686868);">
           目前排序：{{ sort ? labels[sort.key] + '（' + (sort.dir === 'asc' ? '升冪' : '降冪') + '）' : '無' }}
         </span>
       </div>

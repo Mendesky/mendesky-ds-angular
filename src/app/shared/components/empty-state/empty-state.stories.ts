@@ -95,22 +95,22 @@ export const Paused: Story = {
 export const AllVariants: Story = {
   render: () => ({
     template: `
-      <div style="display:flex;gap:32px;flex-wrap:wrap;padding:24px;background:#f8f9fa;">
+      <div style="display:flex;gap:32px;flex-wrap:wrap;padding:24px;background:var(--surface\\/page,#f8f9fa);">
         <div style="flex:1;min-width:200px;">
-          <p style="font-size:12px;color:#999;margin:0 0 8px;text-align:center;">預設訊息</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0 0 8px;text-align:center;">預設訊息</p>
           <app-empty-state message="目前無資料"></app-empty-state>
         </div>
         <div style="flex:1;min-width:200px;">
-          <p style="font-size:12px;color:#999;margin:0 0 8px;text-align:center;">自訂訊息</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0 0 8px;text-align:center;">自訂訊息</p>
           <app-empty-state message="目前沒有待處理的項目"></app-empty-state>
         </div>
         <div style="flex:1;min-width:200px;">
-          <p style="font-size:12px;color:#999;margin:0 0 8px;text-align:center;">不顯示文字</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0 0 8px;text-align:center;">不顯示文字</p>
           <app-empty-state message=""></app-empty-state>
         </div>
         <div style="flex:1;min-width:200px;">
-          <p style="font-size:12px;color:#999;margin:0 0 8px;text-align:center;">錯誤版本（讀取失敗）</p>
-          <div style="background:#fff;border:1px solid #e7e7e7;border-radius:8px;--es-padding:24px;">
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0 0 8px;text-align:center;">錯誤版本（讀取失敗）</p>
+          <div style="background:var(--surface\\/card,#ffffff);border:1px solid var(--border\\/primary,#e7e7e7);border-radius:8px;--es-padding:24px;">
             <app-empty-state variant="error" title="附件清單載入失敗"
               description="請重試。如果一直失敗，請聯絡系統管理員。"></app-empty-state>
           </div>
@@ -123,7 +123,7 @@ export const AllVariants: Story = {
 
 // ── 錯誤版本：外框與高度由使用端照正常內容設定 ─────────────────
 // 外框用 --border/primary 與 --radious/md 的值；--es-min-height 對齊正常內容的高度
-const errorFrame = 'background:#fff;border:1px solid #e7e7e7;border-radius:8px;--es-padding:24px;--es-min-height:240px;max-width:480px;';
+const errorFrame = 'background:var(--surface\\/card,#ffffff);border:1px solid var(--border\\/primary,#e7e7e7);border-radius:8px;--es-padding:24px;--es-min-height:240px;max-width:480px;';
 
 // ── 讀取失敗、可以重試（按重試：1.5 秒重試中，之後回到失敗）────────
 export const ErrorWithRetry: Story = {

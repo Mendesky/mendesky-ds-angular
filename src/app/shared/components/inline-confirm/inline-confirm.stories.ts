@@ -58,7 +58,7 @@ export const RequiredPremise: Story = {
         <div style="display:flex; gap:8px;">
           <app-button text="下一步" [disabled]="!approved"></app-button>
         </div>
-        <p style="font-size:12px;color:#686868;margin:0;">
+        <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0;">
           confirmed = {{ approved }}；主按鈕 disabled = {{ !approved }}
         </p>
       </div>
@@ -88,7 +88,7 @@ export const OptionalReview: Story = {
         <div style="display:flex; gap:8px;">
           <app-button text="確認送出"></app-button>
         </div>
-        <p style="font-size:12px;color:#686868;margin:0;">
+        <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0;">
           confirmed = {{ reviewed }}；主按鈕永遠 enabled
         </p>
       </div>
@@ -105,7 +105,7 @@ export const SideBySide: Story = {
     template: `
       <div style="padding:16px; display:grid; grid-template-columns:1fr 1fr; gap:16px; max-width:960px;">
         <div style="display:flex; flex-direction:column; gap:8px;">
-          <p style="font-size:12px;color:#686868;margin:0;">requirement="required"</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0;">requirement="required"</p>
           <app-inline-confirm
             requirement="required"
             label="發布前請確認內容已經過審核"
@@ -115,7 +115,7 @@ export const SideBySide: Story = {
           </app-inline-confirm>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          <p style="font-size:12px;color:#686868;margin:0;">requirement="optional"</p>
+          <p style="font-size:12px;color:var(--text\\/body,#686868);margin:0;">requirement="optional"</p>
           <app-inline-confirm
             requirement="optional"
             label="送出前確認設定"

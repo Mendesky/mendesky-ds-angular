@@ -79,7 +79,7 @@ export const EmptyHidden: Story = {
     template: `
       <div style="display:flex;flex-direction:column;gap:6px;">
         <app-file-list [docs]="docs" [emptyText]="emptyText"></app-file-list>
-        <span class="noto-12-regular" style="color:#939393;">（上方沒有任何輸出：emptyText 為空字串時不渲染空狀態，避免多出 padding）</span>
+        <span class="noto-12-regular" style="color:var(--text\\/body,#686868);">（上方沒有任何輸出：emptyText 為空字串時不渲染空狀態，避免多出 padding）</span>
       </div>
     `,
     moduleMetadata: { imports: [FileListComponent] },

@@ -40,7 +40,7 @@
   transition: background-color 150ms var(--ease-enter), color 150ms var(--ease-enter);
 
   &:hover {
-    background: var(--color\/white\/20, #f1f3f5);
+    background: var(--surface\/subtle, #f1f3f5);
     color: var(--text\/title, #3e3e3e);
   }
 

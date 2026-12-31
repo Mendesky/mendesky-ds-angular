@@ -14,7 +14,7 @@ const TEAM_PAGES: BreadcrumbItem[] = [
   { id: 'roles', label: '角色', icon: 'IdCard', href: '#roles' },
 ];
 
-const FRAME = 'max-width:100%;padding:20px;background:#EEF1F5;border-radius:8px;box-sizing:border-box';
+const FRAME = 'max-width:100%;padding:20px;background:var(--surface\\/page,#EEF1F5);border-radius:8px;box-sizing:border-box';
 
 const meta: Meta<BreadcrumbComponent> = {
   title: '互動元件/Breadcrumb',

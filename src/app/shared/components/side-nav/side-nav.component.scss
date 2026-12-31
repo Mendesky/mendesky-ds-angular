@@ -1,3 +1,5 @@
+@use '../../../../styles/mixins' as mx;
+
 // 側欄導覽。顏色 11-16 定案（DS-14）：
 //   展開：名稱 --text/body 4.92:1（背景 #EEF1F5）、圖示 --text/body-light（旁邊有名稱）、
 //         滑過疊 5% 深色＋名稱 --text/secondary 6.16:1（11-17 改）、
@@ -7,6 +9,7 @@
 // 寬度轉場 450ms（Panel 等級）；減少動態時直接到位
 
 :host {
+  --sn-hover: rgba(28, 28, 46, 0.05);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -18,6 +21,10 @@
   overflow-y: auto;
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
   transition: width 450ms var(--ease-enter);
+}
+
+@include mx.dark {
+  --sn-hover: var(--surface\/subtle, #262d37);
 }
 
 :host(.side-nav--rail) {
@@ -96,7 +103,7 @@
     // 疊一層深色，底色跟著外面（頁面背景或抽屜）。
     // 名稱同時加深一階：--text/body 疊在 #EEF1F5＋5% 深色上只有 4.46:1，--text/secondary 是 6.16:1
     &:hover {
-      background: rgba(28, 28, 46, 0.05);
+      background: var(--sn-hover);
       color: var(--text\/secondary, #535353);
 
       app-icon {
@@ -130,7 +137,7 @@
     }
 
     &:focus-visible {
-      outline-color: var(--border\/white, #ffffff);
+      outline-color: var(--text\/on-fill, #ffffff);
     }
   }
 
@@ -181,7 +188,7 @@
     width: 44px;
     height: 44px;
     border-radius: 99px;
-    background: var(--bg\/white, #ffffff);
+    background: var(--surface\/card, #ffffff);
     color: var(--icon\/body, #686868);
 
     &:hover:not(.side-nav__item--current) {

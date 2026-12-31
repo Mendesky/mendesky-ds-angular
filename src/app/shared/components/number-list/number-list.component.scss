@@ -1,4 +1,16 @@
 @use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/mixins' as mx;
+
+// 只有深色不一樣的顏色
+:host {
+  --nl-hover-10: #f7f7f7;
+  --nl-hover-20: #dedede;
+}
+
+@include mx.dark {
+  --nl-hover-10: var(--surface\/subtle, #262d37);
+  --nl-hover-20: var(--surface\/strong, #2d343e);
+}
 
 // ── Row ──────────────────────────────────────────────────────
 .nl-row {
@@ -16,9 +28,9 @@
 .nl-row--M { padding: 4px; }
 
 // Hover backgrounds
-.nl-row--bg-white:hover  { background: #ffffff; }
-.nl-row--bg-grey10:hover { background: #f7f7f7; }
-.nl-row--bg-grey20:hover { background: #dedede; }
+.nl-row--bg-white:hover  { background: var(--surface\/card, #ffffff); }
+.nl-row--bg-grey10:hover { background: var(--nl-hover-10); }
+.nl-row--bg-grey20:hover { background: var(--nl-hover-20); }
 
 // ── ContentSection ────────────────────────────────────────────
 .nl-content {
@@ -41,10 +53,10 @@
   box-sizing: border-box;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: #ffffff;
-  border: 1px solid #e7e7e7;
+  background: var(--surface\/card, #ffffff);
+  border: 1px solid var(--border\/primary, #e7e7e7);
   border-radius: 4px;
-  color: #686868;
+  color: var(--text\/body, #686868);
   font-family: 'Noto Sans TC', sans-serif;
   font-weight: 400;
   white-space: nowrap;
@@ -60,7 +72,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #686868;
+  color: var(--text\/body, #686868);
   font-family: 'Noto Sans TC', sans-serif;
   font-weight: 400;
   padding: 4px;
@@ -72,7 +84,7 @@
 // ── Number1 ───────────────────────────────────────────────────
 .nl-number1 {
   flex-shrink: 0;
-  color: #686868;
+  color: var(--text\/body, #686868);
   text-align: right;
   white-space: nowrap;
 
@@ -93,7 +105,7 @@
 // ── Number2 ───────────────────────────────────────────────────
 .nl-number2 {
   flex-shrink: 0;
-  color: #535353;
+  color: var(--text\/secondary, #535353);
   text-align: right;
   white-space: nowrap;
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
@@ -133,15 +145,15 @@
   &:hover { filter: brightness(0.93); }
 
   &--grey {
-    background: #f1f3f5;
-    color: #686868;
+    background: var(--surface\/subtle, #f1f3f5);
+    color: var(--text\/body, #686868);
   }
 
   /* Red 85 底白字，對比 4.66:1（原本 #ff7373 配 #f1f3f5 只有 2.37:1）。
      滑過不用上面的變暗濾鏡：Red 85 變暗 7% 之後白字只剩 4.497:1，改成直接換 Red 90（6.39:1） */
   &--red {
-    background: #c94848;
-    color: #ffffff;
+    background: var(--button\/error, #c94848);
+    color: var(--text\/on-fill, #ffffff);
     transition: background 0.15s;
 
     &:hover { background: #a53b3b; filter: none; }
