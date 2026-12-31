@@ -19,12 +19,12 @@
   border: none;
   cursor: pointer;
   flex-shrink: 0;
-  border-radius: 99px;
-  /* 原本是瀏覽器內建的方形外框。圓點會排成一列，框貼著點擊區畫，不往外留縫，才不會壓到旁邊的點 */
-  @include mx.focus-ring(0);
+  /* 原本是瀏覽器內建的方形外框。框畫在點擊區裡面：圓點常貼著視窗或輪播區的邊，畫在外面會被裁切掉，也會壓到旁邊的點 */
+  @include mx.focus-ring(-2px);
 
   &:focus-visible {
     outline-color: var(--cd-focus);
+    border-radius: 99px; /* 只在有焦點時圓：平常圓的話，點擊區的四個角會少一塊 */
   }
 }
 

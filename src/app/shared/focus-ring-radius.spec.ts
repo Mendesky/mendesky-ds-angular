@@ -41,6 +41,8 @@ describe('焦點外框的圓角', () => {
     ['收合區塊（區段）', 'section', '.collapsible__trigger', '4px'],
     ['收合區塊（卡片）', 'card', '.collapsible__trigger', '7px'],
     ['步驟條完成的步驟', 'steps', 'button.step-item--done', '4px'],
+    ['步驟條左側導覽的項目', 'nav', '.sn-pill', '99px'],
+    ['步驟條左側導覽的子項目', 'nav', '.sn-sub-item', '99px'],
     ['輪播圓點', 'dot', 'button', '99px'],
     ['輪播長條', 'bar', 'button', '99px'],
   ];
@@ -71,8 +73,10 @@ describe('焦點外框的圓角', () => {
         document.documentElement.dataset['theme'] = theme;
         for (const e of items) {
           const white = 'rgb(255, 255, 255)';
-          expect(outline(e, [])).withContext(theme).not.toBe(white);
-          expect(outline(e, ['st-hover'])).withContext(theme).not.toBe(white);
+          // 淺色 #2980ab（一般的焦點藍 #3a9ccd 在滑過的淺灰上只有 2.49:1）、深色 #4fbaef
+          const blue = theme === 'dark' ? 'rgb(79, 186, 239)' : 'rgb(41, 128, 171)';
+          expect(outline(e, [])).withContext(theme).toBe(blue);
+          expect(outline(e, ['st-hover'])).withContext(theme).toBe(blue);
           expect(outline(e, ['st-active'])).withContext(theme).toBe(white);
           expect(outline(e, ['st-hover', 'st-active'])).withContext(theme).toBe(white);
           expect(getComputedStyle(e).outlineOffset).withContext('畫在裡面，不會被切掉').toBe('-2px');
@@ -91,10 +95,27 @@ describe('焦點外框的圓角', () => {
     document.documentElement.dataset['theme'] = 'dark';
     const dark = getComputedStyle(dot).outlineColor;
     delete document.documentElement.dataset['theme'];
-    expect(['rgb(79, 186, 239)', 'rgb(58, 156, 205)']).withContext('測試頁有沒有載入 token 都接受').toContain(dark);
+    expect(dark).toBe('rgb(79, 186, 239)');
+    expect(getComputedStyle(dot).outlineOffset).withContext('畫在裡面，貼著邊時不會被切掉').toBe('-2px');
   });
 
   it('底線頁籤沒有焦點時是直角，選中的底線兩端不會彎', () => {
     expect(getComputedStyle(el('line', '[role="tab"]')).borderRadius).toBe('0px');
+  });
+
+  it('輪播圓點沒有焦點時是直角，點擊區的四個角都點得到', () => {
+    expect(getComputedStyle(el('dot', 'button')).borderRadius).toBe('0px');
+  });
+
+  it('步驟條左側導覽：沒有區段標題時，第一項的焦點框上緣還在捲動區裡，不會被裁掉；導覽的位置不變', () => {
+    const nav = el('nav', '.sn-nav');
+    const pill = el('nav', '.sn-pill');
+    pill.focus();
+    const s = getComputedStyle(pill);
+    const reach = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+    expect(pill.getBoundingClientRect().top - nav.getBoundingClientRect().top).toBeGreaterThanOrEqual(reach);
+    const n = getComputedStyle(nav);
+    expect(parseFloat(n.paddingTop) + parseFloat(n.marginTop)).withContext('多留的空間用外距收回').toBe(0);
+    expect(parseFloat(n.paddingBottom) + parseFloat(n.marginBottom)).toBe(0);
   });
 });
