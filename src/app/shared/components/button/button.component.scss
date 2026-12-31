@@ -74,6 +74,9 @@
    下面這幾個沒有淺深都合用的用途色，淺色、深色各指定一個。--btn- 開頭的只在這個元件裡用 */
 .btn {
   --btn-on-neutral: #f1f3f5;
+  --btn-filled-neutral: var(--button\/neutral-darker-hover, #686868);
+  --btn-filled-neutral-hover: var(--button\/neutral-darkest-actived, #535353);
+  --btn-filled-neutral-active: var(--button\/black, #333333);
   --btn-outlined-neutral-bg: rgba(255, 255, 255, 0.7);
   --btn-ghost-neutral-hover: var(--button\/neutral, #939393);
   --btn-ghost-neutral-active: var(--button\/neutral-darker-hover, #686868);
@@ -82,13 +85,14 @@
 @include mx.dark {
   .btn {
     --btn-on-neutral: var(--text\/on-fill, #ffffff);
+    --btn-filled-neutral: var(--button\/neutral-dark, #5f6873);
+    --btn-filled-neutral-hover: var(--button\/neutral-darker-hover, #6c7683);
+    --btn-filled-neutral-active: var(--button\/neutral-darkest-actived, #4b5461);
     --btn-outlined-neutral-bg: var(--surface\/card, #1a1f26);
     --btn-ghost-neutral-hover: var(--button\/neutral-darker-hover, #6c7683);
     --btn-ghost-neutral-active: var(--button\/neutral-darkest-actived, #4b5461);
     --btn-elevated-hover: var(--surface\/strong, #2d343e);
   }
-  /* 灰底上的說明字：預設的灰字在深色的灰底上看不清楚，換成按鈕的白字 */
-  .btn--filled-neutral.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc { color: inherit; }
 }
 
 /* ── filled ─────────────────────────────── */
@@ -109,9 +113,21 @@
 .btn--filled-danger:hover  { background: var(--color\/red\/90, #a53b3b); } /* Red 90，白字 6.39:1 */
 .btn--filled-danger:active { background: var(--color\/red\/100, #812e2e); } /* Red 100，白字 8.88:1 */
 
-.btn--filled-neutral { background: var(--button\/neutral-dark, #7d7d7d); color: var(--btn-on-neutral); }
-.btn--filled-neutral:hover  { background: var(--button\/neutral-darker-hover, #686868); }
-.btn--filled-neutral:active { background: var(--button\/neutral-darkest-actived, #535353); }
+/* neutral 白字；淺色的底 2026-12-31 深一階（使用者選 B），深色不變。原本 #7d7d7d 配 #f1f3f5 只有 3.70:1 */
+.btn--filled-neutral { background: var(--btn-filled-neutral); color: var(--text\/on-fill, #ffffff); } /* 淺色 #686868，白字 5.57:1 */
+.btn--filled-neutral:hover  { background: var(--btn-filled-neutral-hover); } /* 淺色 #535353，白字 7.69:1 */
+.btn--filled-neutral:active { background: var(--btn-filled-neutral-active); } /* 淺色 #333333，白字 12.63:1 */
+/* 透明底的標籤（LightWhite、Transparent、GreyOutline）字畫在按鈕的底上：換成白字，編號反白，跟選單項目同一套做法。
+   不換的話，淺色的灰字 #686868 跟底同色。有自己底色的標籤會自己還原，不受影響 */
+.btn--filled-neutral:not(:disabled):not([aria-disabled="true"]) {
+  --text\/body: var(--text\/on-fill, #ffffff);
+  --text\/body-light: var(--text\/on-fill, #ffffff);
+  --label-dot-bg: var(--text\/on-fill, #ffffff);
+  --label-dot-text: var(--btn-filled-neutral);
+
+  &:hover { --label-dot-text: var(--btn-filled-neutral-hover); }
+  &:active { --label-dot-text: var(--btn-filled-neutral-active); }
+}
 
 /* ── tonal ───────────────────────────────── */
 .btn--tonal-primary { background: var(--surface\/subtle, #f1f3f5); color: var(--button\/text, #686868); }
@@ -229,14 +245,16 @@
   color: inherit;
 }
 
-/* filled primary 是深藍底、filled success 是深綠底、filled danger 是深紅底：雙行模式的標題和說明平常、按下也跟滑過一樣用按鈕的白字。
-   用上面預設的深色標題、灰色說明，深藍底上不到 4.5:1；深綠 #538227 上標題只有 3.66:1、說明 1.49:1；深紅 #c94848 上標題只有 3.59:1、說明 1.52:1。停用照舊（灰底，標題深色）。 */
+/* filled primary 是深藍底、filled success 是深綠底、filled danger 是深紅底、filled neutral 是深灰底：雙行模式的標題和說明平常、按下也跟滑過一樣用按鈕的白字。
+   用上面預設的深色標題、灰色說明，深藍底上不到 4.5:1；深綠 #538227 上標題只有 3.66:1、說明 1.49:1；深紅 #c94848 上標題只有 3.59:1、說明 1.52:1；深灰 #686868 上標題只有 3.00:1、說明 1.81:1。停用照舊（灰底，標題深色）。 */
 .btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
 .btn--filled-primary.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc,
 .btn--filled-success.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
 .btn--filled-success.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc,
 .btn--filled-danger.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
-.btn--filled-danger.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc {
+.btn--filled-danger.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc,
+.btn--filled-neutral.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__text,
+.btn--filled-neutral.btn--has-desc:not(:disabled):not([aria-disabled="true"]) .btn__desc {
   color: inherit;
 }
 

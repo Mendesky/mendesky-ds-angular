@@ -1296,3 +1296,25 @@ describe('SelectComponent — 改值不讓整頁更新往後延', () => {
     f.destroy();
   });
 });
+
+describe('SelectComponent — 箭頭顏色', () => {
+  afterEach(() => { delete document.documentElement.dataset['theme']; });
+
+  it('用淺灰 --text/disabled，跟下拉輸入框一致：淺色 #939393、深色 #6b7480，選了值也一樣', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectComponent] }).compileComponents();
+    const f = TestBed.createComponent(SelectComponent);
+    document.body.appendChild(f.nativeElement as HTMLElement);
+    f.componentRef.setInput('options', [{ value: 'a', label: 'Apple' }]);
+    const arrow = () => getComputedStyle((f.nativeElement as HTMLElement).querySelector('.select-arrow')!).color;
+    for (const value of ['', 'a']) {
+      f.componentInstance.writeValue(value);
+      f.detectChanges();
+      delete document.documentElement.dataset['theme'];
+      expect(arrow()).withContext(`淺色「${value}」`).toBe('rgb(147, 147, 147)');
+      document.documentElement.dataset['theme'] = 'dark';
+      expect(arrow()).withContext(`深色「${value}」`).toBe('rgb(107, 116, 128)');
+    }
+    f.destroy();
+    (f.nativeElement as HTMLElement).remove();
+  });
+});

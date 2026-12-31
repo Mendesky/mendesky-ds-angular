@@ -157,6 +157,8 @@
 
 /* ── 下拉箭頭 ── */
 .select-arrow {
+  // 跟下拉輸入框的箭頭同色（2026-12-31 使用者選 A）：白底 3.07:1，深色 3.76:1
+  color: var(--text\/disabled, #939393);
   transition: transform 0.15s var(--ease-enter);
 
   &--open {
