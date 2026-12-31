@@ -10,6 +10,8 @@
       type="text"
       inputmode="numeric"
       autocomplete="off"
+      [attr.aria-invalid]="shownError ? 'true' : null"
+      [attr.aria-describedby]="shownError ? errorId : null"
       [placeholder]="placeholder"
       [disabled]="disabled"
       [value]="displayValue"
@@ -69,5 +71,6 @@
 
   </div>
 
+  <app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>
 
 </div>

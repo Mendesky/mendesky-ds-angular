@@ -1157,15 +1157,15 @@ describe('SelectComponent — 規格寫明的部位、狀態與報讀', () => {
     expect(t.closest('label')).toBeNull();
   });
 
-  it('錯誤訊息沒有連到選取框：沒有 aria-describedby、aria-errormessage、aria-invalid', async () => {
+  it('錯誤訊息連到選取框：aria-invalid，aria-describedby 指到訊息', async () => {
     for (const searchable of [false, true]) {
       const r = render({ errorMessage: '必填', searchable });
       await nextFrame();
       expect(document.body.querySelector('app-form-error-portal')).not.toBeNull();
       const t = r.trigger();
-      expect(t.hasAttribute('aria-describedby')).withContext(`searchable=${searchable}`).toBeFalse();
-      expect(t.hasAttribute('aria-errormessage')).withContext(`searchable=${searchable}`).toBeFalse();
-      expect(t.hasAttribute('aria-invalid')).withContext(`searchable=${searchable}`).toBeFalse();
+      expect(t.getAttribute('aria-invalid')).withContext(`searchable=${searchable}`).toBe('true');
+      const described = document.getElementById(t.getAttribute('aria-describedby') ?? '');
+      expect(described?.textContent).withContext(`searchable=${searchable}`).toBe('必填');
       r.f.destroy();
     }
   });

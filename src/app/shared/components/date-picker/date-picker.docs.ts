@@ -75,7 +75,7 @@ export const datePickerDoc: ComponentApi = {
       name: 'errorMessage',
       type: 'string',
       default: "''",
-      desc: '錯誤訊息；有值時欄位顯示錯誤樣式，並以錯誤提示顯示訊息',
+      desc: '錯誤訊息；有值時欄位顯示錯誤樣式，並以錯誤提示顯示訊息。報讀軟體移到欄位時念「無效」和這段訊息；訊息出現或換字時也會念',
     },
     {
       name: 'errorPosition',

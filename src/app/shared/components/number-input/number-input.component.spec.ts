@@ -1036,12 +1036,11 @@ describe('NumberInputComponent — 規格寫明的部位、狀態與報讀', () 
     expect(field.labels?.length ?? 0).toBe(0);
   });
 
-  it('錯誤訊息沒有連到輸入框：沒有 aria-describedby、aria-errormessage、aria-invalid', async () => {
+  it('錯誤訊息連到輸入框：aria-invalid，aria-describedby 指到訊息', async () => {
     const r = render({ errorMessage: '超過上限' });
     await nextFrame();
     expect(document.body.querySelector('app-form-error-portal')).not.toBeNull();
-    expect(r.field.hasAttribute('aria-describedby')).toBeFalse();
-    expect(r.field.hasAttribute('aria-errormessage')).toBeFalse();
-    expect(r.field.hasAttribute('aria-invalid')).toBeFalse();
+    expect(r.field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(r.field.getAttribute('aria-describedby') ?? '')?.textContent).toBe('超過上限');
   });
 });

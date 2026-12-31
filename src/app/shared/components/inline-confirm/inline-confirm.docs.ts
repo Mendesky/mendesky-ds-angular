@@ -69,7 +69,7 @@ export const inlineConfirmDoc: ComponentApi = {
       name: 'errorMessage',
       type: 'string',
       default: "''",
-      desc: '欄位驗證錯誤訊息；有值時顯示 tooltip（位置見 errorPosition，預設下方；空字串 = 不顯示）。與 error prop 通常一起使用。',
+      desc: '欄位驗證錯誤訊息；有值時顯示 tooltip（位置見 errorPosition，預設下方；空字串 = 不顯示）。與 error prop 通常一起使用。報讀軟體移到欄位時念「無效」和這段訊息；訊息出現或換字時也會念。',
     },
     {
       name: 'errorPosition',
