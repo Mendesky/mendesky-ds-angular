@@ -15,6 +15,8 @@
   [attr.aria-label]="triggerLabel"
   [attr.aria-labelledby]="triggerLabelledBy"
   [attr.aria-required]="ariaRequired"
+  [attr.aria-invalid]="shownError ? 'true' : null"
+  [attr.aria-describedby]="shownError ? errorId : null"
   [attr.tabindex]="disabled ? -1 : 0"
   (click)="onTriggerClick()"
   (keydown.enter)="onTriggerKey($event)"
@@ -43,3 +45,5 @@
     <app-icon name="DatePicker" size="16" style="color:var(--text\/body-light,#939393); flex-shrink:0"></app-icon>
   }
 </div>
+<!-- 放在按鈕外面：按鈕裡的內容有些報讀軟體不當成獨立區域，訊息出現時不念 -->
+<app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>

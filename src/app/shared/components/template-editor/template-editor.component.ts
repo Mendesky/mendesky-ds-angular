@@ -5,6 +5,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 import { TemplateVarPanelComponent, TemplateVarInlineAnchor, TemplateVarPanelClosed } from '../template-var-panel/template-var-panel.component';
 import { ActionMenuComponent } from '../action-menu/action-menu.component';
 import { ButtonComponent } from '../button/button.component';
@@ -25,7 +26,7 @@ const CARET_SVG = '<svg class="tpl__caret" viewBox="0 0 24 24" width="12" height
 @Component({
   selector: 'app-template-editor',
   standalone: true,
-  imports: [CommonModule, ErrorTooltipDirective, TemplateVarPanelComponent, ActionMenuComponent, ButtonComponent],
+  imports: [CommonModule, ErrorTooltipDirective, FieldErrorTextComponent, TemplateVarPanelComponent, ActionMenuComponent, ButtonComponent],
   templateUrl: './template-editor.component.html',
   styleUrls: ['./template-editor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +65,14 @@ export class TemplateEditorComponent implements AfterViewInit, OnChanges, OnDest
   @ViewChild('dropCaret') private dropCaretRef?: ElementRef<HTMLElement>;
   /** 共用變數面板（ⓘ 與 `%%` autocomplete 共用此實例） */
   @ViewChild(TemplateVarPanelComponent) private varPanel?: TemplateVarPanelComponent;
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.errorMessage || '';
+  }
 
   focused = false;
   hasContent = false;

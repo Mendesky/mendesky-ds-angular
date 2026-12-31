@@ -6,6 +6,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 import { AutocompletePanelComponent } from './autocomplete-panel.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
@@ -28,7 +29,7 @@ function hasFocus(event: Event): boolean {
 @Component({
   selector: 'app-autocomplete',
   standalone: true,
-  imports: [CommonModule, IconComponent, ErrorTooltipDirective],
+  imports: [CommonModule, IconComponent, ErrorTooltipDirective, FieldErrorTextComponent],
   templateUrl: './autocomplete.component.html',
   styleUrls: ['./autocomplete.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +54,14 @@ export class AutocompleteComponent implements OnDestroy {
   @Input() clearable = true;
 
   @Output() selectionChange = new EventEmitter<AutocompleteOption[]>();
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.disabled ? '' : this.errorMessage || '';
+  }
 
   protected _selected: AutocompleteOption[] = [];
   protected inputValue = '';

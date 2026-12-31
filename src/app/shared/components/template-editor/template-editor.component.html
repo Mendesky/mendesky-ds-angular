@@ -6,6 +6,8 @@
          role="textbox"
          aria-multiline="true"
          [attr.aria-label]="placeholder"
+         [attr.aria-invalid]="shownError ? 'true' : null"
+         [attr.aria-describedby]="shownError ? errorId : null"
          [attr.data-placeholder]="placeholder"
          [attr.contenteditable]="disabled ? 'false' : 'true'"
          (input)="onInput()"
@@ -23,6 +25,9 @@
          (compositionend)="onCompositionEnd()">
     </div>
   </div>
+
+  <!-- 在 .te-field 外：裡面的內容會被存成範本文字 -->
+  <app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>
 
   <!-- 拖曳落點指示線。**永遠在 template 裡**（不用 document.createElement）：
        emulated encapsulation 會給 component scss 的選擇器加 [_ngcontent-xxx]，

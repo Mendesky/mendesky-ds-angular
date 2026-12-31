@@ -5,6 +5,7 @@ import {
  ChangeDetectionStrategy, isDevMode, } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import { IconComponent } from '../icon/icon.component';
 
@@ -42,7 +43,7 @@ export type ButtonGroupColor = 'progress' | 'primary' | 'neutral';
 @Component({
   selector: 'app-button-group',
   standalone: true,
-  imports: [CommonModule, ErrorTooltipDirective, TooltipDirective, IconComponent],
+  imports: [CommonModule, ErrorTooltipDirective, FieldErrorTextComponent, TooltipDirective, IconComponent],
   templateUrl: './button-group.component.html',
   styleUrls: ['./button-group.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +84,14 @@ export class ButtonGroupComponent implements OnChanges {
   get resolvedColor(): ButtonGroupColor {
     if (this.type === 'form') return this.color ?? 'progress';
     return this.color === 'primary' ? 'primary' : 'neutral';
+  }
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.hasError && !this.disabled ? this.errorMessage : '';
   }
 
   get hasError(): boolean {

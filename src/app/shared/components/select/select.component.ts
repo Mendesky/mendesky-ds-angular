@@ -9,6 +9,7 @@ import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
 import { IconComponent } from '../icon/icon.component';
 import { SelectPanelComponent } from './select-panel.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, joinIds, nextFieldErrorId } from '../../directives/field-error-text.component';
 import { TooltipDirective } from '../../directives/tooltip/tooltip.directive';
 import type { StatusMark } from '../../types/status-mark';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
@@ -50,7 +51,7 @@ const TRIGGER_MEASURING_CLASS = 'select-field--measuring';
 @Component({
   selector: 'app-select',
   standalone: true,
-  imports: [CommonModule, IconComponent, ErrorTooltipDirective, TooltipDirective],
+  imports: [CommonModule, IconComponent, ErrorTooltipDirective, FieldErrorTextComponent, TooltipDirective],
   providers: [{
     provide: NG_VALUE_ACCESSOR,
     useExisting: forwardRef(() => SelectComponent),
@@ -140,6 +141,19 @@ export class SelectComponent implements ControlValueAccessor, OnDestroy, AfterVi
 
   /** 狀態文字的 id，給選取框的 aria-describedby 用 */
   readonly statusId = `app-select-status-${++nextId}`;
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.isDisabled() ? '' : this.errorMessage || '';
+  }
+
+  /** 選取框的補充說明：狀態標記在前，錯誤訊息在後 */
+  protected get describedBy(): string | null {
+    return joinIds(this.showStatus() && this.statusId, this.shownError && this.errorId);
+  }
 
   /** 是否有選中值（用於 --actived 狀態） */
   hasValue = computed(() => this.value() !== null && this.value() !== undefined);
