@@ -175,7 +175,7 @@
 .toast--running .toast__action {
   color: var(--text\/secondary, #535353);
 
-  &:hover { background: var(--pt-hover); } /* 白疊 18% 黑 */
+  &:hover { background: var(--pt-hover); } /* 淺色：白疊 18% 黑；深色：比底亮一階 */
 
   /* 寫在 :hover 後面、具體度相同：焦點和滑過同時發生時以焦點為準 */
   &:focus-visible {
@@ -184,7 +184,7 @@
   }
 
   &:active {
-    background: var(--pt-press); /* 白疊 26% 黑 */
+    background: var(--pt-press); /* 淺色：白疊 26% 黑；深色：再亮一階 */
     color: var(--pt-press-ink);
   }
 

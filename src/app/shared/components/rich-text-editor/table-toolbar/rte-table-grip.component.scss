@@ -1,3 +1,5 @@
+@use '../../../../../styles/mixins' as mx;
+
 /* host 由 PortalPositioningService 設 position:fixed 定位到列/欄邊緣，必須是正常 box（不可 display:contents）。 */
 :host {
   display: block;
@@ -36,6 +38,8 @@
 
 /* 選單項（app-action-menu 內）：左 icon + 右 label，對齊 Notion 直覺化選單 */
 .grip-item {
+  --grip-item-hover: var(--surface\/subtle, #f1f3f5);
+  --grip-danger-hover: rgba(201, 72, 72, 0.1);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -51,6 +55,14 @@
   border-radius: var(--radious\/sm, 4px);
 }
 
+// 選單的底是 panel，深色的 subtle 跟它幾乎同色，刪除那一項的淡紅也要深一點
+@include mx.dark-in-body {
+  .grip-item {
+    --grip-item-hover: var(--surface\/strong, #2d343e);
+    --grip-danger-hover: rgba(201, 72, 72, 0.2); // 底對面板 1.19，紅字 4.74
+  }
+}
+
 /* icon 稍淡、label 為主（Notion 式）；危險項 icon 隨文字轉紅（見下） */
 .grip-item__icon { flex: 0 0 auto; color: var(--text\/secondary, #9a9a9a); }
 .grip-item__label { flex: 1 1 auto; }
@@ -62,7 +74,7 @@
   background: var(--border\/primary, #e7e7e7);
 }
 
-.grip-item:hover { background: var(--surface\/subtle, #f1f3f5); }
+.grip-item:hover { background: var(--grip-item-hover); }
 
 .grip-item:focus-visible {
   outline: 2px solid var(--button\/action, #3a9ccd);
@@ -72,4 +84,4 @@
 /* 刪除（列/欄/整表）：危險色（決策 2：靠 undo、不彈 dialog，鈕加重提示） */
 .grip-item--danger { color: var(--text\/error, #c94848); }
 .grip-item--danger .grip-item__icon { color: inherit; }   /* icon 隨文字轉紅，不套 secondary */
-.grip-item--danger:hover { background: rgba(201, 72, 72, 0.1); }
+.grip-item--danger:hover { background: var(--grip-danger-hover); }

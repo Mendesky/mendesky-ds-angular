@@ -9,7 +9,7 @@ const meta: Meta<ProcessToastComponent> = {
   tags: ['autodocs'],
   argTypes: {
     type: {
-      description: 'Toast 類型：success（成功）/ error（錯誤）/ loading（進行中，白底轉圈）',
+      description: 'Toast 類型：success（成功）/ error（錯誤）/ loading（進行中，中性底轉圈：淺色模式白、深色模式深灰）',
       control: { type: 'select' },
       options: ['success', 'error', 'loading'] satisfies ToastType[],
       table: { defaultValue: { summary: 'error' } },
