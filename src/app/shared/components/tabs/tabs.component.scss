@@ -182,6 +182,7 @@
   &:focus-visible {
     outline: 2px solid var(--focus-ring-color, #3a9ccd);
     outline-offset: -2px;
+    border-radius: var(--radious\/sm, 4px); // 只在有焦點時圓：平常圓的話，選中的底線兩端會跟著彎
   }
 
   &--selected {

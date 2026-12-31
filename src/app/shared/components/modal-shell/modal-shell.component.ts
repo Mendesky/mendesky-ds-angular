@@ -12,11 +12,15 @@ import {
   NgZone,
   inject,
   computed,
+  effect,
   isDevMode,
+  untracked,
+  ViewChild,
   Signal,
  ChangeDetectionStrategy, } from '@angular/core';
-import { A11yModule } from '@angular/cdk/a11y';
+import { A11yModule, CdkTrapFocus } from '@angular/cdk/a11y';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
+import { activeFocusHolder, deferFocusReturn } from '../../services/focus-holder';
 import { PortalPositioningService } from '../../services/portal-positioning.service';
 import { CommonModule } from '@angular/common';
 
@@ -118,6 +122,10 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
    */
   protected trapAutoCapture = signal(false);
 
+  @ViewChild(CdkTrapFocus) private trap?: CdkTrapFocus;
+  /** 進場播完時焦點在上面的檔案檢視裡：等自己回到最上層，再看要不要把焦點移進來 */
+  private readonly captureWhenTop = signal(false);
+
   private static counter = 0;
   private readonly modalId = `modal-shell-${++ModalShellComponent.counter}`;
 
@@ -145,6 +153,40 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   private modalStack = inject(ModalStackService);
   private portals = inject(PortalPositioningService);
   private zone = inject(NgZone);
+
+  constructor() {
+    effect(() => {
+      this.modalStack.stackSize();
+      if (!this.captureWhenTop() || !this.modalStack.isTopmost(this.modalId)) return;
+      if (this.trapTimer) clearTimeout(this.trapTimer);
+      // 上面的關閉後會自己還焦點，最晚等它的退場播完（450ms）；沒有還到卡片裡才移進來
+      this.trapTimer = setTimeout(() => {
+        this.trapTimer = null;
+        untracked(() => this.captureWhenTop.set(false));
+        if (!this.cardEl()?.contains(document.activeElement)) this.captureFocus();
+      }, 450);
+    });
+  }
+
+  /** 把焦點移進卡片。焦點在疊在上面的檔案檢視裡時先不動，不然 Tab 會停在被蓋住的按鈕上 */
+  private captureFocus(): void {
+    const covered = !this.modalStack.isTopmost(this.modalId) && !!activeFocusHolder();
+    this.captureWhenTop.set(covered);
+    this.trapAutoCapture.set(!covered);
+  }
+
+  /**
+   * 卡片拿掉時 cdkTrapFocus 一定會把焦點還給打開前的元素。焦點正在檔案檢視裡就不能還：
+   * 改交給檔案檢視，它關閉時再還。CDK 沒有公開的關法，只能清掉它記住的元素；
+   * 欄位改名的話 modal-shell-focus.spec.ts 會紅
+   */
+  private deferRestoreToHolder(): void {
+    const holder = activeFocusHolder();
+    const memory = this.trap as unknown as { _previouslyFocusedElement: HTMLElement | null } | undefined;
+    if (!holder || !memory?._previouslyFocusedElement) return;
+    deferFocusReturn(holder, memory._previouslyFocusedElement);
+    memory._previouslyFocusedElement = null;
+  }
 
   /**
    * Esc 監聽：只在打開時掛在 document 上，而且掛在 Angular 的 zone 外。
@@ -265,8 +307,8 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.listenKeydown();
       // 動畫完成（Panel tier = 450ms）後才啟用 auto-capture
       this.trapTimer = setTimeout(() => {
-        this.trapAutoCapture.set(true);
         this.trapTimer = null;
+        this.captureFocus();
         // 進場動畫結束後才啟用高度過渡觀察（避開開場的 scale/opacity 動畫）
         if (this.animateContentHeight) this.enableHeightObserver();
         // 內容此時已渲染完，檢查一次報讀名稱；只在開發模式
@@ -278,6 +320,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.modalStack.unregister(this.modalId);
       if (this.trapTimer) { clearTimeout(this.trapTimer); this.trapTimer = null; }
       this.trapAutoCapture.set(false);
+      this.captureWhenTop.set(false);
       this.teardownHeightObserver();
       // 觸發 leave 動畫，450ms 後移除 DOM
       this.isClosing.set(true);
@@ -289,6 +332,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       }
       this.closeTimer = setTimeout(() => {
         this.unblockKeys();
+        this.deferRestoreToHolder();
         this.visible.set(false);
         this.isClosing.set(false);
         this.closeTimer = null;
