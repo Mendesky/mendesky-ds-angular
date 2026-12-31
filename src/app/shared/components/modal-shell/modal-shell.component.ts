@@ -20,6 +20,7 @@ import {
  ChangeDetectionStrategy, } from '@angular/core';
 import { A11yModule, CdkTrapFocus } from '@angular/cdk/a11y';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
+import { activeFocusHolder, deferFocusReturn } from '../../services/focus-holder';
 import { PortalPositioningService } from '../../services/portal-positioning.service';
 import { CommonModule } from '@angular/common';
 
@@ -115,14 +116,14 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   protected visible = signal(false);
   protected isClosing = signal(false);
 
-  @ViewChild(CdkTrapFocus) private trap?: CdkTrapFocus;
   /**
-   * 焦點移進卡片之前在哪，關閉後還給它。
-   * 不用 cdkTrapFocusAutoCapture：它拿焦點、還焦點時都不看上面有沒有別的對話視窗，
-   * 會把焦點從疊在上面的 app-doc-preview 搶走，Tab 又停在被蓋住的按鈕上。
+   * Focus trap auto-capture：動畫完成（450ms）後才啟用。
+   * 避免動畫進行中 focus 跳動，也避免巢狀 modal 搶奪 focus。
    */
-  private focusBefore: HTMLElement | null = null;
-  /** 進場播完時焦點在上面的對話視窗裡：等自己回到最上層，再看要不要把焦點移進來 */
+  protected trapAutoCapture = signal(false);
+
+  @ViewChild(CdkTrapFocus) private trap?: CdkTrapFocus;
+  /** 進場播完時焦點在上面的檔案檢視裡：等自己回到最上層，再看要不要把焦點移進來 */
   private readonly captureWhenTop = signal(false);
 
   private static counter = 0;
@@ -158,41 +159,33 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.modalStack.stackSize();
       if (!this.captureWhenTop() || !this.modalStack.isTopmost(this.modalId)) return;
       if (this.trapTimer) clearTimeout(this.trapTimer);
-      // 上面的視窗關閉後會把焦點還回來，最晚等它的退場播完（450ms）；沒有還到卡片裡才移進來
+      // 上面的關閉後會自己還焦點，最晚等它的退場播完（450ms）；沒有還到卡片裡才移進來
       this.trapTimer = setTimeout(() => {
         this.trapTimer = null;
-        if (this.cardEl()?.contains(document.activeElement)) untracked(() => this.captureWhenTop.set(false));
-        else this.captureFocus();
+        untracked(() => this.captureWhenTop.set(false));
+        if (!this.cardEl()?.contains(document.activeElement)) this.captureFocus();
       }, 450);
     });
   }
 
-  /** 進場播完後把焦點移進卡片。焦點已經在疊在上面的對話視窗裡就先不動 */
+  /** 把焦點移進卡片。焦點在疊在上面的檔案檢視裡時先不動，不然 Tab 會停在被蓋住的按鈕上 */
   private captureFocus(): void {
-    const covered = !this.modalStack.isTopmost(this.modalId) && this.focusInOtherDialog();
+    const covered = !this.modalStack.isTopmost(this.modalId) && !!activeFocusHolder();
     this.captureWhenTop.set(covered);
-    if (covered) return;
-    this.focusBefore = document.activeElement as HTMLElement | null;
-    void this.trap?.focusTrap.focusInitialElementWhenReady();
+    this.trapAutoCapture.set(!covered);
   }
 
   /**
-   * 退場播完後把焦點還回去。焦點還在這個外殼裡、或已經掉回 body 才還；
-   * 使用者已經移到別的地方、或別的對話視窗已經接走就不搶
+   * 卡片拿掉時 cdkTrapFocus 一定會把焦點還給打開前的元素。焦點正在檔案檢視裡就不能還：
+   * 改交給檔案檢視，它關閉時再還。CDK 沒有公開的關法，只能清掉它記住的元素；
+   * 欄位改名的話 modal-shell-focus.spec.ts 會紅
    */
-  private restoreFocus(): void {
-    const target = this.focusBefore;
-    this.focusBefore = null;
-    const host = this.elRef.nativeElement as HTMLElement;
-    const active = document.activeElement;
-    const ours = !active || active === document.body || active === document.documentElement || host.contains(active);
-    // 內容自己先拿了焦點時（例如搜尋框），記到的是卡片裡的元素，卡片馬上要拿掉，還給它沒有意義
-    if (target?.isConnected && ours && !host.contains(target)) target.focus();
-  }
-
-  private focusInOtherDialog(): boolean {
-    const dialog = document.activeElement?.closest('[aria-modal="true"]');
-    return !!dialog && dialog !== this.cardEl();
+  private deferRestoreToHolder(): void {
+    const holder = activeFocusHolder();
+    const memory = this.trap as unknown as { _previouslyFocusedElement: HTMLElement | null } | undefined;
+    if (!holder || !memory?._previouslyFocusedElement) return;
+    deferFocusReturn(holder, memory._previouslyFocusedElement);
+    memory._previouslyFocusedElement = null;
   }
 
   /**
@@ -304,6 +297,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       if (this.trapTimer) { clearTimeout(this.trapTimer); this.trapTimer = null; }
       this.isClosing.set(false);
       this.unblockKeys();
+      this.trapAutoCapture.set(false);
       this.visible.set(true);
       // 把 host element 移到 document.body 根層，
       // 使 backdrop-filter 不受祖先 overflow:hidden 限制
@@ -311,7 +305,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       // 註冊到 ModalStackService
       this.modalStack.register(this.modalId);
       this.listenKeydown();
-      // 動畫完成（Panel tier = 450ms）後才移焦點，避免動畫進行中焦點跳動
+      // 動畫完成（Panel tier = 450ms）後才啟用 auto-capture
       this.trapTimer = setTimeout(() => {
         this.trapTimer = null;
         this.captureFocus();
@@ -325,6 +319,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.unlistenKeydown();
       this.modalStack.unregister(this.modalId);
       if (this.trapTimer) { clearTimeout(this.trapTimer); this.trapTimer = null; }
+      this.trapAutoCapture.set(false);
       this.captureWhenTop.set(false);
       this.teardownHeightObserver();
       // 觸發 leave 動畫，450ms 後移除 DOM
@@ -337,10 +332,10 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       }
       this.closeTimer = setTimeout(() => {
         this.unblockKeys();
+        this.deferRestoreToHolder();
         this.visible.set(false);
         this.isClosing.set(false);
         this.closeTimer = null;
-        this.restoreFocus();
         this.afterLeave.emit();
       }, 450);
     }
@@ -353,7 +348,6 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
     this.unlistenKeydown();
     this.unblockKeys();
     this.modalStack.unregister(this.modalId);
-    this.restoreFocus();
     const host = this.elRef.nativeElement as HTMLElement;
     if (host.parentNode === document.body) {
       document.body.removeChild(host);

@@ -7,6 +7,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { IconComponent } from '../icon/icon.component';
 import { IconBtnComponent } from '../icon-btn/icon-btn.component';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
+import { FOCUS_HOLDER_ATTR, focusReturnTarget } from '../../services/focus-holder';
 import { injectOverlayLeave } from '../../services/overlay-leave';
 import * as pdfjsLib from 'pdfjs-dist';
 import { loadPdfDocument } from '@mendesky/ds';
@@ -71,6 +72,7 @@ function swallowEscapeRepeats(): void {
   templateUrl: './doc-preview.component.html',
   styleUrls: ['./doc-preview.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { [FOCUS_HOLDER_ATTR]: '' },
 })
 export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input({ required: true }) docs: DocPreviewItem[] = [];
@@ -165,7 +167,7 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
   private returnFocus(): void {
     const { opener } = this;
     queueMicrotask(() => {
-      if (opener instanceof HTMLElement && opener.isConnected && focusIsNowhere()) opener.focus({ preventScroll: true });
+      if (focusIsNowhere()) focusReturnTarget(this.el.nativeElement, opener)?.focus({ preventScroll: true });
     });
   }
 
