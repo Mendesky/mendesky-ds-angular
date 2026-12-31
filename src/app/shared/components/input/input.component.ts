@@ -2,6 +2,7 @@ import { Component, Input, OnChanges, Output, EventEmitter, SimpleChanges, Chang
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 import { FieldComponent } from '../field/field.component';
 
 export type InputSize = 'S' | 'M' | 'L';
@@ -17,7 +18,7 @@ const HINT_NAMED_TYPES = new Set(['text', 'search', 'url', 'tel', 'email', 'pass
 @Component({
   selector: 'app-input',
   standalone: true,
-  imports: [CommonModule, IconComponent, ErrorTooltipDirective],
+  imports: [CommonModule, IconComponent, ErrorTooltipDirective, FieldErrorTextComponent],
   templateUrl: './input.component.html',
   styleUrls: ['./input.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +83,14 @@ export class InputComponent implements OnChanges, AfterViewInit {
   @Output() blur = new EventEmitter<string>();
   /** 按眼睛按鈕切換密碼顯示時發出；true＝切成明文 */
   @Output() passwordVisibilityChange = new EventEmitter<boolean>();
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.disabled ? '' : this.errorMessage || '';
+  }
 
   protected value = '';
   protected showPassword = false;

@@ -7,6 +7,7 @@ import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
 import { IconComponent } from '../icon/icon.component';
 import { DatePanelComponent } from './date-panel.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 import { FieldComponent } from '../field/field.component';
 import { PortalOverlayRef, PortalPositioningService } from '../../services/portal-positioning.service';
 import { injectOverlayLeave } from '../../services/overlay-leave';
@@ -14,7 +15,7 @@ import { injectOverlayLeave } from '../../services/overlay-leave';
 @Component({
   selector: 'app-date-picker',
   standalone: true,
-  imports: [CommonModule, IconComponent, ErrorTooltipDirective],
+  imports: [CommonModule, IconComponent, ErrorTooltipDirective, FieldErrorTextComponent],
   templateUrl: './date-picker.component.html',
   styleUrls: ['./date-picker.component.scss'],
   providers: [{
@@ -58,6 +59,14 @@ export class DatePickerComponent implements ControlValueAccessor, OnDestroy {
    * 放在有標題的 app-field 裡不用設（會念欄位標題）；沒有欄位標題時才設。設了就只用它，不用欄位標題。
    */
   @Input() ariaLabel = '';
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.errorMessage || '';
+  }
 
   value = signal('');
   isOpen = signal(false);

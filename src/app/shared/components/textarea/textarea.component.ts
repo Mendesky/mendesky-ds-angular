@@ -2,13 +2,14 @@ import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges, After
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../icon/icon.component';
 import { ErrorTooltipDirective } from '../../directives/error-tooltip.directive';
+import { FieldErrorTextComponent, nextFieldErrorId } from '../../directives/field-error-text.component';
 
 export type TextareaSize = 'M' | 'L';
 
 @Component({
   selector: 'app-textarea',
   standalone: true,
-  imports: [CommonModule, IconComponent, ErrorTooltipDirective],
+  imports: [CommonModule, IconComponent, ErrorTooltipDirective, FieldErrorTextComponent],
   templateUrl: './textarea.component.html',
   styleUrls: ['./textarea.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,14 @@ export class TextareaComponent implements OnChanges, AfterViewInit {
   @Output() blur = new EventEmitter<string>();
 
   @ViewChild('textareaEl') textareaRef!: ElementRef<HTMLTextAreaElement>;
+
+  /** 錯誤文字的 id，給控制項的 aria-describedby 用 */
+  protected readonly errorId = nextFieldErrorId();
+
+  /** 念給報讀軟體聽的錯誤訊息；跟畫面上的錯誤提示同時出現、同時消失 */
+  protected get shownError(): string {
+    return this.disabled ? '' : this.errorMessage || '';
+  }
 
   protected value = '';
   protected focused = false;

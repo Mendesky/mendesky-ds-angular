@@ -13,6 +13,8 @@
       [attr.aria-label]="labelText || null"
       [attr.aria-labelledby]="labelledBy"
       [attr.aria-required]="ariaRequired"
+      [attr.aria-invalid]="shownError ? 'true' : null"
+      [attr.aria-describedby]="shownError ? errorId : null"
       [type]="effectiveType"
       [attr.inputmode]="inputMode"
       [placeholder]="placeholder"
@@ -51,5 +53,6 @@
 
   </div>
 
+  <app-field-error-text [errorId]="errorId" [text]="shownError"></app-field-error-text>
 
 </div>

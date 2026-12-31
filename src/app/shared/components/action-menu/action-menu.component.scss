@@ -40,13 +40,6 @@
 
 // 載入中的骨架列（loading）：高度跟 app-menu-item 一列一樣（最小 32px、上下 6px 內距），內容回來時高度才不會差太多。
 // 閃光用全站的 .sk-shimmer（styles/core.scss；減少動態時那裡已經停掉）
-@include mx.dark {
-  // 共用的閃光條只有淺色的值，深色面板上會是很亮的長條。強制色彩用下面的系統色，不套這條
-  @media (forced-colors: none) {
-    .sk-shimmer { background-image: linear-gradient(90deg, var(--surface\/strong, #2d343e) 25%, var(--border\/primary-dark, #3a424d) 50%, var(--surface\/strong, #2d343e) 75%); }
-  }
-}
-
 .am-skeleton-row {
   display: flex;
   align-items: center;

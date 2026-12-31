@@ -1,5 +1,6 @@
 :host {
   display: block;
+  position: relative; // 看不見的錯誤文字以這裡定位
 }
 
 .dp-trigger {

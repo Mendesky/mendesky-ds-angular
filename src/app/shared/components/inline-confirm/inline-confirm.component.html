@@ -28,7 +28,8 @@
     [class.inline-confirm__check--on]="confirmed()"
     role="checkbox"
     [attr.aria-checked]="confirmed()"
-    [attr.aria-describedby]="uid + '-details'"
+    [attr.aria-invalid]="error() || errorMessage() ? 'true' : null"
+    [attr.aria-describedby]="uid + '-details' + (errorMessage() ? ' ' + errorId : '')"
     [disabled]="disabled() || undefined"
     [appErrorTooltip]="errorMessage()"
     [errorPosition]="errorPosition()"
@@ -40,4 +41,5 @@
       <span class="inline-confirm__optional-hint">（選填）</span>
     }
   </button>
+  <app-field-error-text [errorId]="errorId" [text]="errorMessage() || ''"></app-field-error-text>
 </fieldset>
