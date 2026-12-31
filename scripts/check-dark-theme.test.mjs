@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { darkInBodyIn, darkVarsIn } from './check-dark-theme.mjs';
+import { darkInBodyIn, darkVarsIn, varsLostOnLeave } from './check-dark-theme.mjs';
 
 test('找得到每一種寫法的深色變數：多行、一行、縮排、裡面還有一層', () => {
   assert.deepEqual(darkVarsIn('@include mx.dark {\n  .a {\n    --a: 1;\n    --b:2;\n  }\n}\n'), ['--a', '--b']);
@@ -29,4 +29,17 @@ test('搬到 body 的另外找，連選擇器一起給；兩種寫法不會混�
   assert.deepEqual(darkInBodyIn(scss), [['.a', '--a'], ['.a', '--b'], ['.b', '--a']]);
   assert.deepEqual(darkVarsIn(scss), ['--c']);
   assert.deepEqual(darkInBodyIn('// @include mx.dark-in-body { .a { --a: 1; } }'), []);
+});
+
+test('關閉時單獨留下來的那一層：寫在 :host、mx.dark 的變數會讀不到，要抓出來', () => {
+  const leave = '.box.ds-overlay-leaving { animation: out 1s; }';
+  assert.deepEqual(varsLostOnLeave(`:host { --a: 1; }\n@include mx.dark { --a: 2; }\n${leave}`), ['--a']);
+  assert.deepEqual(varsLostOnLeave(`:host(.big) .box { --a: 1; }\n${leave}`), ['--a']);
+  assert.deepEqual(varsLostOnLeave(`.box { --a: 1; }\n@include mx.dark { .box { --a: 2; } }\n${leave}`), ['--a']);
+});
+
+test('不算：變數寫在那一層、留下來的是元件本身、註解裡的', () => {
+  assert.deepEqual(varsLostOnLeave(':host { display: block; }\n.box { --a: 1; }\n@include mx.dark-in-body { .box { --a: 2; } }\n.box.ds-overlay-leaving { color: red; }'), []);
+  assert.deepEqual(varsLostOnLeave(':host { --a: 1; }\n@include mx.dark { --a: 2; }\n:host(.ds-overlay-leaving) { color: red; }'), []);
+  assert.deepEqual(varsLostOnLeave(':host { --a: 1; }\n// .box.ds-overlay-leaving\n'), []);
 });
