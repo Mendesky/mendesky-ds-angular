@@ -57,7 +57,7 @@
   min-width: 0;
   margin: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radious\/sm, 4px); // 焦點框的圓角（2026-12-31：焦點框都要有圓角）；沒有底色，平常看不出來
   background: none;
   font-family: var(--font-family\/noto, 'Noto Sans TC', sans-serif);
   font-size: 14px;

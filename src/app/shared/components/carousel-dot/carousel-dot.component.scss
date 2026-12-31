@@ -1,3 +1,14 @@
+@use '../../../../styles/mixins' as mx;
+
+// 圓點常放在淺灰底上。淺色用深一階的藍：對白 4.40:1、對 #f1f3f5 3.96:1；一般的焦點藍對 #f1f3f5 只有 2.77:1
+:host {
+  --cd-focus: var(--color\/calmblue\/70, #2980ab);
+}
+
+@include mx.dark {
+  --cd-focus: var(--focus-ring-color, #4fbaef);
+}
+
 /* ─── 外層按鈕（hit area） ─── */
 .carousel-dot {
   display: inline-flex;
@@ -8,6 +19,13 @@
   border: none;
   cursor: pointer;
   flex-shrink: 0;
+  border-radius: 99px;
+  /* 原本是瀏覽器內建的方形外框。圓點會排成一列，框貼著點擊區畫，不往外留縫，才不會壓到旁邊的點 */
+  @include mx.focus-ring(0);
+
+  &:focus-visible {
+    outline-color: var(--cd-focus);
+  }
 }
 
 /* ══════════════════════════════════════

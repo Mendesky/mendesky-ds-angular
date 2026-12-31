@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { LabelComponent } from '../label/label.component';
 import { ButtonComponent } from './button.component';
 import { emulateStateCascade } from '../../testing/state-cascade';
 
@@ -20,12 +21,16 @@ const contrast = (a: string, b: string): number => {
 
 @Component({
   standalone: true,
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, LabelComponent],
   template: `
     <app-button data-testid="plain" variant="filled" color="neutral" text="匯入資料"></app-button>
     <app-button data-testid="desc" variant="filled" color="neutral" text="匯入資料" description="覆蓋目前的內容" shortcut="⌘⇧I"></app-button>
     <app-button data-testid="labels" variant="filled" color="neutral" text="匯入資料"
       [leftLabel]="{ text: '透明', color: 'Transparent' }" [centerLabel]="{ text: '灰框', color: 'GreyOutline' }" [rightLabel]="{ text: '白底', color: 'White' }"></app-button>
+    <app-button data-testid="numbered" variant="filled" color="neutral">
+      <app-label text="淺字" color="LightWhite" [showNumberedList]="true"></app-label>
+      <app-label text="白底" color="White" [showNumberedList]="true"></app-label>
+    </app-button>
     <app-button data-testid="labels-off" variant="filled" color="neutral" text="匯入資料" [leftLabel]="{ text: '透明', color: 'Transparent' }" [disabled]="true"></app-button>
     <app-button data-testid="off" variant="filled" color="neutral" text="匯入資料" description="覆蓋目前的內容" [disabled]="true"></app-button>
     <app-button data-testid="soft-off" variant="filled" color="neutral" text="匯入資料" description="覆蓋目前的內容" [disabled]="true" [clickableWhenDisabled]="true"></app-button>
@@ -93,6 +98,21 @@ describe('灰底按鈕：白字、底色深一階', () => {
       expect(texts('labels')).withContext(st.join('+') || '平常').toEqual([WHITE, WHITE, 'rgb(104, 104, 104)']);
     }
     expect(texts('labels-off')).toEqual(['rgb(104, 104, 104)']);
+  });
+
+  it('LightWhite 也變白字，編號反白：圓形白色、數字用按鈕當下的底色；白底標籤的編號不變', () => {
+    const [light, white] = Array.from(btn('numbered').querySelectorAll('app-label'));
+    const badge = (label: Element) => {
+      const s = getComputedStyle(label.querySelector('.label__number-badge')!);
+      return [s.backgroundColor, s.color];
+    };
+    for (const st of STATES) {
+      const bg = set(btn('numbered'), st).backgroundColor;
+      const at = st.join('+') || '平常';
+      expect(getComputedStyle(light.querySelector('.label__text')!).color).withContext(at).toBe(WHITE);
+      expect(badge(light)).withContext(at).toEqual([WHITE, bg]);
+      expect(badge(white)).withContext(at).toEqual(['rgb(104, 104, 104)', WHITE]);
+    }
   });
 
   it('停用、停用但可點、載入中：每種狀態的底色和字色都跟其他顏色的按鈕一樣', () => {

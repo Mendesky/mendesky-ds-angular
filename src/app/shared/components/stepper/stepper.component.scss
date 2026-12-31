@@ -12,6 +12,7 @@
   --stp-active-press: var(--button\/black, #333333);
   --stp-active-hover-line: none;
   --stp-active-press-line: none;
+  --stp-sub-focus: var(--color\/calmblue\/70, #2980ab);
 }
 
 @include mx.dark {
@@ -25,6 +26,7 @@
   --stp-active-press: var(--button\/neutral-darker-hover, #6c7683);
   --stp-active-hover-line: inset 0 0 0 1px var(--text\/on-fill, #ffffff);
   --stp-active-press-line: inset 0 0 0 2px var(--text\/on-fill, #ffffff);
+  --stp-sub-focus: var(--focus-ring-color, #4fbaef);
 }
 
 :host {
@@ -54,6 +56,7 @@
     border: none;
     padding: 0;
     cursor: pointer;
+    border-radius: var(--radious\/sm, 4px); // 焦點框的圓角
     @include mx.focus-ring;
   }
 }
@@ -349,7 +352,11 @@
   transition: background 150ms;
   text-align: left;
   width: 100%;
-  @include mx.focus-ring;
+  // 焦點框往內畫：收合動畫要裁掉超出的部分，往外畫的右邊會被切掉。
+  // 往內就疊在滑過的淺灰上，所以淺色用深一階的藍（對 #e7e7e7 3.56:1；一般的焦點藍只有 2.49:1）
+  @include mx.focus-ring(-2px);
+  &:focus-visible { outline-color: var(--stp-sub-focus); }
+  &:active:focus-visible { outline-color: var(--text\/on-fill, #ffffff); } // 按住時底是深灰，藍框看不清楚；白框 5.57:1，深色 4.61:1
 
   &:hover { background: var(--surface\/strong, #e7e7e7); }
 

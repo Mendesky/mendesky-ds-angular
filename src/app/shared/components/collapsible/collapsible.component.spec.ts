@@ -375,13 +375,13 @@ describe('CollapsibleComponent', () => {
   });
 
   describe('外觀', () => {
-    it('預設是 section：整條灰底 #e7e7e7、標題粗體、最低 40px；按鈕直角', () => {
+    it('預設是 section：整條灰底 #e7e7e7、標題粗體、最低 40px；焦點框 4px 圓角', () => {
       expect(comp().classList).toContain('collapsible--section');
       const s = getComputedStyle(header());
       expect(s.backgroundColor).toBe('rgb(231, 231, 231)');
       expect(header().getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
       expect(getComputedStyle(trigger().querySelector('.collapsible__title')!).fontWeight).toBe('700');
-      expect(getComputedStyle(trigger()).borderTopLeftRadius).toBe('0px');
+      expect(getComputedStyle(trigger()).borderTopLeftRadius).toBe('4px');
     });
 
     it('card：沒有底色、標題中等粗、按鈕圓角 7px', () => {
