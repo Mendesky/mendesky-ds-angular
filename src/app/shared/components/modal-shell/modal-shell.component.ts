@@ -12,10 +12,13 @@ import {
   NgZone,
   inject,
   computed,
+  effect,
   isDevMode,
+  untracked,
+  ViewChild,
   Signal,
  ChangeDetectionStrategy, } from '@angular/core';
-import { A11yModule } from '@angular/cdk/a11y';
+import { A11yModule, CdkTrapFocus } from '@angular/cdk/a11y';
 import { ModalStackService } from '../../../core/services/modal-stack.service';
 import { PortalPositioningService } from '../../services/portal-positioning.service';
 import { CommonModule } from '@angular/common';
@@ -112,11 +115,15 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   protected visible = signal(false);
   protected isClosing = signal(false);
 
+  @ViewChild(CdkTrapFocus) private trap?: CdkTrapFocus;
   /**
-   * Focus trap auto-capture：動畫完成（450ms）後才啟用。
-   * 避免動畫進行中 focus 跳動，也避免巢狀 modal 搶奪 focus。
+   * 焦點移進卡片之前在哪，關閉後還給它。
+   * 不用 cdkTrapFocusAutoCapture：它拿焦點、還焦點時都不看上面有沒有別的對話視窗，
+   * 會把焦點從疊在上面的 app-doc-preview 搶走，Tab 又停在被蓋住的按鈕上。
    */
-  protected trapAutoCapture = signal(false);
+  private focusBefore: HTMLElement | null = null;
+  /** 進場播完時焦點在上面的對話視窗裡：等自己回到最上層，再看要不要把焦點移進來 */
+  private readonly captureWhenTop = signal(false);
 
   private static counter = 0;
   private readonly modalId = `modal-shell-${++ModalShellComponent.counter}`;
@@ -145,6 +152,48 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
   private modalStack = inject(ModalStackService);
   private portals = inject(PortalPositioningService);
   private zone = inject(NgZone);
+
+  constructor() {
+    effect(() => {
+      this.modalStack.stackSize();
+      if (!this.captureWhenTop() || !this.modalStack.isTopmost(this.modalId)) return;
+      if (this.trapTimer) clearTimeout(this.trapTimer);
+      // 上面的視窗關閉後會把焦點還回來，最晚等它的退場播完（450ms）；沒有還到卡片裡才移進來
+      this.trapTimer = setTimeout(() => {
+        this.trapTimer = null;
+        if (this.cardEl()?.contains(document.activeElement)) untracked(() => this.captureWhenTop.set(false));
+        else this.captureFocus();
+      }, 450);
+    });
+  }
+
+  /** 進場播完後把焦點移進卡片。焦點已經在疊在上面的對話視窗裡就先不動 */
+  private captureFocus(): void {
+    const covered = !this.modalStack.isTopmost(this.modalId) && this.focusInOtherDialog();
+    this.captureWhenTop.set(covered);
+    if (covered) return;
+    this.focusBefore = document.activeElement as HTMLElement | null;
+    void this.trap?.focusTrap.focusInitialElementWhenReady();
+  }
+
+  /**
+   * 退場播完後把焦點還回去。焦點還在這個外殼裡、或已經掉回 body 才還；
+   * 使用者已經移到別的地方、或別的對話視窗已經接走就不搶
+   */
+  private restoreFocus(): void {
+    const target = this.focusBefore;
+    this.focusBefore = null;
+    const host = this.elRef.nativeElement as HTMLElement;
+    const active = document.activeElement;
+    const ours = !active || active === document.body || active === document.documentElement || host.contains(active);
+    // 內容自己先拿了焦點時（例如搜尋框），記到的是卡片裡的元素，卡片馬上要拿掉，還給它沒有意義
+    if (target?.isConnected && ours && !host.contains(target)) target.focus();
+  }
+
+  private focusInOtherDialog(): boolean {
+    const dialog = document.activeElement?.closest('[aria-modal="true"]');
+    return !!dialog && dialog !== this.cardEl();
+  }
 
   /**
    * Esc 監聽：只在打開時掛在 document 上，而且掛在 Angular 的 zone 外。
@@ -255,7 +304,6 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       if (this.trapTimer) { clearTimeout(this.trapTimer); this.trapTimer = null; }
       this.isClosing.set(false);
       this.unblockKeys();
-      this.trapAutoCapture.set(false);
       this.visible.set(true);
       // 把 host element 移到 document.body 根層，
       // 使 backdrop-filter 不受祖先 overflow:hidden 限制
@@ -263,10 +311,10 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       // 註冊到 ModalStackService
       this.modalStack.register(this.modalId);
       this.listenKeydown();
-      // 動畫完成（Panel tier = 450ms）後才啟用 auto-capture
+      // 動畫完成（Panel tier = 450ms）後才移焦點，避免動畫進行中焦點跳動
       this.trapTimer = setTimeout(() => {
-        this.trapAutoCapture.set(true);
         this.trapTimer = null;
+        this.captureFocus();
         // 進場動畫結束後才啟用高度過渡觀察（避開開場的 scale/opacity 動畫）
         if (this.animateContentHeight) this.enableHeightObserver();
         // 內容此時已渲染完，檢查一次報讀名稱；只在開發模式
@@ -277,7 +325,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
       this.unlistenKeydown();
       this.modalStack.unregister(this.modalId);
       if (this.trapTimer) { clearTimeout(this.trapTimer); this.trapTimer = null; }
-      this.trapAutoCapture.set(false);
+      this.captureWhenTop.set(false);
       this.teardownHeightObserver();
       // 觸發 leave 動畫，450ms 後移除 DOM
       this.isClosing.set(true);
@@ -292,6 +340,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
         this.visible.set(false);
         this.isClosing.set(false);
         this.closeTimer = null;
+        this.restoreFocus();
         this.afterLeave.emit();
       }, 450);
     }
@@ -304,6 +353,7 @@ export class ModalShellComponent implements OnChanges, OnDestroy {
     this.unlistenKeydown();
     this.unblockKeys();
     this.modalStack.unregister(this.modalId);
+    this.restoreFocus();
     const host = this.elRef.nativeElement as HTMLElement;
     if (host.parentNode === document.body) {
       document.body.removeChild(host);

@@ -169,12 +169,15 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  /** 換到第一份或最後一份時，焦點所在的按鈕會停用、焦點跟著不見：移到還能按的那一顆 */
-  private keepFocusInNav(): void {
+  /**
+   * 換到第一份或最後一份時，焦點所在的按鈕會停用、焦點跟著不見：移到文件內容。
+   * 不移到另一顆換份鈕：按住 Enter 一路翻到底時，連發的 Enter 會接著按到它，畫面自己往回翻
+   */
+  private keepFocusInside(): void {
     const nav = this.part('.doc-preview-nav');
     if (!nav?.contains(document.activeElement)) return;
     this.cdr.detectChanges();
-    if (focusIsNowhere()) nav.querySelector<HTMLElement>('button:enabled')?.focus({ preventScroll: true });
+    if (focusIsNowhere()) this.part('.doc-preview-viewport')?.focus({ preventScroll: true });
   }
 
   /** 元件移除時把畫面留下來淡出。父層已經當它關了，所以淡出途中可以馬上打開另一份 */
@@ -204,14 +207,14 @@ export class DocPreviewComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.isFirst()) return;
     this.currentIndex.update(i => i - 1);
     this.triggerLoad();
-    this.keepFocusInNav();
+    this.keepFocusInside();
   }
 
   next(): void {
     if (this.isLast()) return;
     this.currentIndex.update(i => i + 1);
     this.triggerLoad();
-    this.keepFocusInNav();
+    this.keepFocusInside();
   }
 
   private triggerLoad(): void {

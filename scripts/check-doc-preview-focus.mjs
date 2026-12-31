@@ -5,7 +5,8 @@
 //   鍵盤打開 → 焦點在文件內容、有焦點框，框貼著的兩側都是 --surface/card，對比 ≥ 3:1；
 //   Tab、Shift+Tab 各繞兩圈半 → 只停在檢視視窗裡，順序正確、按得到「下載文件」，每一站都有合格的焦點框；
 //   在「下載文件」按 Enter → 真的觸發下載；按住 Enter 打開 → 不會觸發下載；
-//   Enter 按「下一份」到最後一份、「上一份」回第一份 → 焦點移到還能按的那顆；方向鍵照樣換份；
+//   Enter 按「下一份」到最後一份、「上一份」回第一份 → 焦點移到文件內容；按住 Enter 翻到底就停；方向鍵照樣換份；
+//   底下的視窗還在進場就打開 → 進場播完不搶焦點；Tab 繞圈時底下的頁面不捲；
 //   Esc、點背景關閉 → 淡出途中焦點就回到「檢視」，底下的視窗還開著；淡出途中再打開也正常；
 //   報讀：對話視窗，名稱是檔名；強制色彩下焦點框看得到。
 //
@@ -23,7 +24,7 @@ const LIVE = '.doc-preview-overlay:not(.ds-overlay-leaving)';
 const VIEWPORT = '文件內容';
 const [PREV, NEXT, DOWNLOAD] = ['上一份文件', '下一份文件', '下載文件'];
 /** 每個瀏覽器量的格數 */
-export const PER_BROWSER = 11;
+export const PER_BROWSER = 14;
 
 const luminance = (rgb) => {
   const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
@@ -67,10 +68,16 @@ export async function checkDocPreviewFocus(dir, { breakCss = '', breakJs = '' } 
     const browser = await type.launch();
     const tab = bname === 'WebKit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
     const back = tab.replace('Tab', 'Shift+Tab');
-    const cell = async (label, fn, context = {}) => {
+    const cell = async (label, fn, { holdShellTimers = false, ...context } = {}) => {
       cells++;
       const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, ...context });
       try {
+        // 視窗外殼用 450ms 的計時器等進場播完。扣住它、由測試自己放行，機器快慢都量得到「還在進場」
+        if (holdShellTimers) await page.addInitScript(() => {
+          const real = window.setTimeout;
+          window.shellTimers = [];
+          window.setTimeout = (fn, ms, ...args) => (ms === 450 ? (window.shellTimers.push(fn), 0) : real(fn, ms, ...args));
+        });
         await page.goto(url);
         await page.getByRole('button', { name: '檢視' }).waitFor({ timeout: 15000 });
         if (breakCss) await page.addStyleTag({ content: breakCss });
@@ -145,7 +152,7 @@ export async function checkDocPreviewFocus(dir, { breakCss = '', breakJs = '' } 
         await page.waitForTimeout(300);
         return downloads ? `下載了 ${downloads} 次` : same([await focused(page)], [VIEWPORT]);
       });
-      await cell('按到最後一份、第一份，焦點移到還能按的那顆', async (page) => {
+      await cell('按到最後一份、第一份，焦點移到文件內容', async (page) => {
         await open(page);
         await goTo(page, NEXT);
         await page.keyboard.press('Enter');
@@ -154,10 +161,38 @@ export async function checkDocPreviewFocus(dir, { breakCss = '', breakJs = '' } 
         const last = [await focused(page), await shown(page)];
         const lastRing = await ringProblem(page);
         const { stops } = await walk(page, tab, 3);
+        await goTo(page, PREV);
         await page.keyboard.press('Enter');
         await page.keyboard.press('Enter');
         const first = [await focused(page), await shown(page)];
-        return lastRing || same([middle, ...last, ...stops, ...first], [NEXT, PREV, '範例圖片-3.svg', DOWNLOAD, VIEWPORT, PREV, NEXT, '範例圖片-1.svg']);
+        return lastRing || same([middle, ...last, ...stops, ...first], [NEXT, VIEWPORT, '範例圖片-3.svg', PREV, DOWNLOAD, VIEWPORT, VIEWPORT, '範例圖片-1.svg']);
+      });
+      await cell('按住 Enter 翻到最後一份就停，不會自己往回翻', async (page) => {
+        await open(page);
+        await goTo(page, NEXT);
+        const got = [];
+        for (let i = 0; i < 6; i++) {
+          await page.keyboard.down('Enter');
+          got.push((await shown(page)).match(/\d/)[0]);
+        }
+        await page.keyboard.up('Enter');
+        return same(got, ['2', '3', '3', '3', '3', '3']);
+      });
+      await cell('底下的視窗還在進場就打開：進場播完不搶焦點，Tab 照樣只在檢視視窗裡', async (page) => {
+        await open(page);
+        const early = await page.evaluate(() => window.shellTimers.length);
+        await page.evaluate(() => window.shellTimers.splice(0).forEach((fn) => fn()));
+        await page.waitForTimeout(100);
+        const after = await focused(page);
+        const { stops, problem } = await walk(page, tab, 4);
+        return problem || same([early > 0, after, ...stops], [true, VIEWPORT, NEXT, DOWNLOAD, VIEWPORT, NEXT]);
+      }, { holdShellTimers: true });
+      await cell('Tab 繞圈時，底下的頁面不會跟著捲', async (page) => {
+        await page.addStyleTag({ content: '#storybook-root { padding-bottom: 3000px !important; }' });
+        await open(page);
+        const { problem } = await walk(page, tab, 7);
+        const y = await page.evaluate(() => scrollY);
+        return problem || (y ? `頁面捲了 ${y}px` : '');
       });
       await cell('左右方向鍵換份', async (page) => {
         await open(page);

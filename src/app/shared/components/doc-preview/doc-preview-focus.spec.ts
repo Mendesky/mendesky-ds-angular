@@ -172,36 +172,36 @@ describe('DocPreviewComponent — 鍵盤焦點', () => {
     expect(document.activeElement).toBe(find('#opener'));
   });
 
-  for (const [end, key, start, pressed, next] of [
-    ['最後一份', 'Enter 按「下一份」', 1, '下一份文件', '上一份文件'],
-    ['第一份', 'Enter 按「上一份」', 1, '上一份文件', '下一份文件'],
+  for (const [end, key, start, pressed] of [
+    ['最後一份', '按「下一份」', 1, '下一份文件'],
+    ['第一份', '按「上一份」', 1, '上一份文件'],
   ] as const) {
-    it(`${key}到${end}，那顆按鈕停用：焦點移到另一顆，不掉出去`, async () => {
+    it(`${key}到${end}，那顆按鈕停用：焦點移到文件內容，不掉出去`, async () => {
       create();
       await open(files('1', '2', '3'), start);
       button(pressed).focus();
       button(pressed).click();
       await update();
       expect(button(pressed).disabled).toBeTrue();
-      expect(document.activeElement).toBe(button(next));
+      expect(document.activeElement).toBe(find('.doc-preview-viewport'));
     });
   }
 
-  it('只有兩份：兩顆按鈕同時互換停用，焦點也跟得上', async () => {
+  it('只有兩份：兩顆按鈕同時互換停用，焦點移到文件內容', async () => {
     create();
     await open(files('1', '2'));
     button('下一份文件').focus();
     button('下一份文件').click();
     await update();
-    expect(document.activeElement).toBe(button('上一份文件'));
+    expect(document.activeElement).toBe(find('.doc-preview-viewport'));
   });
 
-  it('焦點在「下一份」時用方向鍵換到最後一份：焦點也移到另一顆', async () => {
+  it('焦點在「下一份」時用方向鍵換到最後一份：焦點也移到文件內容', async () => {
     create();
     await open(files('1', '2', '3'), 1);
     button('下一份文件').focus();
     await press('ArrowRight');
-    expect(document.activeElement).toBe(button('上一份文件'));
+    expect(document.activeElement).toBe(find('.doc-preview-viewport'));
   });
 
   it('焦點在文件內容時換份：焦點留在原處', async () => {

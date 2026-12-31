@@ -24,7 +24,6 @@
     [attr.aria-label]="labelText || null"
     [attr.aria-labelledby]="labelText ? null : (ariaLabelledBy || labelledBy() || null)"
     cdkTrapFocus
-    [cdkTrapFocusAutoCapture]="trapAutoCapture()"
   >
     <ng-content></ng-content>
   </div>
