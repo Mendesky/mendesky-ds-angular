@@ -397,6 +397,20 @@ export function darkInBodyIn(scss) {
   });
 }
 
+/** 關閉時會讀不到的顏色變數。元件裡面的一層（不是元件本身）單獨留下來播關閉動畫時，會離開元件放回 body，
+ *  寫在 :host、mx.dark 的變數都對不到它，底色會變透明。樣式裡有「.某一層.ds-overlay-leaving」就是這種 */
+export function varsLostOnLeave(scss) {
+  const code = scss.replace(/"[^"\n]*"|'[^'\n]*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  // 留下來的是元件本身（:host(.ds-overlay-leaving)）時，:host 的變數還在，不算
+  if (!code.replace(/:host\([^)]*\)/g, ':host').includes('.ds-overlay-leaving')) return [];
+  const onHost = [...code.matchAll(/:host(?![\w-])[^{};]*\{/g)].flatMap((m) => {
+    let end = m.index + m[0].length;
+    for (let depth = 1; depth && end < code.length; end++) depth += { '{': 1, '}': -1 }[code[end]] ?? 0;
+    return [...code.slice(m.index + m[0].length, end).matchAll(/(?<![\w-])(--(?:[\w-]|\\.)+)\s*:/g)].map((v) => v[1]);
+  });
+  return [...new Set([...onHost, ...darkVarsIn(scss)])];
+}
+
 export async function checkDarkTheme(dir) {
   const server = await serve(path.resolve(dir));
   const base = `http://127.0.0.1:${server.address().port}/iframe.html?viewMode=story&globals=theme:dark&id=`;
@@ -814,6 +828,7 @@ export async function checkDarkTheme(dir) {
       const name = file.split(path.sep)[0] + suffix;
       const scss = readFileSync(path.join(src, file), 'utf8');
       const listed = DARK_VARS.filter(([id, sel]) => id.startsWith(`${name}--`) || sel === `app-${name}`).flatMap(([, , v]) => v);
+      for (const v of varsLostOnLeave(scss)) failures.push(`${file} 的 ${v} 寫在元件本身，關閉時會讀不到、變透明：改寫在留下來播動畫的那一層，深色用 mx.dark-in-body`);
       for (const v of darkVarsIn(scss)) if (!listed.includes(v)) failures.push(`${file} 的 ${v} 有深色值，要加進 DARK_VARS`);
       for (const [sel, v] of darkInBodyIn(scss)) if (!DARK_VARS.some(([, s, names]) => s === sel && names.includes(v))) failures.push(`${name} 搬到 body 的 ${sel} 的 ${v} 有深色值，要加進 DARK_VARS，選擇器寫 ${sel}`);
     }
