@@ -208,7 +208,7 @@ export const STATE_CASES = [
  *  變數深色要跟淺色不同；auto 要跟著電腦；列印一律淺色。元件樣式裡每多一處 mx.dark 就要加進來（下面會對） */
 export const DARK_VARS = [
   ['data-table--default', 'app-data-table', ['--dt-ring-color', '--dt-error-text', '--dt-fade']],
-  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
+  ['button--shortcut-appearances', '.btn', ['--btn-on-neutral', '--btn-filled-neutral', '--btn-filled-neutral-hover', '--btn-filled-neutral-active', '--btn-outlined-neutral-bg', '--btn-ghost-neutral-hover', '--btn-ghost-neutral-active', '--btn-elevated-hover']],
   ['option-card--all-states', '.option-card', ['--option-card-hover', '--option-card-selected']],
   ['upload-dropzone--default', '.upload-dropzone', ['--dropzone-hover']],
   ['check-chip--all-themes', '.chip--transparent', ['--chip-on-text']],

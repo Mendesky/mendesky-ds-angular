@@ -249,11 +249,11 @@ describe('ButtonComponent — 快速鍵提示與主色（一鍵一框、深藍�
     });
   });
 
-  it('其他外觀平常狀態的底色、文字色（success、danger 是 2026-12-08 換過的紅綠，filled danger 2026-12-28 再換成 #c94848，其餘跟改之前一樣）', () => {
+  it('其他外觀平常狀態的底色、文字色（success、danger 是 2026-12-08 換過的紅綠，filled danger 2026-12-28 再換成 #c94848，filled neutral 2026-12-31 換成 #686868 白字，其餘跟改之前一樣）', () => {
     const before: Array<[ButtonVariant, ButtonColor, string, string]> = [
       ['filled', 'success', 'rgb(83, 130, 39)', 'rgb(255, 255, 255)'],
       ['filled', 'danger', 'rgb(201, 72, 72)', 'rgb(255, 255, 255)'],
-      ['filled', 'neutral', 'rgb(125, 125, 125)', 'rgb(241, 243, 245)'],
+      ['filled', 'neutral', 'rgb(104, 104, 104)', 'rgb(255, 255, 255)'],
       ['tonal', 'primary', 'rgb(241, 243, 245)', 'rgb(104, 104, 104)'],
       ['tonal', 'neutral', 'rgb(241, 243, 245)', 'rgb(104, 104, 104)'],
       ['tonal', 'danger', 'rgb(241, 243, 245)', 'rgb(165, 59, 59)'],
