@@ -2,21 +2,39 @@
 <ng-template #headLabel let-column>
   @if (column.sortable) {
     <app-sort-header [label]="column.label" [labelBreaks]="labelParts(column)" [key]="column.key" [sort]="sort"
-      [align]="column.align ?? 'start'" (sortChange)="onSort(column)"></app-sort-header>
+      [align]="column.align ?? 'start'" [tabIndex]="isGrid ? -1 : null" (sortChange)="onSort(column)"></app-sort-header>
   } @else {
     @for (part of labelParts(column); track $index) {<span class="dt-label-part">{{ part }}</span>}
   }
 </ng-template>
 
+<!-- 沒選取時藏起來而不是拿掉：按鈕第一次出現時 Angular 會把樣式加進頁面，列多時瀏覽器要重算整張表，第一次選取會卡住 -->
+@if (selectable) {
+  <div #batch class="dt-batch" role="group" aria-label="批次操作" [hidden]="view !== 'ready' || !chosen.length">
+    <span class="dt-batch__count">已選 {{ chosen.length }} {{ unit }}</span>
+    @for (action of shownActions; track action.key) {
+      <app-button size="S" variant="outlined" color="neutral" [text]="action.label + '（' + action.count + '）'" (btnClick)="onBatch(action)"></app-button>
+    }
+    <app-button class="dt-batch__clear" size="S" variant="ghost" text="取消選取" (btnClick)="clearSelected()"></app-button>
+  </div>
+}
+
 <div #frame class="dt-frame" [class]="'dt-frame--' + density"
-  [class.dt-frame--rows]="view === 'ready' || view === 'loading'" [class.dt-frame--bands]="headSub.length">
+  [class.dt-frame--rows]="view === 'ready' || view === 'loading'" [class.dt-frame--bands]="headSub.length" [class.dt-frame--select]="selectable">
   <div #scroller class="dt-scroller">
-    <table #table class="dt" [attr.aria-label]="ariaLabel" [attr.aria-busy]="view === 'loading' ? 'true' : null">
+    <table #table class="dt" [class.dt--grid]="isGrid" [attr.role]="isGrid ? 'grid' : null"
+      [attr.aria-multiselectable]="isGrid && selectable ? 'true' : null" [attr.aria-label]="ariaLabel" [attr.aria-busy]="view === 'loading' ? 'true' : null">
       <thead class="dt-head">
         <tr>
+          @if (selectable) {
+            <td class="dt-th dt-select dt-pin" data-dt-select [attr.rowspan]="headSub.length ? 2 : null">
+              <app-checkbox tone="neutral" size="s" ariaLabel="選取全部" [checked]="allChosen" [indeterminate]="chosen.length > 0 && !allChosen"
+                [disabled]="view !== 'ready'" [tabIndex]="isGrid ? -1 : null" (checkedChange)="toggleAll()"></app-checkbox>
+            </td>
+          }
           @for (h of headTop; track h.key) {
             @if (h.column; as column) {
-              <th class="dt-th" scope="col" [class.dt-pin]="$first" [class]="'dt-align-' + (column.align ?? 'start')"
+              <th class="dt-th" scope="col" [attr.data-dt-col]="column.key" [attr.tabindex]="isGrid && !column.sortable ? -1 : null" [class.dt-pin]="$first" [class]="'dt-align-' + (column.align ?? 'start')"
                 [attr.rowspan]="headSub.length ? 2 : null" [attr.aria-sort]="ariaSort(column)"
                 [attr.aria-label]="column.sortable ? column.label : null" [style.min-width.rem]="column.minWidth">
                 <ng-container [ngTemplateOutlet]="headLabel" [ngTemplateOutletContext]="{ $implicit: column }"></ng-container>
@@ -29,7 +47,8 @@
         @if (headSub.length) {
           <tr>
             @for (column of headSub; track column.key) {
-              <th class="dt-th" scope="col" [class]="'dt-align-' + (column.align ?? 'start')"
+              <th class="dt-th" scope="col" [attr.data-dt-col]="column.key" [attr.tabindex]="isGrid && !column.sortable ? -1 : null"
+                [class]="'dt-align-' + (column.align ?? 'start')"
                 [attr.aria-sort]="ariaSort(column)" [attr.aria-label]="column.sortable ? column.label : null"
                 [style.min-width.rem]="column.minWidth">
                 <ng-container [ngTemplateOutlet]="headLabel" [ngTemplateOutletContext]="{ $implicit: column }"></ng-container>
@@ -42,6 +61,7 @@
         <tbody aria-hidden="true">
           @for (r of skeletonRows; track r) {
             <tr class="dt-row dt-row--skeleton">
+              @if (selectable) { <td class="dt-td dt-select dt-pin"></td> }
               @for (column of columns; track column.key) {
                 <td class="dt-td" [class.dt-pin]="$first"><span class="dt-bar sk-shimmer"></span></td>
               }
@@ -49,23 +69,45 @@
           }
         </tbody>
       } @else if (view === 'ready') {
+        <!-- 能不能操作中途換了就整個重畫：截斷文字的提示只在出現時決定要不要自己多一個 Tab 停留點 -->
+        @for (grid of [isGrid]; track grid) {
         <tbody>
-          @for (row of rows; track trackRow(row)) {
-            <tr class="dt-row">
+          @for (row of rows; track trackRow(row); let ri = $index) {
+            <ng-container *dtRow="rowState(row, ri)">
+            <tr class="dt-row" [class.dt-row--chosen]="selectable && isChosen(row)" [attr.tabindex]="isGrid ? -1 : null"
+              [attr.aria-label]="isGrid ? labelOf(row) : null" [attr.aria-selected]="isGrid && selectable ? isChosen(row) : null">
+              @if (selectable) {
+                <td class="dt-td dt-select dt-pin" data-dt-select>
+                  <app-checkbox tone="neutral" size="s" [ariaLabel]="'選取' + labelOf(row)" [checked]="isChosen(row)"
+                    [tabIndex]="isGrid ? -1 : null" (checkedChange)="toggleRow(rowKey(row))"></app-checkbox>
+                </td>
+              }
               @for (column of columns; track column.key) {
-                @if ($first) {
-                  <th class="dt-td dt-pin" scope="row" [class]="'dt-align-' + (column.align ?? 'start')">
-                    <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: column, row: row }"></ng-container>
-                  </th>
-                } @else {
-                  <td class="dt-td" [class]="'dt-align-' + (column.align ?? 'start')">
-                    <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: column, row: row }"></ng-container>
-                  </td>
+                @if (viewOf(column, row); as v) {
+                  @if ($first) {
+                    <th class="dt-td dt-pin" scope="row" [id]="uid + '-' + ri + '-' + $index"
+                      [class]="'dt-align-' + (column.align ?? 'start')" [class.dt-td--op]="v.operable" [class.dt-td--editing]="v.editing"
+                      [attr.tabindex]="interaction === 'cell' ? -1 : null" [attr.aria-readonly]="interaction === 'cell' && (v.kind === 'view' || v.cell.lockedReason) ? 'true' : null"
+                      [attr.aria-haspopup]="v.operable ? hasPopup(v.kind) : null" [attr.aria-busy]="v.pending ? 'true' : null"
+                      [attr.aria-invalid]="v.error ? 'true' : null" [attr.aria-describedby]="v.error || v.tip ? uid + '-' + ri + '-' + $index + '-d' : null">
+                      <ng-container [ngTemplateOutlet]="box" [ngTemplateOutletContext]="{ $implicit: column, row: row, v: v, id: uid + '-' + ri + '-' + $index }"></ng-container>
+                    </th>
+                  } @else {
+                    <td class="dt-td" [id]="uid + '-' + ri + '-' + $index"
+                      [class]="'dt-align-' + (column.align ?? 'start')" [class.dt-td--op]="v.operable" [class.dt-td--editing]="v.editing"
+                      [attr.tabindex]="interaction === 'cell' ? -1 : null" [attr.aria-readonly]="interaction === 'cell' && (v.kind === 'view' || v.cell.lockedReason) ? 'true' : null"
+                      [attr.aria-haspopup]="v.operable ? hasPopup(v.kind) : null" [attr.aria-busy]="v.pending ? 'true' : null"
+                      [attr.aria-invalid]="v.error ? 'true' : null" [attr.aria-describedby]="v.error || v.tip ? uid + '-' + ri + '-' + $index + '-d' : null">
+                      <ng-container [ngTemplateOutlet]="box" [ngTemplateOutletContext]="{ $implicit: column, row: row, v: v, id: uid + '-' + ri + '-' + $index }"></ng-container>
+                    </td>
+                  }
                 }
               }
             </tr>
+            </ng-container>
           }
         </tbody>
+        }
       }
     </table>
   </div>
@@ -73,32 +115,62 @@
   <div class="dt-ring" aria-hidden="true"></div>
 </div>
 
+<!-- 一格：內容，加上編輯框、紅框和提示。提示和紅框是蓋在格子上的一層，出現、消失時格子本身不重畫，焦點不會掉 -->
+<ng-template #box let-column let-row="row" let-v="v" let-id="id">
+  <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: column, row: row, v: v }"></ng-container>
+  @if (v.editing) {
+    <input class="dt-editor" type="text" autocomplete="off" [class.dt-editor--end]="column.align === 'end'" [value]="edit!.text"
+      [attr.inputmode]="v.cell.inputType === 'number' ? 'decimal' : null" [attr.aria-label]="labelOf(row) + ' ' + column.label"
+      [attr.aria-invalid]="v.error ? 'true' : null" [attr.aria-describedby]="v.error ? id + '-d' : null">
+  }
+  @if (v.editing) {
+    <!-- 只有觸控裝置看得到：那裡沒有 Esc -->
+    <button class="dt-undo" type="button" tabindex="-1" aria-label="還原成原本的值" (mousedown)="$event.preventDefault()" (click)="undoEdit()">
+      <app-icon name="Recover" size="16" aria-hidden="true"></app-icon>
+    </button>
+  }
+  @if (v.error) {
+    <span dtError class="dt-error" aria-hidden="true" [appErrorTooltip]="v.error" [errorDisabled]="isOffscreen(row, column)"></span>
+  } @else if (v.tip) {
+    <span dtTip class="dt-tip" aria-hidden="true" [appTooltip]="v.tip" [appTooltipHoverTarget]="v.tipOnHover ? $any(tipHost).parentElement : tipHost" [appTooltipShowOnTap]="true"
+      [appTooltipWrap]="true" #tipHost></span>
+  }
+  @if (v.error || v.tip) { <span class="dt-sr" [id]="id + '-d'" aria-hidden="true">{{ v.error ? '儲存失敗：' + v.error : v.tip }}</span> }
+</ng-template>
+
 <!-- 一格的內容 -->
-<ng-template #content let-column let-row="row">
+<ng-template #content let-column let-row="row" let-v="v">
   @if (templateOf(column); as tpl) {
     <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row }"></ng-container>
   } @else {
-    @if (cellOf(column, row); as cell) {
+    @if (v.cell; as cell) {
       <div class="dt-cell" [class.dt-cell--max]="column.maxWidth" [style.max-width.rem]="column.maxWidth ?? 40">
-        @if (cell.status || cell.text) {
-          <div class="dt-line" [class]="'dt-tone-' + (cell.tone ?? 'default')" [class.dt-line--status]="cell.status">
+        @if (cell.status || v.text || v.pending) {
+          <div class="dt-line" [class]="'dt-tone-' + (cell.tone ?? 'default')" [class.dt-line--status]="cell.status"
+            [class.dt-line--todo]="cell.todo && v.operable" [class.dt-line--bare]="!v.text" [class.dt-line--locked]="interaction === 'cell' && cell.lockedReason && !cell.tone">
+            @if (v.pending) {
+              <app-spinner size="16" label="存檔中"></app-spinner>
+            } @else if (interaction === 'cell' && cell.lockedReason) {
+              <app-icon name="PWD" size="16" aria-hidden="true"></app-icon>
+            }
             @if (cell.status) {
               <!-- 旁邊有文字時點只是輔助，不重複念；只有點的時候念 ariaLabel -->
-              <app-status-dot [status]="cell.status" [label]="cell.text ? '' : (cell.ariaLabel ?? '')"></app-status-dot>
+              <app-status-dot [status]="cell.status" [label]="v.text ? '' : (cell.ariaLabel ?? '')"></app-status-dot>
             }
-            @if (cell.text) {
+            @if (v.text) {
               @if (column.maxWidth) {
-                <span class="dt-text dt-text--clip" [appTooltip]="cell.text" [appTooltipOnlyWhenTruncated]="true"
-                  [appTooltipWrap]="true">{{ cell.text }}</span>
+                <span dtTip #clip class="dt-text dt-text--clip" [appTooltip]="v.tip ? '' : v.text" [appTooltipOnlyWhenTruncated]="true" [appTooltipIsTruncated]="truncatedOf(clip)"
+                  [appTooltipWrap]="true">{{ v.text }}</span>
               } @else {
-                <span class="dt-text">{{ cell.text }}</span>
+                <span class="dt-text">{{ v.text }}</span>
               }
             }
+            @if (cell.todo && v.operable) { <span class="dt-sr">，待處理</span> }
           </div>
         }
         @if (cell.subText) {
           @if (column.maxWidth) {
-            <div class="dt-sub dt-text--clip" [appTooltip]="cell.subText" [appTooltipOnlyWhenTruncated]="true"
+            <div #sub class="dt-sub dt-text--clip" [appTooltip]="v.tip ? '' : cell.subText" [appTooltipOnlyWhenTruncated]="true" [appTooltipIsTruncated]="truncatedOf(sub)"
               [appTooltipWrap]="true">{{ cell.subText }}</div>
           } @else {
             <div class="dt-sub">{{ cell.subText }}</div>
@@ -133,3 +205,6 @@
 }
 
 <span class="dt-sr" role="status">{{ statusText }}</span>
+<span #live class="dt-sr" role="status"></span>
+<!-- 存檔中的轉圈先放一個看不見的，理由跟批次列一樣：樣式先進頁面，第一次存檔才不會卡 -->
+@if (interaction === 'cell') { <div hidden><app-spinner size="16"></app-spinner></div> }
